@@ -228,7 +228,32 @@ def process_applicant(applicant: str, parse: bool = True) -> None:
 	# A rematch of every candidate writes only the ones whose result changed. A parse is
 	# always written: `doc.update` above already holds its values, so they compare equal.
 	if parse or any(_changed(doc.get(field), value) for field, value in values.items()):
-		frappe.db.set_value(JOB_APPLICANT, applicant, values, update_modified=False)
+		_write_results(applicant, values)
+
+
+# Tries to write an applicant's results when another save changed the row first.
+WRITE_ATTEMPTS = 3
+
+
+def _write_results(applicant: str, values: dict) -> None:
+	"""Write the parse and match results to the applicant.
+
+	Reading the resume and asking the model can take seconds. If a user, another job or
+	a rematch saves the same applicant in that time, MariaDB (11.6.2+, with
+	`innodb_snapshot_isolation`) refuses the write: "Record has changed since last read"
+	(1020). A commit before the write starts a new snapshot, and a refused write is tried
+	again. The values are only parse and match results, so a later write does not remove
+	a user's change. A commit, not a rollback: a rematch keeps earlier results in the
+	same transaction."""
+	for attempt in range(1, WRITE_ATTEMPTS + 1):
+		frappe.db.commit()
+		try:
+			frappe.db.set_value(JOB_APPLICANT, applicant, values, update_modified=False)
+			return
+		except frappe.QueryDeadlockError:
+			frappe.db.rollback()
+			if attempt == WRITE_ATTEMPTS:
+				raise
 
 
 def _changed(stored, value) -> bool:
