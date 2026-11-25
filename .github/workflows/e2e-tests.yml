@@ -1,0 +1,240 @@
+name: E2E Tests
+permissions:
+  contents: read
+
+on:
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Suite lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tests/e2e
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: yarn
+          cache-dependency-path: tests/e2e/yarn.lock
+
+      - run: yarn install --frozen-lockfile
+
+      - name: ESLint
+        run: yarn lint
+
+      - name: Prettier
+        run: yarn format:check
+
+      # Every test title needs a known id, and no id may repeat. Missing tests do not fail here (no --strict).
+      - name: Test ids
+        run: node scripts/check-coverage.js
+
+  E2E:
+    needs: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    services:
+      redis-cache:
+        image: redis:alpine
+        ports: ["13000:6379"]
+      redis-queue:
+        image: redis:alpine
+        ports: ["11000:6379"]
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: root
+        ports: ["3306:3306"]
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=2s --health-retries=10
+      # The mail catcher: the site sends to port 1025, the suite reads port 8025.
+      mailpit:
+        image: axllent/mailpit:v1.34.0
+        ports: ["1025:1025", "8025:8025"]
+        env:
+          MP_MAX_MESSAGES: "5000"
+        options: --health-cmd="/mailpit readyz" --health-interval=5s --health-timeout=2s --health-retries=10
+
+    env:
+      TZ: Asia/Kolkata # the suite and the seeded site both assume IST
+      CI: "true"
+      # The versions of the QA site (nexthire-stage.rt.gw), so a green run means the same as a green QA run.
+      FRAPPE_VERSION: v16.56.0
+      ERPNEXT_VERSION: v16.55.0
+      HRMS_VERSION: v16.53.2
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      # Node 24: Frappe 16 needs it, and the frontend needs 20.19 or later.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: yarn
+          cache-dependency-path: |
+            frontend/yarn.lock
+            tests/e2e/yarn.lock
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ env.FRAPPE_VERSION }}-${{ env.ERPNEXT_VERSION }}-${{ env.HRMS_VERSION }}-${{ hashFiles('pyproject.toml') }}
+          restore-keys: ${{ runner.os }}-pip-
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('tests/e2e/yarn.lock') }}
+
+      # --- bench
+      - name: Setup bench
+        run: |
+          pip install frappe-bench
+          bench init --skip-redis-config-generation --skip-assets --frappe-branch "$FRAPPE_VERSION" --python "$(which python)" ~/frappe-bench
+          mysql --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL innodb_flush_log_at_trx_commit = 0"
+
+      # --- apps, frontend and site
+      - name: Install apps and create site
+        working-directory: /home/runner/frappe-bench
+        run: |
+          # throwaway CI-only credential, shared by every seeded user
+          E2E_PASSWORD="$(openssl rand -hex 12)"
+          echo "::add-mask::$E2E_PASSWORD"
+          echo "E2E_PASSWORD=$E2E_PASSWORD" >> "$GITHUB_ENV"
+
+          bench get-app erpnext --branch "$ERPNEXT_VERSION" --skip-assets
+          bench get-app hrms --branch "$HRMS_VERSION" --skip-assets
+          bench get-app next_hire "$GITHUB_WORKSPACE" --skip-assets
+
+          # get-app clones committed files only, and the build output is gitignored. Build in the bench copy:
+          # the frappe-ui Vite plugin finds the app only inside <bench>/apps, and it writes
+          # next_hire/public/frontend and next_hire/www/next-hire.html there.
+          (cd apps/next_hire && yarn build)
+
+          bench new-site --db-root-password root --admin-password "$E2E_PASSWORD" --db-host 127.0.0.1 --mariadb-user-host-login-scope='%' test_site
+          bench --site test_site install-app erpnext hrms next_hire
+          bench --site test_site set-config host_name http://localhost:8000
+          # the email tests read the mail in Mailpit, so the site must send it
+          bench --site test_site set-config mute_emails 0 --parse
+          # a one minute scheduler, so its "all" jobs run every minute (the default is every 4 minutes)
+          bench set-config -g scheduler_tick_interval 60 --parse
+          bench set-config -g scheduler_interval 60 --parse
+          bench build --app next_hire # links public/ into sites/assets
+
+      - name: Seed site
+        working-directory: /home/runner/frappe-bench
+        run: |
+          export E2E_ENV_OUT="$RUNNER_TEMP/e2e.env"
+          # "app.fn" paths must be installed apps; the eval fallback needs the import spelled out
+          PYTHONPATH="$GITHUB_WORKSPACE/tests/e2e/ci" bench --site test_site execute "__import__('seed').run()"
+          # *_PASS values are the masked E2E_PASSWORD; ids, names and emails are not secret
+          cat "$E2E_ENV_OUT" >> "$GITHUB_ENV"
+
+      - name: Start web server, realtime, workers, scheduler and mail flush
+        working-directory: /home/runner/frappe-bench
+        run: |
+          nohup node apps/frappe/socketio.js > "$RUNNER_TEMP/socketio.log" 2>&1 &
+          nohup bench --site test_site serve --port 8000 --noreload > "$RUNNER_TEMP/serve.log" 2>&1 &
+          # Feedback alerts and match scoring are enqueued, and the suite asserts on their results within
+          # seconds. Four parallel browsers outrun a single worker.
+          for i in 1 2 3; do
+            nohup bench --site test_site worker --queue short,default,long > "$RUNNER_TEMP/worker-$i.log" 2>&1 &
+          done
+          nohup bench schedule > "$RUNNER_TEMP/scheduler.log" 2>&1 &
+          # Next Hire queues its mail and the scheduler sends it every minute at best. This loop sends it
+          # every 2 seconds, so a test sees the mail in Mailpit about 10 to 12 seconds after the app queued it.
+          PYTHONPATH="$GITHUB_WORKSPACE/tests/e2e/ci" nohup bench --site test_site execute "__import__('mail_flush').run()" > "$RUNNER_TEMP/mail-flush.log" 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS http://localhost:8000/api/method/ping && break
+            sleep 2
+          done
+          curl -fsS http://localhost:8000/api/method/ping
+
+      # Fail here, with a clear message, when mail cannot reach Mailpit. Every email test would fail otherwise.
+      - name: Check mail delivery
+        working-directory: /home/runner/frappe-bench
+        run: |
+          PYTHONPATH="$GITHUB_WORKSPACE/tests/e2e/ci" bench --site test_site execute "__import__('mail_flush').queue_check_mail()"
+          for i in $(seq 1 45); do
+            found="$(curl -fsS -G http://localhost:8025/api/v1/search --data-urlencode 'query=subject:"E2E CI mail check"' | jq '.messages | length')"
+            [ "$found" -ge 1 ] && { echo "The check mail reached Mailpit."; exit 0; }
+            sleep 2
+          done
+          echo "::error::The check mail did not reach Mailpit in 90 seconds. Read mail-flush.log, the worker logs and the Email Queue."
+          exit 1
+
+      # --- the suite
+      - name: Install Playwright
+        working-directory: tests/e2e
+        run: |
+          yarn install --frozen-lockfile
+          npx playwright install --with-deps chromium
+
+      - name: Run e2e tests
+        working-directory: tests/e2e
+        env:
+          E2E_WORKERS: "4"
+        run: yarn e2e:tests --config=playwright.ci.config.js --fail-on-flaky-tests
+
+      - name: Summary
+        if: always()
+        working-directory: tests/e2e
+        run: |
+          f=results.json
+          [ -f "$f" ] || { echo "No results.json" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+          {
+            echo "### E2E results"
+            echo
+            jq -r '.stats | "| passed | failed | flaky | skipped | duration |\n|---|---|---|---|---|\n| \(.expected) | \(.unexpected) | \(.flaky) | \(.skipped) | \((.duration/60000*10|floor)/10) min |"' "$f"
+            echo
+            echo "**Failed / flaky tests**"
+            jq -r '[.. | objects | select(has("specs")) | .specs[] | select(.ok == false or (.ok == true and ((.tests[0].results // []) | length) > 1)) | "- " + (if .ok then "flaky" else "failed" end) + ": " + .title] | unique | .[]' "$f"
+            echo
+            echo "Full report: download the **e2e-html-report** artifact, unzip and open index.html (or run \`npx playwright show-report <folder>\` for traces)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload HTML report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: e2e-html-report
+          if-no-files-found: ignore
+          retention-days: 14
+          path: tests/e2e/playwright-report
+
+      - name: Upload Allure results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: e2e-allure-results
+          if-no-files-found: ignore
+          retention-days: 14
+          path: tests/e2e/allure-results
+
+      - name: Upload server logs
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: e2e-server-logs
+          if-no-files-found: ignore
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/serve.log
+            ${{ runner.temp }}/worker-*.log
+            ${{ runner.temp }}/socketio.log
+            ${{ runner.temp }}/scheduler.log
+            ${{ runner.temp }}/mail-flush.log
+            /home/runner/frappe-bench/logs
