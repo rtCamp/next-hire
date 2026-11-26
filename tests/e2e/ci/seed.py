@@ -27,8 +27,9 @@ What it sets up, and why:
   the rows below copy what the QA site has for the doctypes Next Hire shows.
 - Mail: one outgoing Email Account to Mailpit (localhost:1025, no login), the default outgoing
   one, and emails are not muted. The workflow flushes the Email Queue (see mail_flush.py).
-- Settings: New window 1 working day, offer expiry 7 days, a job offer reminder template and a
-  rejection template (Next Hire Settings), the stock HRMS feedback reminder template with the
+- Settings: New window 1 working day, offer expiry 7 days, a job offer reminder template and the
+  default Rejection Reason E2E Reason, whose Email Template is E2E Rejection (Next Hire Settings
+  and Rejection Reason), the stock HRMS feedback reminder template with the
   hourly feedback reminder off, and the stock interview reminder on (HR Settings).
 
 - Masters: the fixed records the suite reads (helpers/masters.js): branch, department, skills and
@@ -536,11 +537,14 @@ def check_access(person):
 
 
 def hiring_settings():
+	# The rejection email is the Email Template of the default Rejection Reason, the reason the Reject
+	# dialog starts with. A reason without a template of its own falls back to this one's.
+	frappe.db.set_value("Rejection Reason", MASTER_REJECTION, "email_template", REJECTION)
 	hiring = frappe.get_doc("Next Hire Settings")
 	hiring.fresh_days = 1
 	hiring.offer_expiry_days = 7
 	hiring.offer_reminder_template = OFFER_REMINDER
-	hiring.rejection_email_template = REJECTION
+	hiring.default_rejection_reason = MASTER_REJECTION
 	hiring.save()
 
 	# The hourly feedback reminder is off, as on the QA site: it would email a panel member the minute a

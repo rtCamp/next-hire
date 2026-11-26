@@ -249,7 +249,7 @@ The workflow needs no repository secrets or variables.
 - The switches are `E2E_THROWAWAY_SITE=1`, `MAIL_CATCHER_URL=http://localhost:8025`, `E2E_TIMEZONE=Asia/Kolkata`. `BASE_URL` is `http://localhost:8000`.
 - Site: company `Harbor Talent Pvt. Ltd.`, India, INR, time zone Asia/Kolkata, first day of the week Monday, a company holiday list and its assignment (HRMS 16 needs it for a Leave Application).
 - Mail: Email Account `E2E Mailpit` (`localhost:1025`, no login) is the default outgoing account. Emails are not muted.
-- Next Hire Settings: New for 1 working day, offer expiry 7 days, job offer reminder template `E2E Job Offer Reminder`, rejection template `E2E Rejection`.
+- Next Hire Settings: New for 1 working day, offer expiry 7 days, job offer reminder template `E2E Job Offer Reminder`, default Rejection Reason `E2E Reason`, whose Email Template is `E2E Rejection` (the rejection email).
 - HR Settings: the stock interview reminder on, the stock feedback reminder template set, and the hourly feedback reminder off (as on the QA site, so it cannot email a panel member in the middle of a test).
 - Permissions copied from the QA site, because stock HRMS lacks them: Interviewer reads and writes Job Applicant, Skill and Staffing Plan, HR User can delete a Job Applicant and a Designation, HR Manager has full rights on Email Template.
 

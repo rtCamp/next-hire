@@ -20,7 +20,7 @@ Do not create those by hand: the teardown would not clean them up.
 | 8 | Custom permissions | Interviewer read and write on Job Applicant, Skill and Staffing Plan; HR User delete on Job Applicant and Designation; HR Manager on Email Template | Stock HRMS gives these roles too little for the screens |
 | 9 | Logins | HR Manager, HR User, Interviewer, Interviewer 2, Interviewer 3 | The five roles the suite signs in as |
 | 10 | Employees | One per login, with a leave allocation covering today | Home shows each user's time-off balance and the leave approver |
-| 11 | Next Hire Settings | New window 1 working day, offer expiry 7 days, the two templates | The values the tests check against |
+| 11 | Next Hire Settings | New window 1 working day, offer expiry 7 days, the offer reminder template, and the default Rejection Reason `E2E Reason`, whose Email Template is `E2E Rejection` (the rejection email) | The values the tests check against. The Reject dialog starts with the default reason, and without a reason email the preview and send tests skip |
 | 12 | HR Settings | Interview reminder on, feedback reminder off | Reminder tests; an hourly feedback reminder would email panelists during the run |
 | 13 | Masters (see below) | The fixed records of `helpers/masters.js` | The tests look these up by name |
 
@@ -30,7 +30,7 @@ Do not create those by hand: the teardown would not clean them up.
 |---|---|
 | Branch | `E2E Branch` |
 | Department | `E2E Department` for the company |
-| Rejection Reason | `E2E Reason`; `E2E Talent Pool Reason` (keeps the candidate in the talent pool) |
+| Rejection Reason | `E2E Reason` (the default reason, with the `E2E Rejection` Email Template, set with the Settings in item 11); `E2E Talent Pool Reason` (keeps the candidate in the talent pool) |
 | Leave Type | `E2E Leave` (without pay, counts holidays); `E2E Paid Leave` (counts holidays) |
 | Skill | `E2E Skill`, `E2E Skill B` |
 | Interview Question | `E2E Question A` (skill `E2E Skill`), `E2E Question B` (skill `E2E Skill B`) |
