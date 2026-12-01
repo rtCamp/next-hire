@@ -69,8 +69,14 @@ export const expectInfoTexts = async (dash, titles = Object.keys(INFO)) => {
 	for (const title of titles) {
 		const icon = dash.infoIcon(title);
 		await expect(icon).toHaveAttribute("aria-label", INFO[title]);
-		await icon.hover();
-		await expect(dash.page.getByRole("tooltip")).toHaveText(INFO[title]);
+		// A hover can land before the page is ready: move away, hover again and look, as one retried step.
+		await expect(async () => {
+			await dash.heading.hover();
+			await icon.hover();
+			await expect(dash.page.getByRole("tooltip")).toHaveText(INFO[title], {
+				timeout: 3000,
+			});
+		}).toPass({ timeout: 20000 });
 		await dash.heading.hover();
 		await expect(dash.page.getByRole("tooltip")).toHaveCount(0);
 	}

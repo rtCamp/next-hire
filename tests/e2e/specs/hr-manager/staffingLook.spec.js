@@ -96,7 +96,7 @@ test.describe("HR Manager: Staffing plans by keyboard and in dark mode", () => {
 		const plan = await createPlan({ seed, hiring, api });
 		await staffing.goto(`?q=${encodeURIComponent(plan.name)}`);
 		await staffing.shell.userMenu(credentialsFor("hr-manager").name).click();
-		await page.getByRole("menuitem", { name: "Dark theme" }).click();
+		await page.getByRole("menuitem", { name: /^(Dark|Toggle) theme$/ }).click();
 		await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 		await expect(staffing.rowLinks).toHaveCount(1);
 
@@ -113,7 +113,7 @@ test.describe("HR Manager: Staffing plans by keyboard and in dark mode", () => {
 		const plan = await createPlan({ seed, hiring, api });
 		await staffing.goto(`?q=${encodeURIComponent(plan.name)}`);
 		await staffing.shell.userMenu(credentialsFor("hr-manager").name).click();
-		await page.getByRole("menuitem", { name: "Dark theme" }).click();
+		await page.getByRole("menuitem", { name: /^(Dark|Toggle) theme$/ }).click();
 		await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 		await expect(staffing.rowLinks).toHaveCount(1);
 		expect((await darkModeIssues(page)).light).toEqual([]);

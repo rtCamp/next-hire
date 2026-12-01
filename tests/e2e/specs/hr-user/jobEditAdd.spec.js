@@ -1,12 +1,7 @@
 const { test } = require("../../playwright.fixture.cjs");
 import * as allure from "allure-js-commons";
 import { gates } from "../../utils/gates";
-import {
-	chosenStageCase,
-	stageEmailsLabelCase,
-	sourceOwnerCase,
-	talentPoolCase,
-} from "../../helpers/jobEditDataAdd";
+import { chosenStageCase, sourceOwnerCase, talentPoolCase } from "../../helpers/jobEditDataAdd";
 import {
 	employeeRightsCase,
 	referralFailureCase,
@@ -30,8 +25,6 @@ test.describe("HR User: Job page, Add candidate", () => {
 		"JP-51, JP-92: Add candidate: source, owner, Save and add another, and a repeat email",
 		sourceOwnerCase
 	);
-
-	test("JP-100: Add candidate checkbox has no doubled word (HR User)", stageEmailsLabelCase);
 
 	test("JP-77: Add from talent pool (HR User)", talentPoolCase);
 

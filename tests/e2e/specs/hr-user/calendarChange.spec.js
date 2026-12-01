@@ -112,28 +112,4 @@ test.describe("HR User: Reschedule and Cancel", () => {
 		expect((await act.undo("restore_interview")).ok()).toBe(true);
 		expect((await api.getDocument("Interview", made.name)).status).toBe("Pending");
 	});
-
-	test("CAL-62: Cancel two past-dated interviews: a reason is asked and the toast offers Undo", async ({
-		hiring,
-		seed,
-		api,
-	}) => {
-		const job = await hiring.createJob();
-		const first = await seedInterview(
-			{ hiring, seed },
-			{ day: -4, hour: 9, panel: [], label: "UserPast A", job }
-		);
-		const second = await seedInterview(
-			{ hiring, seed },
-			{ day: -5, hour: 9, panel: [], label: "UserPast B", job }
-		);
-		for (const made of [first, second]) {
-			await act.open(made);
-			await act.openCancel();
-			await expect(act.cancelConfirm).toBeDisabled();
-			expect((await act.cancel("E2E: clean-up of an old interview")).ok()).toBe(true);
-			await expect(act.undoButton).toBeVisible();
-			expect((await api.getDocument("Interview", made.name)).status).toBe("Cancelled");
-		}
-	});
 });

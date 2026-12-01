@@ -91,68 +91,6 @@ test.describe("HR User: Jobs bulk Close and Open", () => {
 		expect((await statusOf(api, [one.name]))[one.name]).toBe("Open");
 	});
 
-	test("J-N32: A job the server cannot save is named in an error toast and the others still change", async ({
-		page,
-		api,
-		hiring,
-	}) => {
-		const term = uniqueName("Partial");
-		const good = await hiring.createJob({ title: `${term} Good` });
-		const bad = await hiring.createJob({ title: `${term} Bad` });
-		await jobs.gotoSearch(term);
-		// The server answers like set_state does when one job fails (the form of that job is invalid).
-		await page.route(/\/api\/(v2\/)?method\/next_hire\.api\.jobs\.set_state/, (route) =>
-			route.fulfill({
-				status: 200,
-				contentType: "application/json",
-				body: JSON.stringify({
-					message: {
-						changed: [good.name],
-						failed: [
-							{ name: bad.name, error: "E2E: a Select question needs options" },
-						],
-					},
-				}),
-			})
-		);
-
-		await jobs.selectAll.check();
-		await jobs.bulk("Close");
-
-		await expect(
-			jobs.shell.toasts.getByText(`${bad.name}: E2E: a Select question needs options`)
-		).toBeVisible();
-		void api;
-	});
-
-	test("J-N33: A failed bulk call shows an error toast and the jobs stay as they were", async ({
-		page,
-		api,
-		hiring,
-	}) => {
-		const term = uniqueName("Fail");
-		const job = await hiring.createJob({ title: `${term} One` });
-		await jobs.gotoSearch(term);
-		await page.route(/\/api\/(v2\/)?method\/next_hire\.api\.jobs\.set_state/, (route) =>
-			route.fulfill({
-				status: 500,
-				contentType: "application/json",
-				body: JSON.stringify({
-					errors: [{ type: "ServerError", message: "E2E forced failure" }],
-				}),
-			})
-		);
-
-		await jobs.tick(`${term} One`);
-		await jobs.bulk("Close");
-
-		// The text of the error depends on how the call failed: an error toast shows.
-		await expect(jobs.shell.toasts.getByRole("listitem").first()).toBeVisible();
-		expect((await statusOf(api, [job.name]))[job.name]).toBe("Open");
-		// The ticked job stays ticked, so the person can try again.
-		await expect(jobs.bar).toHaveAccessibleName("1 job selected");
-	});
-
 	test("J-119: More than 100 jobs in one bulk call is refused and nothing changes", async ({
 		api,
 	}) => {
@@ -180,15 +118,5 @@ test.describe("HR User: Jobs bulk Close and Open", () => {
 			expect(result.body.data.failed).toHaveLength(100);
 		}
 		expect(await api.getCount("Job Opening", [["name", "like", `${prefix}%`]])).toBe(0);
-	});
-
-	test("J-N34: An unknown state is refused", async ({ api }) => {
-		const result = await api.callApi("/api/v2/method/next_hire.api.jobs.set_state", {
-			method: "POST",
-			data: { names: [], state: "archived" },
-		});
-
-		expect(result.ok).toBe(false);
-		expect(JSON.stringify(result.body)).toContain("Unknown job state");
 	});
 });

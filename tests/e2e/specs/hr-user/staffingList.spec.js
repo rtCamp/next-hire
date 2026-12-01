@@ -42,27 +42,6 @@ test.describe("HR User: Staffing plans list", () => {
 		).toBe(1);
 	});
 
-	test("SP-29: Every plan row link and checkbox has a name for a screen reader (HR User)", async ({
-		api,
-		seed,
-		hiring,
-	}) => {
-		const plan = await createPlan({ seed, hiring, api });
-		await staffing.goto(`?q=${encodeURIComponent(plan.name)}`);
-		await expect(
-			staffing.page.getByRole("link", { name: plan.name, exact: true })
-		).toBeVisible();
-		await expect(staffing.rowCheckbox(plan.name)).toBeVisible();
-
-		await staffing.goto();
-		const rows = await staffing.rows();
-		expect(rows.length).toBeGreaterThan(0);
-		for (const row of rows) {
-			expect(row.name, `row ${row.plan}`).not.toBe("");
-			expect(row.plan.startsWith(row.name)).toBe(true);
-		}
-	});
-
 	test("SP-38: Load More shows the 21st plan, with no plan twice and the button gone (HR User)", async ({
 		api,
 		seed,

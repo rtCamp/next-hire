@@ -22,7 +22,7 @@ test.describe("HR Manager: Job page, negative and edge cases", () => {
 		await allure.story("Job page");
 	});
 
-	test("JP-N56: Edit job: a blank title cannot be saved", blankTitleCase);
+	test("JP-N56, JP-N71: Edit job: a blank title cannot be saved", blankTitleCase);
 
 	test("JP-N57: Edit job: a double click on Save saves once", doubleSaveCase);
 

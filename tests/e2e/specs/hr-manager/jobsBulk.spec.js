@@ -112,7 +112,7 @@ test.describe("HR Manager: Jobs bulk Close and Open", () => {
 		expect((await statusOf(api, [one.name]))[one.name]).toBe("Open");
 	});
 
-	test("J-N02: A job the server cannot save is named in an error toast and the others still change", async ({
+	test("J-N02, J-N32: A job the server cannot save is named in an error toast and the others still change", async ({
 		page,
 		api,
 		hiring,
@@ -146,7 +146,7 @@ test.describe("HR Manager: Jobs bulk Close and Open", () => {
 		void api;
 	});
 
-	test("J-N03: A failed bulk call shows an error toast and the jobs stay as they were", async ({
+	test("J-N03, J-N33: A failed bulk call shows an error toast and the jobs stay as they were", async ({
 		page,
 		api,
 		hiring,
@@ -203,7 +203,7 @@ test.describe("HR Manager: Jobs bulk Close and Open", () => {
 		expect(await api.getCount("Job Opening", [["name", "like", `${prefix}%`]])).toBe(0);
 	});
 
-	test("J-N04: An unknown state is refused", async ({ api }) => {
+	test("J-N04, J-N34: An unknown state is refused", async ({ api }) => {
 		const result = await api.callApi("/api/v2/method/next_hire.api.jobs.set_state", {
 			method: "POST",
 			data: { names: [], state: "archived" },

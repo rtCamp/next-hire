@@ -85,7 +85,6 @@ test.describe("HR Manager: Dashboard page", () => {
 	test("D-66: Dark mode keeps the text readable and leaves no large light block", async ({
 		page,
 	}) => {
-		test.fail(true, "B-NEW-2: dark mode text of the cards has a contrast of 3.6, under 4.5");
 		await page.context().addInitScript(() => window.localStorage.setItem("theme", "dark"));
 		await dash.open();
 		await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");

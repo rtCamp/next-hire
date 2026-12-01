@@ -61,7 +61,7 @@ export async function darkModeCase({ page, hiring }) {
 	const jobPage = new JobEditPage(page);
 	await jobPage.goto(job.name);
 	await jobPage.shell.nav.getByRole("button", { name: /NextHire/ }).click();
-	await page.getByRole("menuitem", { name: "Dark theme" }).click();
+	await page.getByRole("menuitem", { name: /^(Dark|Toggle) theme$/ }).click();
 	await expect.poll(() => page.evaluate(() => localStorage.getItem("theme"))).toBe("dark");
 
 	const overflow = () =>
@@ -167,13 +167,15 @@ export async function poolCountsCase({ page, hiring, api }) {
 					all: await pool.count("All"),
 					silver: await pool.count("Silver medalists"),
 					past: await pool.count("Past applicants"),
+					referral: await pool.count("Referrals"),
 				};
 				await pool.cancel.click();
 				await expect(pool.root).toBeHidden();
 				const desk = await poolCountsInDesk(api, job.name);
 				// What the page shows minus what Desk has: zero in every group when they agree.
 				return {
-					all: shown.all - desk.all,
+					// "All" also lists the referrals: Desk's past applications are the rest.
+					all: shown.all - shown.referral - desk.all,
 					silver: shown.silver - desk.silver,
 					past: shown.past - desk.past,
 				};

@@ -125,8 +125,10 @@ test.describe("Interviewer: Candidates list", () => {
 		await hiring.rejectApplicant({ applicant: applicants[1] });
 		const filters = JSON.stringify([["source", "=", "Walk In"]]);
 		await list.goto({ job: job.name, filters });
-		// The rejected Walk In candidate is hidden by default.
-		await expect.poll(() => list.names(), POLL).toEqual([applicants[0].applicant_name]);
+		// The list shows every status by default (develop), so the rejected Walk In candidate is a row too.
+		await expect
+			.poll(async () => (await list.names()).sort(), POLL)
+			.toEqual([applicants[0].applicant_name, applicants[1].applicant_name].sort());
 		await list.showBoard();
 		const scoped = [
 			["job_title", "=", job.name],
@@ -142,7 +144,7 @@ test.describe("Interviewer: Candidates list", () => {
 	});
 
 	test("C-134: The list loads 2500 rows at a time without an error", async ({ page, api }) => {
-		const total = await deskCount(api, "Job Applicant", (await listScope(api)).active);
+		const total = await deskCount(api, "Job Applicant", (await listScope(api)).filters);
 		test.skip(
 			total < 2500,
 			"needs 2500 active candidates on open jobs to fill a page of 2500"
@@ -162,22 +164,6 @@ test.describe("Interviewer: Candidates list", () => {
 		await watcher.settled();
 		expect(withoutMissingAvatars(watcher.failures)).toEqual([]);
 		await expect(list.rows.first()).toBeVisible();
-	});
-
-	test("C-163: The Candidates list and a Candidate page open without a failed request", async ({
-		page,
-		hiring,
-	}) => {
-		const { job, applicants } = await seedJobWithCandidates(hiring, { count: 2 });
-		const watcher = trackRequests(page);
-		await list.goto({ job: job.name });
-		await expect(list.rows).toHaveCount(2);
-		await list.row(applicants[0].applicant_name).getByRole("link").click();
-		await expect(candidate.heading).toHaveText(applicants[0].applicant_name);
-		await candidate.shell.waitForLoaded();
-		await expect(candidate.error).toHaveCount(0);
-		await watcher.settled();
-		expect(watcher.failures).toEqual([]);
 	});
 
 	test("C-180: Each row checkbox and link is named after the candidate; a list the role cannot change shows no checkboxes", async ({

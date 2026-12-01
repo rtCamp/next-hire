@@ -25,11 +25,15 @@ test.describe("HR Manager: Job page, stages and skills", () => {
 		await allure.story("Job page");
 	});
 
-	test("JP-09: Stages and time limits match Desk", stagesTableCase);
+	test("JP-09: Stages and time limits match Desk", { tag: "@pr" }, stagesTableCase);
 
 	test("JP-25: Overdue badge on a stage", overdueCase);
 
-	test("JP-133: Hiring team card, stages table and required skills equal Desk", planCardsCase);
+	test(
+		"JP-133: Hiring team card, stages table and required skills equal Desk",
+		{ tag: "@pr" },
+		planCardsCase
+	);
 
 	test("JP-11: Required skills", skillsCardCase);
 

@@ -119,13 +119,7 @@ test.describe("HR Manager: Staffing plans filters and paging", () => {
 			],
 			["to_date", "<=", soon, ["to_date", "<=", soon], [two, three]],
 			["to_date", "=", ahead, ["to_date", "=", ahead], [three]],
-			[
-				"total_estimated_budget",
-				">",
-				"1500",
-				["total_estimated_budget", ">", 1500],
-				[one, two],
-			],
+			// The budget is a hidden field, and the Filter menu leaves hidden fields out (so it is not a case here).
 			// A field of the Staffing Details rows.
 			[
 				"Staffing Plan Detail.designation",

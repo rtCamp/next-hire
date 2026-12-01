@@ -44,30 +44,31 @@ test.describe("HR Manager: Setup, delete", () => {
 		await expect(setup.row(first)).toBeVisible();
 	});
 
-	test("SU-20: Delete of a saved record asks first, Keep it keeps it and Delete removes it", async ({
-		page,
-		seed,
-	}) => {
-		const setup = pageOf(page, "branch");
-		const { name } = await seedRecord(seed, "branch", "Delete me");
-		await setup.openByLink(name);
+	test(
+		"SU-20: Delete of a saved record asks first, Keep it keeps it and Delete removes it",
+		{ tag: "@pr" },
+		async ({ page, seed }) => {
+			const setup = pageOf(page, "branch");
+			const { name } = await seedRecord(seed, "branch", "Delete me");
+			await setup.openByLink(name);
 
-		await setup.dialog.deleteButton.click();
-		await expect(setup.dialog.deleteQuestion(name)).toBeVisible();
-		await setup.dialog.keepIt.click();
-		await expect(setup.dialog.deleteQuestion(name)).toBeHidden();
-		// Keep it left the record in place: after a reload its row is still in the list.
-		await setup.goto(`?q=${encodeURIComponent(name)}`);
-		await expect(setup.row(name)).toBeVisible();
+			await setup.dialog.deleteButton.click();
+			await expect(setup.dialog.deleteQuestion(name)).toBeVisible();
+			await setup.dialog.keepIt.click();
+			await expect(setup.dialog.deleteQuestion(name)).toBeHidden();
+			// Keep it left the record in place: after a reload its row is still in the list.
+			await setup.goto(`?q=${encodeURIComponent(name)}`);
+			await expect(setup.row(name)).toBeVisible();
 
-		await setup.openByLink(name);
-		await setup.dialog.deleteButton.click();
-		await setup.dialog.deleteButton.click();
-		await expect(setup.dialog.root).toBeHidden();
-		// After a reload the record is gone from the list.
-		await setup.goto(`?q=${encodeURIComponent(name)}`);
-		await expect(setup.row(name)).toHaveCount(0);
-	});
+			await setup.openByLink(name);
+			await setup.dialog.deleteButton.click();
+			await setup.dialog.deleteButton.click();
+			await expect(setup.dialog.root).toBeHidden();
+			// After a reload the record is gone from the list.
+			await setup.goto(`?q=${encodeURIComponent(name)}`);
+			await expect(setup.row(name)).toHaveCount(0);
+		}
+	);
 
 	test("SU-61: Real delete of an Interview Type from the list", async ({ page, seed }) => {
 		const setup = pageOf(page, "interview-type");

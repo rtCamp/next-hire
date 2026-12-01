@@ -1,7 +1,6 @@
 const { test } = require("../../playwright.fixture.cjs");
 import * as allure from "allure-js-commons";
 import {
-	blankTitleCase,
 	closedJobApiCase,
 	failedSaveCase,
 	missingJobCase,
@@ -11,8 +10,6 @@ test.describe("HR User: Job page, negative and edge cases", () => {
 	test.beforeEach(async () => {
 		await allure.story("Job page");
 	});
-
-	test("JP-N71: Edit job: a blank title cannot be saved (HR User)", blankTitleCase);
 
 	test(
 		"JP-N72: Edit job: a failed save shows an error and keeps the change (HR User)",

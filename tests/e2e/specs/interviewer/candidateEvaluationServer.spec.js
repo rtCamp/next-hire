@@ -13,59 +13,63 @@ test.describe("Interviewer: direct calls and rights", () => {
 		await allure.story("Candidate evaluation");
 	});
 
-	test("C-125: Evaluate: server refusals when posted directly", async ({ hiring, api }) => {
-		const own = await panelCase(hiring, { panel: ["interviewer"] });
-		// The panel is someone else's: the Interviewer is not on it.
-		const other = await panelCase(hiring, { panel: ["interviewer2"] });
-		const refused = [
-			[
-				"not on the panel",
-				other.interview.name,
-				{ recommendation: "Yes", comment: "ok", answers: answerA("Yes") },
-				"Only the interview panel can evaluate this interview.",
-			],
-			[
-				"recommendation Maybe",
-				own.interview.name,
-				{ recommendation: "Maybe", comment: "ok", answers: answerA("Yes") },
-				"Pick an overall recommendation",
-			],
-			[
-				"blank comment",
-				own.interview.name,
-				{ recommendation: "Yes", comment: "   ", answers: answerA("Yes") },
-				"Add a comment that explains your recommendation",
-			],
-			[
-				"no answers",
-				own.interview.name,
-				{ recommendation: "Yes", comment: "ok", answers: [] },
-				"Rate at least one question you asked",
-			],
-			[
-				"answer Great",
-				own.interview.name,
-				{ recommendation: "Yes", comment: "ok", answers: answerA("Great") },
-				"Great is not a valid answer",
-			],
-		];
-		for (const [label, interview, data, message] of refused) {
-			const result = await api.callApi(SUBMIT, {
-				method: "POST",
-				data: { interview, ...data },
-			});
-			expect(result.ok, label).toBe(false);
-			expect(refusalText(result), label).toContain(message);
+	test(
+		"C-125: Evaluate: server refusals when posted directly",
+		{ tag: "@pr" },
+		async ({ hiring, api }) => {
+			const own = await panelCase(hiring, { panel: ["interviewer"] });
+			// The panel is someone else's: the Interviewer is not on it.
+			const other = await panelCase(hiring, { panel: ["interviewer2"] });
+			const refused = [
+				[
+					"not on the panel",
+					other.interview.name,
+					{ recommendation: "Yes", comment: "ok", answers: answerA("Yes") },
+					"Only the interview panel can evaluate this interview.",
+				],
+				[
+					"recommendation Maybe",
+					own.interview.name,
+					{ recommendation: "Maybe", comment: "ok", answers: answerA("Yes") },
+					"Pick an overall recommendation",
+				],
+				[
+					"blank comment",
+					own.interview.name,
+					{ recommendation: "Yes", comment: "   ", answers: answerA("Yes") },
+					"Add a comment that explains your recommendation",
+				],
+				[
+					"no answers",
+					own.interview.name,
+					{ recommendation: "Yes", comment: "ok", answers: [] },
+					"Rate at least one question you asked",
+				],
+				[
+					"answer Great",
+					own.interview.name,
+					{ recommendation: "Yes", comment: "ok", answers: answerA("Great") },
+					"Great is not a valid answer",
+				],
+			];
+			for (const [label, interview, data, message] of refused) {
+				const result = await api.callApi(SUBMIT, {
+					method: "POST",
+					data: { interview, ...data },
+				});
+				expect(result.ok, label).toBe(false);
+				expect(refusalText(result), label).toContain(message);
+			}
+			// Nothing was saved for either interview.
+			for (const { interview } of [own, other]) {
+				expect(
+					await api
+						.as("hr-manager")
+						.getDocList("Interview Feedback", [["interview", "=", interview.name]])
+				).toEqual([]);
+			}
 		}
-		// Nothing was saved for either interview.
-		for (const { interview } of [own, other]) {
-			expect(
-				await api
-					.as("hr-manager")
-					.getDocList("Interview Feedback", [["interview", "=", interview.name]])
-			).toEqual([]);
-		}
-	});
+	);
 
 	test(
 		"C-129: Stage changes only through the app: a direct write and a stage outside the job are refused",

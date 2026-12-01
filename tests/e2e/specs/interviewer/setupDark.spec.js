@@ -14,7 +14,7 @@ const darkIssues = async (page, seed) => {
 	const { name } = await seedRecord(seed, "rejection-reason", "Dark", { role: "hr-manager" });
 	await setup.goto(`?q=${encodeURIComponent(name)}`);
 	await setup.shell.userMenu(credentialsFor("interviewer").name).click();
-	await page.getByRole("menuitem", { name: "Dark theme" }).click();
+	await page.getByRole("menuitem", { name: /^(Dark|Toggle) theme$/ }).click();
 	await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 	await expect(setup.row(name)).toBeVisible();
 

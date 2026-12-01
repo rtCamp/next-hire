@@ -3,7 +3,6 @@ import * as allure from "allure-js-commons";
 import { JobsPage } from "../../pageObjects/jobsPage";
 import { pickableDesignation, siteHasApp } from "../../helpers/jobsData";
 import { uniqueName } from "../../utils/names";
-import { siteDate } from "../../utils/dateUtils";
 
 /** Opens Create job, fills a valid job and returns the page object, the title and the designation. */
 const openForm = async (jobs, api, title) => {
@@ -29,31 +28,6 @@ test.describe("HR User: Create job refusals and edge cases", () => {
 		seed.trackWhere("Job Opening", [["job_title", "like", `%${term}%`]], {
 			fields: ["name", "job_title"],
 		});
-
-	test("J-66: Closes On in the past is refused and no job is made", async ({
-		page,
-		api,
-		seed,
-	}) => {
-		const term = uniqueName("Past");
-		const { designation } = await openForm(jobs, api, term);
-		await form.fillValid({
-			title: term,
-			designation: designation.name,
-			template: "E2E Pipeline",
-		});
-		await form.tab("Details").click();
-		await form.closesOn.fill(siteDate(await api.getSiteTimeZone(), -10));
-		await form.closesOn.press("Enter");
-
-		const answer = await form.submit();
-
-		expect(answer.ok()).toBe(false);
-		await expect(jobs.shell.toasts.getByRole("listitem").first()).toBeVisible();
-		await expect(form.root).toBeVisible();
-		expect(await jobsOf(seed, term)).toEqual([]);
-		void page;
-	});
 
 	test("J-55: A spaces-only title keeps Create job off; a 386 character title is refused and nothing is made", async ({
 		api,
@@ -95,95 +69,6 @@ test.describe("HR User: Create job refusals and edge cases", () => {
 		await expect(
 			jobs.shell.toasts.getByText("Add at least one stage in the Stages tab.")
 		).toBeVisible();
-		expect(await jobsOf(seed, term)).toEqual([]);
-	});
-
-	test("J-N35: A second job with the same title is refused and the first stays", async ({
-		api,
-		seed,
-		hiring,
-	}) => {
-		const term = uniqueName("Twice");
-		const first = await hiring.createJob({ title: term });
-		const { designation } = await openForm(jobs, api, term);
-		await form.fillValid({
-			title: term,
-			designation: designation.name,
-			template: "E2E Pipeline",
-		});
-
-		const answer = await form.submit();
-
-		expect(answer.ok()).toBe(false);
-		await expect(jobs.shell.toasts.getByRole("listitem").first()).toBeVisible();
-		expect(await answer.text()).toContain("already");
-		expect((await jobsOf(seed, term)).map((job) => job.name)).toEqual([first.name]);
-	});
-
-	test("J-N36: Outer spaces of the title are dropped when the job is saved", async ({
-		page,
-		api,
-		seed,
-	}) => {
-		const term = uniqueName("Spaces");
-		const { designation } = await openForm(jobs, api, term);
-		await form.fillValid({
-			title: `  ${term}  `,
-			designation: designation.name,
-			template: "E2E Pipeline",
-		});
-
-		await form.submit();
-		const [job] = await jobsOf(seed, term);
-
-		await expect(page).toHaveURL(new RegExp(`/next-hire/jobs/${job.name}$`));
-		expect(job.job_title).toBe(term);
-	});
-
-	test("J-N37: A double click on Create job makes one job", async ({ api, seed }) => {
-		const term = uniqueName("Double");
-		const { designation } = await openForm(jobs, api, term);
-		await form.fillValid({
-			title: term,
-			designation: designation.name,
-			template: "E2E Pipeline",
-		});
-
-		await form.createButton.dblclick();
-		await expect.poll(async () => (await jobsOf(seed, term)).length).toBeGreaterThan(0);
-
-		expect(await jobsOf(seed, term)).toHaveLength(1);
-	});
-
-	test("J-N38: A failed Create job request shows an error toast and keeps the form as it was", async ({
-		page,
-		api,
-		seed,
-	}) => {
-		const term = uniqueName("Broken");
-		const { designation } = await openForm(jobs, api, term);
-		await form.fillValid({
-			title: term,
-			designation: designation.name,
-			template: "E2E Pipeline",
-		});
-		await page.route(/\/api\/(v2\/)?method\/next_hire\.api\.jobs\.create_job/, (route) =>
-			route.fulfill({
-				status: 500,
-				contentType: "application/json",
-				body: JSON.stringify({
-					errors: [{ type: "ServerError", message: "E2E forced failure" }],
-				}),
-			})
-		);
-
-		await form.createButton.click();
-
-		// The text of the error depends on how the call failed: an error toast shows.
-		await expect(jobs.shell.toasts.getByRole("listitem").first()).toBeVisible();
-		await form.tab("Details").click();
-		await expect(form.titleBox).toHaveValue(term);
-		await expect(form.createButton).toBeEnabled();
 		expect(await jobsOf(seed, term)).toEqual([]);
 	});
 });

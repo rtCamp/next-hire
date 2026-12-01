@@ -65,7 +65,7 @@ test.describe("HR User: Calendar errors, keyboard, layout and dark mode", () => 
 		);
 		await cal.goto();
 		await cal.shell.userMenu(credentialsFor("hr-user").name).click();
-		await page.getByRole("menuitem", { name: "Dark theme" }).click();
+		await page.getByRole("menuitem", { name: /^(Dark|Toggle) theme$/ }).click();
 		await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 		await expect(cal.grid).toBeVisible();
 		const issues = await darkModeIssues(page);

@@ -30,7 +30,7 @@ test.describe("HR Manager: Create job refusals and edge cases", () => {
 			fields: ["name", "job_title"],
 		});
 
-	test("J-100: Closes On in the past is refused and no job is made", async ({
+	test("J-100, J-66: Closes On in the past is refused and no job is made", async ({
 		page,
 		api,
 		seed,
@@ -55,25 +55,26 @@ test.describe("HR Manager: Create job refusals and edge cases", () => {
 		void page;
 	});
 
-	test("J-101: A spaces-only title keeps Create job off; a 386 character title is refused and nothing is made", async ({
-		api,
-		seed,
-	}) => {
-		const term = uniqueName("Long");
-		const { designation } = await openForm(jobs, api, term);
-		await form.titleBox.fill("   ");
-		await form.pickDesignation(designation.name);
-		await form.pickTemplate("E2E Pipeline");
-		await expect(form.createButton).toBeDisabled();
+	test(
+		"J-101: A spaces-only title keeps Create job off; a 386 character title is refused and nothing is made",
+		{ tag: "@pr" },
+		async ({ api, seed }) => {
+			const term = uniqueName("Long");
+			const { designation } = await openForm(jobs, api, term);
+			await form.titleBox.fill("   ");
+			await form.pickDesignation(designation.name);
+			await form.pickTemplate("E2E Pipeline");
+			await expect(form.createButton).toBeDisabled();
 
-		await form.tab("Details").click();
-		await form.titleBox.fill(`${term} ${"x".repeat(386 - term.length - 1)}`);
-		const answer = await form.submit();
+			await form.tab("Details").click();
+			await form.titleBox.fill(`${term} ${"x".repeat(386 - term.length - 1)}`);
+			const answer = await form.submit();
 
-		expect(answer.ok()).toBe(false);
-		await expect(jobs.shell.toasts.getByRole("listitem").first()).toBeVisible();
-		expect(await jobsOf(seed, term)).toEqual([]);
-	});
+			expect(answer.ok()).toBe(false);
+			await expect(jobs.shell.toasts.getByRole("listitem").first()).toBeVisible();
+			expect(await jobsOf(seed, term)).toEqual([]);
+		}
+	);
 
 	test("J-82: A job with no stage is refused with a message that names the Stages tab", async ({
 		api,
@@ -98,7 +99,7 @@ test.describe("HR Manager: Create job refusals and edge cases", () => {
 		expect(await jobsOf(seed, term)).toEqual([]);
 	});
 
-	test("J-N05: A second job with the same title is refused and the first stays", async ({
+	test("J-N05, J-N35: A second job with the same title is refused and the first stays", async ({
 		api,
 		seed,
 		hiring,
@@ -120,7 +121,7 @@ test.describe("HR Manager: Create job refusals and edge cases", () => {
 		expect((await jobsOf(seed, term)).map((job) => job.name)).toEqual([first.name]);
 	});
 
-	test("J-N06: Outer spaces of the title are dropped when the job is saved", async ({
+	test("J-N06, J-N36: Outer spaces of the title are dropped when the job is saved", async ({
 		page,
 		api,
 		seed,
@@ -134,28 +135,34 @@ test.describe("HR Manager: Create job refusals and edge cases", () => {
 		});
 
 		await form.submit();
-		const [job] = await jobsOf(seed, term);
-
-		await expect(page).toHaveURL(new RegExp(`/next-hire/jobs/${job.name}$`));
-		expect(job.job_title).toBe(term);
+		// The job is renamed after it is saved (its name follows its title), so look it up by its title:
+		// Desk ends with one job whose title is exactly the typed one, with no outer spaces.
+		await expect
+			.poll(async () => (await jobsOf(seed, term)).map((job) => job.job_title))
+			.toEqual([term]);
+		await expect(page).toHaveURL(/\/next-hire\/jobs\/[^/]+$/);
 	});
 
-	test("J-N07: A double click on Create job makes one job", async ({ api, seed }) => {
-		const term = uniqueName("Double");
-		const { designation } = await openForm(jobs, api, term);
-		await form.fillValid({
-			title: term,
-			designation: designation.name,
-			template: "E2E Pipeline",
-		});
+	test(
+		"J-N07, J-N37: A double click on Create job makes one job",
+		{ tag: "@pr" },
+		async ({ api, seed }) => {
+			const term = uniqueName("Double");
+			const { designation } = await openForm(jobs, api, term);
+			await form.fillValid({
+				title: term,
+				designation: designation.name,
+				template: "E2E Pipeline",
+			});
 
-		await form.createButton.dblclick();
-		await expect.poll(async () => (await jobsOf(seed, term)).length).toBeGreaterThan(0);
+			await form.createButton.dblclick();
+			await expect.poll(async () => (await jobsOf(seed, term)).length).toBeGreaterThan(0);
 
-		expect(await jobsOf(seed, term)).toHaveLength(1);
-	});
+			expect(await jobsOf(seed, term)).toHaveLength(1);
+		}
+	);
 
-	test("J-N08: A failed Create job request shows an error toast and keeps the form as it was", async ({
+	test("J-N08, J-N38: A failed Create job request shows an error toast and keeps the form as it was", async ({
 		page,
 		api,
 		seed,

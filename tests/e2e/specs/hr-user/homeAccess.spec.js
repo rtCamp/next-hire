@@ -3,22 +3,31 @@ import { uniqueName } from "../../utils/names";
 import { homeDescribe } from "../../helpers/homeScenarios";
 
 homeDescribe("HR User: Home access", (home) => {
-	test("H-52: Add new on the Jobs card works for HR User", async ({ page, api, hiring }) => {
-		await home().goto();
-		const add = home().jobs.getByRole("button", { name: "Add new" });
-		await expect(add).toBeVisible();
-		await add.click();
-		const dialog = page.getByRole("dialog", { name: "Create job" });
-		await expect(dialog).toBeVisible();
-		await expect(dialog.getByText("A new job opens as soon as it is created.")).toBeVisible();
-		// A job needs more than the form's first step: Create job stays off until it is filled.
-		await expect(dialog.getByRole("button", { name: "Create job" })).toBeDisabled();
-		await dialog.getByRole("button", { name: "Cancel" }).click();
-		await expect(dialog).toBeHidden();
-		// HR User can create a job (the form is a plain insert): it is saved and open.
-		const job = await hiring.createJob({ title: uniqueName("HR User job"), as: "hr-user" });
-		expect((await api.getDocument("Job Opening", job.name)).status).toBe("Open");
-	});
+	test(
+		"H-52: Add new on the Jobs card works for HR User",
+		{ tag: "@pr" },
+		async ({ page, api, hiring }) => {
+			await home().goto();
+			const add = home().jobs.getByRole("button", { name: "Add new" });
+			await expect(add).toBeVisible();
+			await add.click();
+			const dialog = page.getByRole("dialog", { name: "Create job" });
+			await expect(dialog).toBeVisible();
+			await expect(
+				dialog.getByText("A new job opens as soon as it is created.")
+			).toBeVisible();
+			// A job needs more than the form's first step: Create job stays off until it is filled.
+			await expect(dialog.getByRole("button", { name: "Create job" })).toBeDisabled();
+			await dialog.getByRole("button", { name: "Cancel" }).click();
+			await expect(dialog).toBeHidden();
+			// HR User can create a job (the form is a plain insert): it is saved and open.
+			const job = await hiring.createJob({
+				title: uniqueName("HR User job"),
+				as: "hr-user",
+			});
+			expect((await api.getDocument("Job Opening", job.name)).status).toBe("Open");
+		}
+	);
 
 	test("H-101: Add new job on the Jobs card: same form as the Jobs page", async ({ page }) => {
 		test.fixme(
@@ -51,24 +60,32 @@ homeDescribe("HR User: Home access", (home) => {
 		await expect(dialog.getByRole("spinbutton", { name: /^Offer expiry/ })).toHaveValue(/\d*/);
 	});
 
-	test("H-54: HR User sees contact details and salary", async ({ page, hiring, api }) => {
-		test.fail(
-			true,
-			"B-NEW-H1: the Expected salary row does not show for HR User on staging (seen on two runs)"
-		);
-		const job = await hiring.createJob({ as: "hr-user" });
-		const applicant = await hiring.createApplicant({ job, as: "hr-user" });
-		await api.updateDocument("Job Applicant", applicant.name, { phone_number: "9876543210" });
-		await home().shell.goto(`/candidates/${applicant.name}`);
-		await expect(page.getByRole("textbox", { name: "Email" })).toHaveValue(applicant.email_id);
-		await expect(page.getByRole("textbox", { name: "Phone" })).toHaveValue("9876543210");
-		// The salary row comes with the profile, after the candidate has loaded.
-		await expect(page.getByText("Expected salary", { exact: true })).toBeVisible({
-			timeout: 30000,
-		});
-	});
+	test(
+		"H-54: HR User sees contact details and salary",
+		{ tag: "@pr" },
+		async ({ page, hiring, api }) => {
+			test.fail(
+				true,
+				"B-NEW-H1: the Expected salary row does not show for HR User on staging (seen on two runs)"
+			);
+			const job = await hiring.createJob({ as: "hr-user" });
+			const applicant = await hiring.createApplicant({ job, as: "hr-user" });
+			await api.updateDocument("Job Applicant", applicant.name, {
+				phone_number: "9876543210",
+			});
+			await home().shell.goto(`/candidates/${applicant.name}`);
+			await expect(page.getByRole("textbox", { name: "Email" })).toHaveValue(
+				applicant.email_id
+			);
+			await expect(page.getByRole("textbox", { name: "Phone" })).toHaveValue("9876543210");
+			// The salary row comes with the profile, after the candidate has loaded.
+			await expect(page.getByText("Expected salary", { exact: true })).toBeVisible({
+				timeout: 30000,
+			});
+		}
+	);
 
-	test("H-55: Sidebar shows the pages HR User may use", async ({ page }) => {
+	test("H-55: Sidebar shows the pages HR User may use", { tag: "@pr" }, async ({ page }) => {
 		await home().goto();
 		const nav = home().shell;
 		for (const name of ["Home", "Dashboard", "Jobs", "Candidates", "Calendar"]) {

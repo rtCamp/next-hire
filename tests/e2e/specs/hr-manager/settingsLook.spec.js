@@ -30,7 +30,7 @@ test.describe("HR Manager: Settings, dark mode and keyboard", () => {
 		const shell = new AppShell(page);
 		await shell.goto("/jobs");
 		await shell.userMenu(credentialsFor("hr-manager").name).click();
-		await page.getByRole("menuitem", { name: "Dark theme" }).click();
+		await page.getByRole("menuitem", { name: /^(Dark|Toggle) theme$/ }).click();
 		await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 		const settings = new SettingsDialog(page);
 		await settings.open();
@@ -45,7 +45,7 @@ test.describe("HR Manager: Settings, dark mode and keyboard", () => {
 		const shell = new AppShell(page);
 		await shell.goto("/jobs");
 		await shell.userMenu(credentialsFor("hr-manager").name).click();
-		await page.getByRole("menuitem", { name: "Dark theme" }).click();
+		await page.getByRole("menuitem", { name: /^(Dark|Toggle) theme$/ }).click();
 		await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 		const settings = new SettingsDialog(page);
 		await settings.open();

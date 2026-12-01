@@ -14,59 +14,58 @@ test.describe("Interviewer: submit and edit an evaluation", () => {
 		await allure.story("Candidate evaluation");
 	});
 
-	test("C-93: Submit feedback from the Evaluation tab (Add evaluation)", async ({
-		page,
-		hiring,
-		api,
-		seed,
-	}) => {
-		test.skip(
-			minutesToMidnight(await api.getSiteTimeZone()) < 20,
-			"too close to midnight in the site's time zone"
-		);
-		// Dated today: a panelist may evaluate from the day of the interview.
-		const { applicant, interview } = await panelCase(hiring, {
-			day: 0,
-			hour: 0,
-			panel: ["interviewer"],
-		});
-		const comment = uniqueName("Comment");
-		const tab = new CandidateEvaluationTab(page);
-		const dialog = new CandidateEvaluationDialog(page);
-		await tab.goto(applicant.name);
-		await tab.addEvaluation.click();
-		await dialog.ready();
-		await dialog.rate("E2E Question A", "Yes");
-		await dialog.next.click();
-		await dialog.next.click();
-		await dialog.recommend("Yes", comment);
-		await dialog.submit.click();
-		await expect(dialog.done).toBeVisible();
-		await trackFeedback(seed, api, interview.name);
+	test(
+		"C-93: Submit feedback from the Evaluation tab (Add evaluation)",
+		{ tag: "@pr" },
+		async ({ page, hiring, api, seed }) => {
+			test.skip(
+				minutesToMidnight(await api.getSiteTimeZone()) < 20,
+				"too close to midnight in the site's time zone"
+			);
+			// Dated today: a panelist may evaluate from the day of the interview.
+			const { applicant, interview } = await panelCase(hiring, {
+				day: 0,
+				hour: 0,
+				panel: ["interviewer"],
+			});
+			const comment = uniqueName("Comment");
+			const tab = new CandidateEvaluationTab(page);
+			const dialog = new CandidateEvaluationDialog(page);
+			await tab.goto(applicant.name);
+			await tab.addEvaluation.click();
+			await dialog.ready();
+			await dialog.rate("E2E Question A", "Yes");
+			await dialog.next.click();
+			await dialog.next.click();
+			await dialog.recommend("Yes", comment);
+			await dialog.submit.click();
+			await expect(dialog.done).toBeVisible();
+			await trackFeedback(seed, api, interview.name);
 
-		// One question rated Yes and the recommendation Yes: 4 out of 5, on the screen and in Desk.
-		const [row] = await api.getDocList(
-			"Interview Feedback",
-			[["interview", "=", interview.name]],
-			{
-				fields: ["name", "interviewer", "docstatus", "result"],
-			}
-		);
-		const desk = await readFeedback(api, row.name);
-		expect(row).toMatchObject({ interviewer: ME.email, docstatus: 1, result: "Cleared" });
-		expect(desk.score).toBe(4);
-		await expect(dialog.modal).toContainText("1 of 2 rated");
-		await expect(dialog.modal).toContainText(`${desk.score} / 5`);
-		await dialog.done.click();
+			// One question rated Yes and the recommendation Yes: 4 out of 5, on the screen and in Desk.
+			const [row] = await api.getDocList(
+				"Interview Feedback",
+				[["interview", "=", interview.name]],
+				{
+					fields: ["name", "interviewer", "docstatus", "result"],
+				}
+			);
+			const desk = await readFeedback(api, row.name);
+			expect(row).toMatchObject({ interviewer: ME.email, docstatus: 1, result: "Cleared" });
+			expect(desk.score).toBe(4);
+			await expect(dialog.modal).toContainText("1 of 2 rated");
+			await expect(dialog.modal).toContainText(`${desk.score} / 5`);
+			await dialog.done.click();
 
-		// The feedback does not decide the interview. The tab shows the note and the evaluation.
-		const interviewDoc = await api.getDocument("Interview", interview.name);
-		expect(interviewDoc).toMatchObject({ status: "Pending", docstatus: 0 });
-		await expect(tab.submittedNote).toBeVisible();
-		await expect(tab.evaluations).toHaveCount(1);
-		await expect(tab.evaluations.first()).toContainText(ME.name);
-		await expect(tab.overall()).toHaveText("4/5");
-	});
+			// The feedback does not decide the interview. The tab shows the note and the evaluation.
+			const interviewDoc = await api.getDocument("Interview", interview.name);
+			expect(interviewDoc).toMatchObject({ status: "Pending", docstatus: 0 });
+			await expect(tab.submittedNote).toBeVisible();
+			await expect(tab.evaluations).toHaveCount(1);
+			await expect(tab.evaluations.first()).toContainText(ME.name);
+			await expect(tab.overall()).toHaveText("4/5");
+		}
+	);
 
 	test("C-124: Edit an evaluation: an unrated ticked question is caught, the update cancels and amends", async ({
 		page,

@@ -34,83 +34,83 @@ test.describe("HR Manager: Reschedule and Cancel", () => {
 		await trackEvents(seed);
 	});
 
-	test("CAL-14: Reschedule moves the interview and its Event, and Undo moves them back", async ({
-		hiring,
-		seed,
-		api,
-	}, testInfo) => {
-		const slot = quietSlot(tz, testInfo.title);
-		const made = await seedInterview(
-			{ hiring, seed },
-			{ day: slot.offset, hour: slot.hour, panel: ["interviewer"], label: "Move" }
-		);
-		const later = slot.hour + 3;
-		await act.open(made);
-		const answer = await act.reschedule({ from: hour(later), to: hour(later + 1) });
-		expect(answer.ok()).toBe(true);
+	test(
+		"CAL-14: Reschedule moves the interview and its Event, and Undo moves them back",
+		{ tag: "@pr" },
+		async ({ hiring, seed, api }, testInfo) => {
+			const slot = quietSlot(tz, testInfo.title);
+			const made = await seedInterview(
+				{ hiring, seed },
+				{ day: slot.offset, hour: slot.hour, panel: ["interviewer"], label: "Move" }
+			);
+			const later = slot.hour + 3;
+			await act.open(made);
+			const answer = await act.reschedule({ from: hour(later), to: hour(later + 1) });
+			expect(answer.ok()).toBe(true);
 
-		const moved = await api.getDocument("Interview", made.name);
-		expect([moved.scheduled_on, hhmm(moved.from_time), hhmm(moved.to_time)]).toEqual([
-			made.date,
-			hour(later),
-			hour(later + 1),
-		]);
-		const [event] = await eventsOf(api, made.name);
-		expect(event.starts_on).toContain(`${made.date} ${hour(later)}`);
-		// The toast offers Undo, and says where the interview was.
-		await expect(cal.shell.toast("Interview rescheduled")).toBeVisible();
-		await expect(cal.shell.toasts).toContainText(made.candidate);
+			const moved = await api.getDocument("Interview", made.name);
+			expect([moved.scheduled_on, hhmm(moved.from_time), hhmm(moved.to_time)]).toEqual([
+				made.date,
+				hour(later),
+				hour(later + 1),
+			]);
+			const [event] = await eventsOf(api, made.name);
+			expect(event.starts_on).toContain(`${made.date} ${hour(later)}`);
+			// The toast offers Undo, and says where the interview was.
+			await expect(cal.shell.toast("Interview rescheduled")).toBeVisible();
+			await expect(cal.shell.toasts).toContainText(made.candidate);
 
-		const undone = await act.undo("reschedule_interview");
-		expect(undone.ok()).toBe(true);
-		const back = await api.getDocument("Interview", made.name);
-		expect([back.scheduled_on, hhmm(back.from_time), hhmm(back.to_time)]).toEqual([
-			made.date,
-			made.from,
-			made.to,
-		]);
-		const [again] = await eventsOf(api, made.name);
-		expect(again.starts_on).toContain(`${made.date} ${made.from}`);
-		// The calendar shows the interview where it was and opens it.
-		await expect(cal.panelHeading()).toHaveText(made.candidate);
-	});
+			const undone = await act.undo("reschedule_interview");
+			expect(undone.ok()).toBe(true);
+			const back = await api.getDocument("Interview", made.name);
+			expect([back.scheduled_on, hhmm(back.from_time), hhmm(back.to_time)]).toEqual([
+				made.date,
+				made.from,
+				made.to,
+			]);
+			const [again] = await eventsOf(api, made.name);
+			expect(again.starts_on).toContain(`${made.date} ${made.from}`);
+			// The calendar shows the interview where it was and opens it.
+			await expect(cal.panelHeading()).toHaveText(made.candidate);
+		}
+	);
 
-	test("CAL-15: Cancel needs a reason, deletes the Event, and Undo restores both", async ({
-		hiring,
-		seed,
-		api,
-	}, testInfo) => {
-		const slot = quietSlot(tz, testInfo.title);
-		const made = await seedInterview(
-			{ hiring, seed },
-			{ day: slot.offset, hour: slot.hour, panel: ["interviewer"], label: "Cancel" }
-		);
-		// An Event to delete: the page makes it when an interview moves.
-		await reschedule(api, made);
-		expect(await eventsOf(api, made.name)).toHaveLength(1);
+	test(
+		"CAL-15: Cancel needs a reason, deletes the Event, and Undo restores both",
+		{ tag: "@pr" },
+		async ({ hiring, seed, api }, testInfo) => {
+			const slot = quietSlot(tz, testInfo.title);
+			const made = await seedInterview(
+				{ hiring, seed },
+				{ day: slot.offset, hour: slot.hour, panel: ["interviewer"], label: "Cancel" }
+			);
+			// An Event to delete: the page makes it when an interview moves.
+			await reschedule(api, made);
+			expect(await eventsOf(api, made.name)).toHaveLength(1);
 
-		await act.open(made);
-		await act.openCancel();
-		// A reason is required: spaces are not one.
-		await expect(act.cancelConfirm).toBeDisabled();
-		await act.cancelReason.fill("   ");
-		await expect(act.cancelConfirm).toBeDisabled();
-		const answer = await act.cancel("E2E: the candidate withdrew");
-		expect(answer.ok()).toBe(true);
+			await act.open(made);
+			await act.openCancel();
+			// A reason is required: spaces are not one.
+			await expect(act.cancelConfirm).toBeDisabled();
+			await act.cancelReason.fill("   ");
+			await expect(act.cancelConfirm).toBeDisabled();
+			const answer = await act.cancel("E2E: the candidate withdrew");
+			expect(answer.ok()).toBe(true);
 
-		expect((await api.getDocument("Interview", made.name)).status).toBe("Cancelled");
-		expect(await eventsOf(api, made.name)).toHaveLength(0);
-		await expect(cal.shell.toast("Interview cancelled")).toBeVisible();
-		await expect(cal.chip(made.candidate)).toHaveCount(0);
+			expect((await api.getDocument("Interview", made.name)).status).toBe("Cancelled");
+			expect(await eventsOf(api, made.name)).toHaveLength(0);
+			await expect(cal.shell.toast("Interview cancelled")).toBeVisible();
+			await expect(cal.chip(made.candidate)).toHaveCount(0);
 
-		const restored = await act.undo("restore_interview");
-		expect(restored.ok()).toBe(true);
-		expect((await api.getDocument("Interview", made.name)).status).toBe("Pending");
-		expect(await eventsOf(api, made.name)).toHaveLength(1);
-		await expect(cal.chip(made.candidate)).toBeVisible();
-	});
+			const restored = await act.undo("restore_interview");
+			expect(restored.ok()).toBe(true);
+			expect((await api.getDocument("Interview", made.name)).status).toBe("Pending");
+			expect(await eventsOf(api, made.name)).toHaveLength(1);
+			await expect(cal.chip(made.candidate)).toBeVisible();
+		}
+	);
 
-	test("CAL-63: Cancel two past-dated interviews: a reason is asked and the toast offers Undo", async ({
+	test("CAL-63, CAL-62: Cancel two past-dated interviews: a reason is asked and the toast offers Undo", async ({
 		hiring,
 		seed,
 		api,

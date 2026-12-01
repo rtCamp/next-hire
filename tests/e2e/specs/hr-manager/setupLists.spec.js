@@ -174,7 +174,7 @@ test.describe("HR Manager: Setup lists", () => {
 			const skills = pageOf(page, "skill");
 			await skills.goto();
 			await shell.userMenu(credentialsFor("hr-manager").name).click();
-			await page.getByRole("menuitem", { name: "Dark theme" }).click();
+			await page.getByRole("menuitem", { name: /^(Dark|Toggle) theme$/ }).click();
 			await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
 			for (const key of ["skill", "email-template"]) {

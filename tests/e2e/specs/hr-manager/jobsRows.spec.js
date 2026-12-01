@@ -117,7 +117,7 @@ test.describe("HR Manager: Jobs list rows", () => {
 		]);
 	});
 
-	test("J-06, J-07, J-87: Last activity is the later of the job's change and its newest applicant, and the default sort follows it", async ({
+	test("J-06, J-07, J-87, J-42: Last activity is the later of the job's change and its newest applicant, and the default sort follows it", async ({
 		api,
 		hiring,
 	}) => {

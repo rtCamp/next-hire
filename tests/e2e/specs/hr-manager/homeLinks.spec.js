@@ -5,7 +5,7 @@ import { badTabInUrl, failedRequest, homeDescribe, tilesError } from "../../help
 const ROLE = "hr-manager";
 
 homeDescribe("HR Manager: Home links, menus and errors", (home) => {
-	failedRequest("H-20", ROLE, { home });
+	failedRequest("H-20, H-79, H-N13", ROLE, { home });
 	tilesError("H-N04", ROLE, { home });
 	badTabInUrl("H-N05", ROLE, { home });
 

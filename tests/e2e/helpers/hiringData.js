@@ -437,6 +437,7 @@ export class HiringData {
 				company: masters.company,
 				offer_date: await this.#today(day),
 				status,
+				...(status === "Accepted" ? await this.#acceptanceFields(day) : {}),
 			},
 			as
 		);
@@ -446,6 +447,36 @@ export class HiringData {
 		// for a reply ("Offers out") set the status they asked for.
 		if (submitted.status === status) return submitted;
 		return this.#update("Job Offer", offer.name, { status }, as);
+	}
+
+	/** Marks an offer Accepted, with the fields the company's app needs for that (see acceptanceFields). */
+	async acceptOffer({ offer, day = 0, as = HR }) {
+		return this.#update(
+			"Job Offer",
+			nameOf(offer),
+			{ status: "Accepted", ...(await this.#acceptanceFields(day)) },
+			as
+		);
+	}
+
+	/**
+	 * The fields the company's app (rtcamp) needs before an offer can be marked Accepted: a joining date,
+	 * an HR representative, a reporting manager (an Employee) and the laptop answer. They are set when the
+	 * offer is made, while it is a draft, so the later change to Accepted passes. Next Hire does not need them.
+	 */
+	async #acceptanceFields(day) {
+		const masters = await this.masters();
+		if (!masters.employee) {
+			throw new Error(
+				"An Accepted offer needs an Employee for Reporting Manager: the E2E Employee, which needs the Administrator login."
+			);
+		}
+		return {
+			custom_joining_date: await this.#today(day + 14),
+			custom_hr_owner: await this.userOf("hr-manager"),
+			custom_reporting_manager: masters.employee,
+			custom_laptop_required: "No",
+		};
 	}
 
 	/** A hire: an Employee linked to the candidate who joined on day `day`. Needs the Administrator. */

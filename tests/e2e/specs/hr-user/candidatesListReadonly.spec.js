@@ -46,7 +46,7 @@ test.describe("HR User: Candidates list against Desk", () => {
 		"C-51: Load More, page size 100 and the exact count equal Desk",
 		{ tag: "@readonly" },
 		async ({ api }) => {
-			const total = await deskCount(api, "Job Applicant", (await listScope(api)).active);
+			const total = await deskCount(api, "Job Applicant", (await listScope(api)).filters);
 			test.skip(
 				total <= 1000,
 				"needs more than 1000 active candidates to show 1000+ and the exact count"
@@ -57,7 +57,7 @@ test.describe("HR User: Candidates list against Desk", () => {
 					async () =>
 						(
 							await deskRows(api, {
-								filters: (await listScope(api)).active,
+								filters: (await listScope(api)).filters,
 								limit: 40,
 							})
 						).map((row) => row.name),
@@ -83,7 +83,7 @@ test.describe("HR User: Candidates list against Desk", () => {
 				stable(
 					async () =>
 						String(
-							await deskCount(api, "Job Applicant", (await listScope(api)).active)
+							await deskCount(api, "Job Applicant", (await listScope(api)).filters)
 						),
 					() => list.footerTotal()
 				)

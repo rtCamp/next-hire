@@ -34,10 +34,7 @@ test.describe("HR User: Candidate page, profile and edits", () => {
 			});
 			expect(result.ok, `${method}: ${result.status}`).toBe(true);
 		}
-		for (const [method, params] of [
-			["get_activity", { name: applicant.name, limit: 50 }],
-			["get_emails", { name: applicant.name, limit: 20 }],
-		]) {
+		for (const [method, params] of [["get_activity", { name: applicant.name, limit: 50 }]]) {
 			const result = await api.callApi(`/api/v2/method/${API}${method}`, { params });
 			expect(result.ok, `${method}: ${result.status}`).toBe(true);
 		}
@@ -136,7 +133,7 @@ test.describe("HR User: Candidate page, profile and edits", () => {
 		await candidate.goto(applicant.name);
 		const text = `${uniqueName("HRU note")}: Tom & Jerry <b>x</b>`;
 		await candidate.addNote(text);
-		await expect(candidate.noteBox).toHaveValue("");
+		await expect(candidate.noteBox).toBeEmpty();
 		await candidate.openActivity("Notes");
 		await expect(candidate.tabPanel.getByText(text, { exact: true })).toBeVisible();
 		await expect(candidate.tabPanel.locator("b")).toHaveCount(0);

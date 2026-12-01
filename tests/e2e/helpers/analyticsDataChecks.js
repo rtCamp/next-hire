@@ -144,7 +144,7 @@ export const expectUsableKeyboard = (stops, firstLabels, { coveredOk = false } =
 /** Chooses Dark mode in the app menu (the first button of the sidebar). */
 export const chooseDarkMode = async (shell) => {
 	await shell.nav.getByRole("button").first().click();
-	await shell.page.getByRole("menuitem", { name: "Dark theme" }).click();
+	await shell.page.getByRole("menuitem", { name: /^(Dark|Toggle) theme$/ }).click();
 	await expect(shell.page.locator("html")).toHaveAttribute("data-theme", "dark");
 };
 

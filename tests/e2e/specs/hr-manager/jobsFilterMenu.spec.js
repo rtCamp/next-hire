@@ -99,7 +99,7 @@ test.describe("HR Manager: Jobs Filter menu", () => {
 		}
 	});
 
-	test("J-81: The Filter menu does not offer Comments", async ({ api }) => {
+	test("J-81, J-83: The Filter menu does not offer Comments", async ({ api }) => {
 		await jobs.goto();
 
 		expect(await jobs.filterFieldNames("comm")).not.toContain("Comments");
@@ -121,9 +121,11 @@ test.describe("HR Manager: Jobs Filter menu", () => {
 		for (const day of days)
 			await hiring.createJob({ title: `${term} D${-day}`, openedDay: day });
 		const day = (offset) => siteDate(tz, offset);
+		// A typed day is a midnight, compared as it is, as in Desk: Before keeps what was posted earlier,
+		// After keeps what was posted later, so that day's own job (posted at 09:00) is in After.
 		const cases = [
 			["Before", day(-3), [`${term} D4`]],
-			["After", day(-3), [`${term} D2`, `${term} D1`]],
+			["After", day(-3), [`${term} D3`, `${term} D2`, `${term} D1`]],
 		];
 		await jobs.gotoSearch(term);
 
@@ -132,7 +134,9 @@ test.describe("HR Manager: Jobs Filter menu", () => {
 			await expect
 				.poll(async () => (await jobs.titles()).sort())
 				.toEqual([...expected].sort());
-			expect(jobs.filtersInUrl().at(-1).slice(1, 3)).toEqual([
+			// The app may write the date with a time ("2026-11-22 00:00:00"): the typed day is the date part.
+			const [, urlOperator, urlValue] = jobs.filtersInUrl().at(-1);
+			expect([urlOperator, String(urlValue).slice(0, 10)]).toEqual([
 				operator === "Before" ? "<" : ">",
 				date,
 			]);

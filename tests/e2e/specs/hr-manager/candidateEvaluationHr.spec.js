@@ -53,46 +53,46 @@ test.describe("HR Manager: Candidate Evaluation tab", () => {
 		await expect(tab.evaluations.first()).toContainText(`${desk.score} / 5`);
 	});
 
-	test("C-28: Evaluate modal for someone not on the panel, and Edit form", async ({
-		page,
-		hiring,
-		api,
-	}) => {
-		const { applicant, interview } = await panelCase(hiring, {
-			panel: ["interviewer", "interviewer2"],
-		});
-		const tab = new CandidateEvaluationTab(page);
-		const dialog = new CandidateEvaluationDialog(page);
+	test(
+		"C-28: Evaluate modal for someone not on the panel, and Edit form",
+		{ tag: "@pr" },
+		async ({ page, hiring, api }) => {
+			const { applicant, interview } = await panelCase(hiring, {
+				panel: ["interviewer", "interviewer2"],
+			});
+			const tab = new CandidateEvaluationTab(page);
+			const dialog = new CandidateEvaluationDialog(page);
 
-		// The scorecard link opens the modal once and leaves the URL clean.
-		await dialog.gotoScorecard(applicant.name, interview.name);
-		await expect(dialog.title).toHaveText(`Evaluate ${applicant.applicant_name}`);
-		await expect(dialog.modal).toContainText("preview");
-		await expect(dialog.blocker).toHaveText(
-			"Only the interview panel can evaluate this interview."
-		);
-		await expect(page).not.toHaveURL(/evaluate=/);
-		// A preview of the form: both sections of the type, nothing to submit.
-		await expect(dialog.section("E2E Skill")).toBeVisible();
-		await expect(dialog.section("E2E Skill B")).toBeVisible();
-		await dialog.section("Overall").click();
-		await expect(dialog.submit).toBeDisabled();
+			// The scorecard link opens the modal once and leaves the URL clean.
+			await dialog.gotoScorecard(applicant.name, interview.name);
+			await expect(dialog.title).toHaveText(`Evaluate ${applicant.applicant_name}`);
+			await expect(dialog.modal).toContainText("preview");
+			await expect(dialog.blocker).toHaveText(
+				"Only the interview panel can evaluate this interview."
+			);
+			await expect(page).not.toHaveURL(/evaluate=/);
+			// A preview of the form: both sections of the type, nothing to submit.
+			await expect(dialog.section("E2E Skill")).toBeVisible();
+			await expect(dialog.section("E2E Skill B")).toBeVisible();
+			await dialog.section("Overall").click();
+			await expect(dialog.submit).toBeDisabled();
 
-		// HR Manager may edit the form: Edit form opens its Review step.
-		await expect(dialog.editForm).toBeVisible();
-		await dialog.editForm.click();
-		await expect(
-			dialog.modal.getByRole("heading", { name: "Set up the evaluation form" })
-		).toBeVisible();
-		await expect(dialog.modal.getByText("E2E Question A")).toBeVisible();
-		await expect(dialog.modal.getByText("E2E Question B")).toBeVisible();
-		await dialog.modal.getByRole("button", { name: "Close" }).click();
-		await expect(dialog.modal).toBeHidden();
+			// HR Manager may edit the form: Edit form opens its Review step.
+			await expect(dialog.editForm).toBeVisible();
+			await dialog.editForm.click();
+			await expect(
+				dialog.modal.getByRole("heading", { name: "Set up the evaluation form" })
+			).toBeVisible();
+			await expect(dialog.modal.getByText("E2E Question A")).toBeVisible();
+			await expect(dialog.modal.getByText("E2E Question B")).toBeVisible();
+			await dialog.modal.getByRole("button", { name: "Close" }).click();
+			await expect(dialog.modal).toBeHidden();
 
-		// Nothing was saved, and HR Manager has no Add evaluation on the tab.
-		expect(
-			await api.getDocList("Interview Feedback", [["interview", "=", interview.name]])
-		).toEqual([]);
-		await expect(tab.addEvaluation).toHaveCount(0);
-	});
+			// Nothing was saved, and HR Manager has no Add evaluation on the tab.
+			expect(
+				await api.getDocList("Interview Feedback", [["interview", "=", interview.name]])
+			).toEqual([]);
+			await expect(tab.addEvaluation).toHaveCount(0);
+		}
+	);
 });

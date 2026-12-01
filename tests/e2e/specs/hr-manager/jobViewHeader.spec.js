@@ -10,7 +10,9 @@ import {
 	jobDoesNotExist,
 	loadsWithoutErrors,
 	tilesMatchDesk,
+	canWriteJob,
 } from "../../helpers/jobViewDataChecks";
+import { deskRights } from "../../helpers/setupData";
 
 test.describe("HR Manager: Job page header and tiles", () => {
 	test.beforeEach(async () => {
@@ -72,9 +74,14 @@ test.describe("HR Manager: Job page header and tiles", () => {
 		expect(shown.active).toBe(desk.active);
 		expect(shown.daysOpen).toBe(desk.daysOpen);
 		await jobPage.moreButton.click();
+		// Reopen job follows write on the job, Delete job follows the delete right (both as Desk says).
+		const write = await canWriteJob(api, job.name);
+		const { delete: canDelete } = await deskRights(api, "Job Opening", ["delete"]);
 		await expect(page.getByRole("menuitem")).toHaveText([
+			...(write ? ["Reopen job"] : []),
 			"View in Candidates",
 			"Open in Desk",
+			...(canDelete ? ["Delete job"] : []),
 		]);
 	});
 

@@ -142,7 +142,8 @@ test.describe("HR Manager: Candidates list controls", () => {
 			const { job, applicants } = await seedJobWithCandidates(hiring, { count: 3 });
 			await hiring.rejectApplicant({ applicant: applicants[0] });
 			await list.goto({ job: job.name });
-			await expect(list.rows).toHaveCount(2);
+			// The list shows every status by default (develop), so the rejected one is a row too.
+			await expect(list.rows).toHaveCount(3);
 
 			const menu = await list.openFilter();
 			await list.addFilter("Status");
@@ -232,7 +233,20 @@ test.describe("HR Manager: Candidates list controls", () => {
 			const typed = siteDate(tz, day);
 			await date.fill(typed);
 			await date.press("Enter");
-			await expect.poll(() => list.urlFilters(), POLL).toEqual([["creation", ">=", typed]]);
+			// The app may write the date with a time ("2026-11-24 00:00:00"): the typed day is the date part.
+			await expect
+				.poll(
+					async () =>
+						(
+							await list.urlFilters()
+						).map(([field, operator, value]) => [
+							field,
+							operator,
+							String(value).slice(0, 10),
+						]),
+					POLL
+				)
+				.toEqual([["creation", ">=", typed]]);
 			const desk = await deskList(api, "Job Applicant", {
 				fields: ["applicant_name"],
 				filters: [

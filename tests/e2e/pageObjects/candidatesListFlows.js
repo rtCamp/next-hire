@@ -5,6 +5,7 @@ import { deskList } from "../helpers/candidatesListData";
 import { applicantOf, seedJobWithCandidates } from "./candidatesListSeeds";
 import { FlowCandidate } from "./flowCandidate";
 import { chooseReason, expectReasonRule } from "../utils/rejectReason";
+import { deskRights } from "../helpers/setupData";
 
 // Flows the three roles share. Each seeds its own job, drives the page like a person and reads the
 // result back from Desk as the role of `api`. `ctx` is { page, list, api, hiring, seed }.
@@ -57,10 +58,13 @@ export async function bulkEditStatus(ctx) {
 	await list.tick(first.applicant_name, second.applicant_name);
 	await expect(list.bar).toHaveAccessibleName("2 candidates selected");
 	await list.barMenu.click();
+	// Delete follows the delete right on Job Applicant, as Desk says.
+	const { delete: canDelete } = await deskRights(api, "Job Applicant", ["delete"]);
 	await expect(page.getByRole("menuitem")).toHaveText([
 		"Edit stage or status",
 		"Reject",
 		"Schedule interviews",
+		...(canDelete ? ["Delete"] : []),
 	]);
 	await page.getByRole("menuitem", { name: "Edit stage or status" }).click();
 	const dialog = await dialogReady(ctx, list.dialog);
@@ -143,8 +147,9 @@ export async function bulkRejectOnly(ctx) {
 	await kept.open(applicants[2].name);
 	await expect(kept.side).toContainText("Open");
 	// The list and the counts follow: back on the job's list, one active candidate left, two rejected.
+	// The list shows every status by default (develop), so all three candidates are still rows.
 	await list.goto({ job: job.name });
-	await expect(list.rows).toHaveCount(1);
+	await expect(list.rows).toHaveCount(3);
 	await expect(list.subtitle).toContainText("1 active, 2 rejected");
 }
 

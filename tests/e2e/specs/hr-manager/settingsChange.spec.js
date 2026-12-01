@@ -148,45 +148,44 @@ test.describe("HR Manager: Settings, changes that are put back", () => {
 		}
 	});
 
-	test("SET-14: Hiring stages: add, a duplicate is refused, a description is saved, remove", async ({
-		page,
-		api,
-		seed,
-	}) => {
-		const before = await stageRowsOfDesk(api);
-		test.skip(!before.length, "needs one Interview Stage to repeat");
-		const name = uniqueName("Temp Stage");
-		seed.track("Interview Stage", name);
-		const { settings } = await openSettings(page);
-		await settings.openTab("Hiring stages");
+	test(
+		"SET-14: Hiring stages: add, a duplicate is refused, a description is saved, remove",
+		async ({ page, api, seed }) => {
+			const before = await stageRowsOfDesk(api);
+			test.skip(!before.length, "needs one Interview Stage to repeat");
+			const name = uniqueName("Temp Stage");
+			seed.track("Interview Stage", name);
+			const { settings } = await openSettings(page);
+			await settings.openTab("Hiring stages");
 
-		// A name that exists is refused and nothing is added.
-		await settings.addStage(before[0].name);
-		await expect(settings.shell.toasts).toContainText(/already exists|duplicate/i);
-		expect(await stageRowsOfDesk(api)).toHaveLength(before.length);
+			// A name that exists is refused and nothing is added.
+			await settings.addStage(before[0].name);
+			await expect(settings.shell.toasts).toContainText(/already exists|duplicate/i);
+			expect(await stageRowsOfDesk(api)).toHaveLength(before.length);
 
-		// A new stage is saved as typed, with its description.
-		await settings
-			.panel("Hiring stages")
-			.getByRole("textbox", { name: "New stage name" })
-			.fill(name);
-		await settings
-			.panel("Hiring stages")
-			.getByRole("textbox", { name: "New stage description" })
-			.fill("E2E description");
-		await settings
-			.panel("Hiring stages")
-			.getByRole("button", { name: "Add", exact: true })
-			.click();
-		await expect
-			.poll(async () => (await api.getDocument("Interview Stage", name))?.description)
-			.toBe("E2E description");
+			// A new stage is saved as typed, with its description.
+			await settings
+				.panel("Hiring stages")
+				.getByRole("textbox", { name: "New stage name" })
+				.fill(name);
+			await settings
+				.panel("Hiring stages")
+				.getByRole("textbox", { name: "New stage description" })
+				.fill("E2E description");
+			await settings
+				.panel("Hiring stages")
+				.getByRole("button", { name: "Add", exact: true })
+				.click();
+			await expect
+				.poll(async () => (await api.getDocument("Interview Stage", name))?.description)
+				.toBe("E2E description");
 
-		// The x removes it at once.
-		await settings.deleteStageButton(name).click();
-		await expect.poll(() => api.getDocument("Interview Stage", name)).toBeNull();
-		expect(await stageRowsOfDesk(api)).toEqual(before);
-	});
+			// The x removes it at once.
+			await settings.deleteStageButton(name).click();
+			await expect.poll(() => api.getDocument("Interview Stage", name)).toBeNull();
+			expect(await stageRowsOfDesk(api)).toEqual(before);
+		}
+	);
 
 	test("SET-15: Match scoring: the AI switch needs a key, a job field is saved and put back", async ({
 		page,

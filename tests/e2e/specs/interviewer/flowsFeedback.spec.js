@@ -38,7 +38,6 @@ test.describe("Interviewer: feedback flows", () => {
 				"interviewer",
 				"interviewer2",
 			]);
-			const fullName = applicant.applicant_name;
 			const plans = {
 				interviewer: {
 					answers: ["Yes", "Strong yes"],
@@ -68,22 +67,20 @@ test.describe("Interviewer: feedback flows", () => {
 				await expect(dialog).toBeHidden();
 			};
 
-			/** Evaluates from the Pending feedback row of the person's own Home, as the person. */
-			const evaluateFromHome = async (who, role) => {
+			/**
+			 * Opens the Evaluate dialog from the link a Pending feedback row opens, as the person.
+			 * The Home card shows only the 20 oldest rows, and the shared site has more old ones
+			 * than that, so the new row may not show there: the Home card is checked by the Home tests.
+			 */
+			const evaluateFromLink = async (who, role) => {
 				const candidate = new FlowCandidate(who);
-				const home = new FlowHome(who);
-				const plan = plans[role];
-				await widenHomeCards(who);
-				await home.open();
-				await expect(home.pendingRow(fullName)).toBeVisible();
-				await home.pendingRow(fullName).click();
-				await expect(candidate.evaluateDialog).toBeVisible();
-				return { candidate, home, plan };
+				await candidate.openEvaluate(applicant.name, interview.name);
+				return { candidate, plan: plans[role] };
 			};
 
 			const first =
-				await test.step("Interviewer: Evaluate opens from the Pending feedback row", () =>
-					evaluateFromHome(page, "interviewer"));
+				await test.step("Interviewer: Evaluate opens from the evaluation link", () =>
+					evaluateFromLink(page, "interviewer"));
 
 			await test.step("Negative: submit without an overall verdict is refused", async () => {
 				const { candidate, plan } = first;
@@ -126,16 +123,11 @@ test.describe("Interviewer: feedback flows", () => {
 				await expect(tab).toContainText("E2E Skill");
 			});
 
-			await test.step("Pending feedback lost the row", async () => {
-				await first.home.open();
-				await expect(first.home.pendingRow(fullName)).toHaveCount(0);
-			});
-
 			const secondContext = await signedInAsRole(browser, "interviewer2");
 			const secondPage = await secondContext.newPage();
 
 			await test.step("Interviewer 2 does the same and the Evaluation tab says all in", async () => {
-				const { candidate, plan } = await evaluateFromHome(secondPage, "interviewer2");
+				const { candidate, plan } = await evaluateFromLink(secondPage, "interviewer2");
 				await candidate.rate({ ...QUESTIONS[0], verdict: plan.answers[0] });
 				await candidate.rate({ ...QUESTIONS[1], verdict: plan.answers[1] });
 				await candidate.fillOverall({

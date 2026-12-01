@@ -76,12 +76,12 @@ test.describe("Interviewer: Jobs list", () => {
 		await jobs.waitForUrl("sort", "title");
 		await expect.poll(() => jobs.names()).toEqual(deskOrder(desk, "title", "asc", context));
 
-		// The Filter menu: Status Equals Closed gives the closed job, as Desk does.
-		await jobs.addFilterRow("Status", "Equals");
-		const menu = jobs.page.getByRole("dialog", { name: "Filter" });
-		await menu.getByRole("combobox", { name: "Status" }).click();
-		await jobs.page.getByRole("option", { name: "Closed", exact: true }).click();
-		await expect.poll(() => jobs.filtersInUrl()).toEqual([["status", "=", "Closed"]]);
+		// The Filter menu by hand: Job Title Equals one title gives that job, as Desk does.
+		// (Status is not in the Filter menu: the page has its own status menu, used above.)
+		await jobs.addTypedFilter("Job Title", "Equals", `${term} Charlie`);
+		await expect
+			.poll(() => jobs.filtersInUrl())
+			.toEqual([["job_title", "=", `${term} Charlie`]]);
 		await expect.poll(() => jobs.titles()).toEqual([`${term} Charlie`]);
 		void SORTS;
 	});

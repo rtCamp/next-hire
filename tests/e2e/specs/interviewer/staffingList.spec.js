@@ -47,28 +47,6 @@ test.describe("Interviewer: Staffing plans list", () => {
 		await expect(staffing.dialog.submitButton).toHaveCount(0);
 	});
 
-	test("SP-28: Every plan row link has a name for a screen reader (Interviewer)", async ({
-		api,
-		seed,
-		hiring,
-	}) => {
-		const plan = await createPlan({ seed, hiring, api });
-		await staffing.goto(`?q=${encodeURIComponent(plan.name)}`);
-		await expect(staffing.rowLinks).toHaveCount(1);
-		await expect(staffing.rowLinks).toHaveAttribute("aria-label", plan.name);
-		await expect(
-			staffing.page.getByRole("link", { name: plan.name, exact: true })
-		).toBeVisible();
-
-		await staffing.goto();
-		const rows = await staffing.rows();
-		expect(rows.length).toBeGreaterThan(0);
-		for (const row of rows) {
-			expect(row.name, `row ${row.plan}`).not.toBe("");
-			expect(row.plan.startsWith(row.name)).toBe(true);
-		}
-	});
-
 	test("SP-37: The Interviewer sees the Budget column, equal to Desk", async ({
 		page,
 		api,

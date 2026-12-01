@@ -135,7 +135,7 @@ test.describe("Interviewer: the Candidate page actions and tabs", () => {
 		const empty = await hiring.createApplicant({ job });
 		const full = await panelCase(hiring, { panel: ["interviewer"] });
 		await api.as("hr-manager").updateDocument("Job Applicant", full.applicant.name, {
-			resume_link: "https://example.com/e2e-resume",
+			custom_nh_assignment_link: "https://example.com/e2e-resume",
 		});
 		const candidate = new CandidateInterviewTab(page);
 

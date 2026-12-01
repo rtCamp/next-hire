@@ -248,11 +248,8 @@ export async function deskColumns(api, extraFilters = [], jobFilter) {
 	return ordered.map((status) => ({ status, count: byStatus.get(status) ?? 0 }));
 }
 
-/** The scope of a list under a filter on one field, as Desk filters: a Status row lifts the closed-status rule. */
-export const scopedFilters = (scope, extra) =>
-	extra.some(([field]) => field === "status")
-		? [...scope.filters, ...extra]
-		: [...scope.active, ...extra];
+/** The scope of a list under a filter on one field, as Desk filters. The list shows every status by default (develop, Nov 26), so only the open jobs are kept. */
+export const scopedFilters = (scope, extra) => [...scope.filters, ...extra];
 
 /** What the list shows for a Desk filter: the first rows (names, newest change first) and the footer. */
 export async function deskSummary(api, filters, { orFilters, shown = 20 } = {}) {
@@ -312,7 +309,7 @@ export async function sortDiff(api, scope, sort, order) {
 	const readDesk = async () =>
 		(
 			await deskList(api, "Job Applicant", {
-				filters: scope.active,
+				filters: scope.filters,
 				orderBy: `${sort.column} ${order}, name ${order}`,
 				limit: 10,
 			})

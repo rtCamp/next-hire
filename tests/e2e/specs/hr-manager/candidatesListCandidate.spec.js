@@ -7,6 +7,7 @@ import {
 	evaluationTabKeyboard,
 } from "../../pageObjects/candidatesListCandidateFlows";
 import { deskList } from "../../helpers/candidatesListData";
+import { deskRights } from "../../helpers/setupData";
 import { seedJobWithCandidates } from "../../pageObjects/candidatesListSeeds";
 import { increasing, positions, tabStops } from "../../pageObjects/candidatesListA11y";
 import { trackRequests } from "../../utils/requests";
@@ -25,7 +26,7 @@ test.describe("HR Manager: Candidates list and the Candidate page", () => {
 		candidate = new CandidateView(page);
 	});
 
-	test("C-161: The Candidates list and a Candidate page open without a failed request", async ({
+	test("C-161, C-162, C-163: The Candidates list and a Candidate page open without a failed request", async ({
 		page,
 		hiring,
 	}) => {
@@ -118,10 +119,13 @@ test.describe("HR Manager: Candidates list and the Candidate page", () => {
 		await candidate.goto(applicants[0].name, {}, applicants[0].applicant_name);
 
 		await candidate.more.click();
+		// Delete candidate follows the delete right on Job Applicant, as Desk says.
+		const { delete: canDelete } = await deskRights(api, "Job Applicant", ["delete"]);
 		await expect(page.getByRole("menuitem")).toHaveText([
 			"Copy profile link",
 			"Download resume",
 			"Open in Desk",
+			...(canDelete ? ["Delete candidate"] : []),
 		]);
 		await page.getByRole("menuitem", { name: "Copy profile link" }).click();
 		await expect

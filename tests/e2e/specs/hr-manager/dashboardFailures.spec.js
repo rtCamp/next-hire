@@ -43,19 +43,23 @@ test.describe("HR Manager: Dashboard failed requests", () => {
 		await expect(dash.card("Applicants by source")).not.toContainText("Could not load");
 	});
 
-	test("D-55: A failed Dashboard load ends in a clear error", async ({ page }) => {
-		await page.route(`${API}.*`, failRoute());
+	test(
+		"D-55: A failed Dashboard load ends in a clear error",
+		{ tag: "@pr" },
+		async ({ page }) => {
+			await page.route(`${API}.*`, failRoute());
 
-		const toast = watchErrorToast(dash);
-		await dash.open();
-		await toast;
-		await expectEveryCardFailed(dash);
+			const toast = watchErrorToast(dash);
+			await dash.open();
+			await toast;
+			await expectEveryCardFailed(dash);
 
-		// A new range fails the same way, and the header does not stay on "updating".
-		await dash.chooseRange("Last 12 months");
-		await expect(dash.rangeButton).toHaveText("Last 12 months");
-		await expectEveryCardFailed(dash);
-	});
+			// A new range fails the same way, and the header does not stay on "updating".
+			await dash.chooseRange("Last 12 months");
+			await expect(dash.rangeButton).toHaveText("Last 12 months");
+			await expectEveryCardFailed(dash);
+		}
+	);
 
 	test("D-60: Job Pipeline card failed request ends in an error", async ({ page, hiring }) => {
 		const { department } = await hiring.masters();
@@ -75,22 +79,24 @@ test.describe("HR Manager: Dashboard failed requests", () => {
 		await expect(dash.pipeline.departmentButton).toHaveText(department);
 	});
 
-	test("D-N04: Dashboard requests that fail on a reload leave the page usable", async ({
-		page,
-	}) => {
-		await dash.open();
-		await page.route(`${API}.get_funnel*`, failRoute());
+	test(
+		"D-N04: Dashboard requests that fail on a reload leave the page usable",
+		{ tag: "@pr" },
+		async ({ page }) => {
+			await dash.open();
+			await page.route(`${API}.get_funnel*`, failRoute());
 
-		await page.reload();
-		await dash.heading.waitFor();
-		await dash.settle();
+			await page.reload();
+			await dash.heading.waitFor();
+			await dash.settle();
 
-		// Only the funnel fails. The rest of the page loaded, and the range menu still works.
-		await expect(
-			dash.card("Recruitment funnel").getByText("Could not load this report")
-		).toBeVisible();
-		await expect(dash.card("Applicants by source")).not.toContainText("Could not load");
-		await dash.chooseRange("Last 90 days");
-		await expect(page).toHaveURL(/range=90/);
-	});
+			// Only the funnel fails. The rest of the page loaded, and the range menu still works.
+			await expect(
+				dash.card("Recruitment funnel").getByText("Could not load this report")
+			).toBeVisible();
+			await expect(dash.card("Applicants by source")).not.toContainText("Could not load");
+			await dash.chooseRange("Last 90 days");
+			await expect(page).toHaveURL(/range=90/);
+		}
+	);
 });

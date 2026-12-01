@@ -35,8 +35,6 @@ export class CandidatePage {
 			.filter({ hasText: /^\s*Stage / })
 			.first();
 		this.stageBar = this.panel.getByRole("progressbar");
-		this.noteBox = this.panel.getByRole("textbox", { name: "Note", exact: true });
-		this.addNoteButton = this.panel.getByRole("button", { name: "Add note", exact: true });
 		this.skillsButton = this.panel.getByRole("button", { name: /^Skills and match of / });
 
 		// Right column
@@ -149,8 +147,19 @@ export class CandidatePage {
 	// ---- Notes ----
 
 	async addNote(text) {
+		// The note composer is on the Activity tab.
+		if (!(await this.noteBox.isVisible())) await this.openTab("Activity");
 		await this.noteBox.fill(text);
 		await this.addNoteButton.click();
+	}
+
+	/** The note composer of the Activity tab: a rich text box named "Note" (it has no value, so test it with toBeEmpty). */
+	get noteBox() {
+		return this.tabPanel.getByRole("textbox", { name: "Note", exact: true });
+	}
+
+	get addNoteButton() {
+		return this.tabPanel.getByRole("button", { name: "Save note", exact: true });
 	}
 
 	// ---- Activity ----

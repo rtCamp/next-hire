@@ -62,7 +62,8 @@ test.describe("HR Manager: Setup, what the role may do", () => {
 		await setup.openByLink(name);
 		await expect(setup.dialog.saveButton).toHaveCount(Number(rights.write));
 		await expect(setup.dialog.deleteButton).toHaveCount(Number(rights.delete));
-		await expect(setup.dialog.textbox(setup.entity.nameLabel)).toBeEnabled({
+		// The name of a saved record is locked, so the box that follows write is the Description.
+		await expect(setup.dialog.textbox(/^Description/)).toBeEnabled({
 			enabled: rights.write,
 		});
 		await setup.dialog.closeButton.click();

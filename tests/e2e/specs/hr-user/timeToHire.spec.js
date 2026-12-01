@@ -45,8 +45,10 @@ test.describe("HR User: Time to hire", () => {
 			const base = loadBaseline();
 			const { ui, range } = await hireMatchesDesk(p, api, { stable: true });
 			// A number that is 0 on both sides proves nothing: the baseline offers (a lower bound).
+			// Read as HR Manager: HR User cannot see the offer of a job it does not hire for, so the baseline count is the
+			// whole site's, as the HR Manager sees it.
 			const own = (
-				await analyticsData(api, "time-to-hire", range, {
+				await analyticsData(api.as("hr-manager"), "time-to-hire", range, {
 					department: [base.masters.department],
 				})
 			).summary;

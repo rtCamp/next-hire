@@ -29,7 +29,7 @@ test.describe("HR Manager: Job page, Add candidate", () => {
 		addCandidateCase
 	);
 
-	test("JP-99: Add candidate checkbox has no doubled word", stageEmailsLabelCase);
+	test("JP-99, JP-100: Add candidate checkbox has no doubled word", stageEmailsLabelCase);
 
 	test("JP-110: Add candidate with Source Campaign", campaignCase);
 

@@ -182,12 +182,12 @@ export const openPositions = (jobs, tz) => {
 
 const readChunks = async (api, names, filters, fields) => {
 	const found = [];
-	for (let start = 0; start < names.length; start += 200) {
+	for (let start = 0; start < names.length; start += 50) {
 		found.push(
 			...(await listAll(
 				api,
 				"Job Applicant",
-				[["name", "in", names.slice(start, start + 200)], ...filters],
+				[["name", "in", names.slice(start, start + 50)], ...filters],
 				fields
 			))
 		);

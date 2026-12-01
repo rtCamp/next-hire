@@ -118,7 +118,7 @@ export async function listDarkMode(ctx, role) {
 	const { page, list } = ctx;
 	await list.goto();
 	await list.shell.userMenu(credentialsFor(role).name).click();
-	await page.getByRole("menuitem", { name: "Dark theme" }).click();
+	await page.getByRole("menuitem", { name: /^(Dark|Toggle) theme$/ }).click();
 	await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 	await expect(list.rows.first()).toBeVisible();
 	return darkModeIssues(page, "body");

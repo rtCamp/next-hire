@@ -7,11 +7,9 @@ import {
 	deskDaysOpen,
 	deskJobs,
 	deskJobsNamed,
-	deskOrder,
 	deskManagers,
 	deskTeam,
 	outOfOrder,
-	seedSortJobs,
 	siteToday,
 	teamLabel,
 	userNames,
@@ -115,42 +113,6 @@ test.describe("HR User: Jobs list rows", () => {
 			"D60",
 			"Done",
 		]);
-	});
-
-	test("J-42: Last activity is the later of the job's change and its newest applicant, and the default sort follows it", async ({
-		api,
-		hiring,
-	}) => {
-		const term = uniqueName("Last");
-		const seeded = await seedSortJobs(hiring, term);
-		const names = Object.values(seeded).map((job) => job.name);
-
-		await jobs.gotoSearch(term);
-
-		const today = await siteToday(api);
-		const desk = await deskJobs(api, [["name", "in", names]]);
-		const counts = await deskApplicants(api, names);
-		const last = Object.fromEntries(
-			Object.entries(counts).map(([name, value]) => [name, value.last])
-		);
-		const want = deskOrder(desk, "last_updated", "desc", { today, last });
-		expect(await jobs.names()).toEqual(want);
-		// Echo got its applicant after every job was made, so it is on top. Its own change is older.
-		expect((await jobs.titles())[0]).toBe(`${term} Echo`);
-		await expect(jobs.heading).toHaveText("All jobs");
-		const labels = (await jobs.readRows()).map((row) => row.last);
-		expect(outOfOrder(labels)).toEqual([]);
-
-		// Ascending is the reverse of descending, ties included.
-		await jobs.flipSort();
-		await jobs.waitForUrl("order", "asc");
-		expect(await jobs.names()).toEqual([...want].reverse());
-		expect(
-			outOfOrder(
-				(await jobs.readRows()).map((row) => row.last),
-				{ descending: false }
-			)
-		).toEqual([]);
 	});
 
 	test(

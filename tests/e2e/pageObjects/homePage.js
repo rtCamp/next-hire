@@ -253,7 +253,13 @@ export class HomePage {
 							.querySelector("span.truncate")
 							.textContent.replace(/\s+/g, " ")
 							.trim(),
-						sub: row.querySelector(".text-xs").textContent.replace(/\s+/g, " ").trim(),
+						// The line is the text and "· 15 days overdue" in two boxes, so there may be
+						// no space between them. Every " · " is set to one space on each side.
+						sub: row
+							.querySelector(".text-xs")
+							.textContent.replace(/\s*·\s*/g, " · ")
+							.replace(/\s+/g, " ")
+							.trim(),
 						href: link.getAttribute("href"),
 						remind: [...row.querySelectorAll("button")].some(
 							(el) => el.textContent.trim() === "Remind"
@@ -267,12 +273,19 @@ export class HomePage {
 	/** Evaluations rows: applicant, line, "x/y in" and the status. */
 	async readEvaluations() {
 		return this.evaluations.locator("div.border-b.p-3").evaluateAll((rows) =>
-			rows.map((row) => ({
-				applicantName: row.querySelector(".truncate.font-medium").textContent.trim(),
-				sub: row.querySelector(".text-sm.text-ink-gray-6").textContent.trim(),
-				progress: row.querySelector("span.w-30").textContent.trim(),
-				status: [...row.children].at(-1).textContent.trim(),
-			}))
+			rows.map((row) => {
+				// The "x/y in" box is found by its text, not its width class (the width only
+				// applies from the sm breakpoint). The status is the box right after it.
+				const progress = [...row.querySelectorAll("span")].find((el) =>
+					/^\d+\/\d+ in$/.test(el.textContent.trim())
+				);
+				return {
+					applicantName: row.querySelector(".truncate.font-medium").textContent.trim(),
+					sub: row.querySelector(".text-sm.text-ink-gray-6").textContent.trim(),
+					progress: progress.textContent.trim(),
+					status: progress.nextElementSibling.textContent.trim(),
+				};
+			})
 		);
 	}
 

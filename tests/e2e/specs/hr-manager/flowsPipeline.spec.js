@@ -438,7 +438,7 @@ test.describe("HR Manager: pipeline flows", () => {
 		});
 
 		await test.step("The offer is accepted through the API", async () => {
-			await api.updateDocument("Job Offer", offer.name, { status: "Accepted" });
+			await hiring.acceptOffer({ offer });
 			await home.open();
 			await expect(home.offerButton(person.applicant_name)).toHaveCount(0);
 			await candidate.open(person.name);

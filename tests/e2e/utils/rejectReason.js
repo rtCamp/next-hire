@@ -28,17 +28,29 @@ export const chooseReason = async (page, dialog, reason) => {
  * the dialog starts with it and Reject only is on. With none, both buttons are off until a reason is picked.
  * A role that cannot read the setting skips the check.
  */
-export const expectReasonRule = async (dialog, api) => {
+export const expectReasonRule = async (dialog, api, applicant) => {
 	const settings = await api
 		.getDocument("Next Hire Settings", "Next Hire Settings")
 		.catch(() => null);
-	if (!settings) return;
+	// A role that cannot read the Settings asks the app's own call, which sends the default reason.
+	const options =
+		!settings && applicant
+			? await api
+					.callMethod(
+						"next_hire.api.candidates.get_rejection_options",
+						{ name: applicant },
+						{ v2: true, httpMethod: "GET" }
+					)
+					.catch(() => null)
+			: null;
+	if (!settings && !options) return;
+	const defaultReason = settings ? settings.default_rejection_reason : options.default_reason;
 	const buttons = [
 		dialog.getByRole("button", { name: "Reject only", exact: true }),
 		dialog.getByRole("button", { name: /^Reject and email/ }),
 	];
-	if (settings.default_rejection_reason) {
-		await expect(reasonPicker(dialog)).toContainText(settings.default_rejection_reason);
+	if (defaultReason) {
+		await expect(reasonPicker(dialog)).toContainText(defaultReason);
 		for (const button of buttons) await expect(button).toBeEnabled();
 		return;
 	}

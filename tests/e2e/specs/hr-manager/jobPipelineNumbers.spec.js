@@ -178,7 +178,11 @@ test.describe("HR Manager: Job pipeline numbers", () => {
 		"PL-31: Days in stage against the time limit: the limit is the average of the jobs and the over figure is the difference",
 		{ tag: "@readonly" },
 		async ({ api }) => {
-			const { ui, desk } = await pipelineMatchesDesk(p, api, { stable: true });
+			const base = loadBaseline();
+			const { ui, desk } = await pipelineMatchesDesk(p, api, {
+				// The E2E department: its jobs have the stage time limits. The shared site's own department has none.
+				department: [base.masters.department],
+			});
 			const times = await p.readStageTimes();
 
 			expect(ui.stageTimes.map((row) => row.stage)).toEqual(

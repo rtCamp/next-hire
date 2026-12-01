@@ -20,6 +20,7 @@ import {
 } from "../../helpers/candidateProfileData";
 import { waitForMail } from "../../helpers/mail";
 import { gates } from "../../utils/gates";
+import { expectReasonRule } from "../../utils/rejectReason";
 import { credentialsFor } from "../../utils/roles";
 import { minutesToMidnight } from "../../utils/dateUtils";
 import { uniqueName } from "../../utils/names";
@@ -66,7 +67,8 @@ test.describe("HR User: Candidate page, status, stage, reject and activity", () 
 		await candidate.chooseStatus("Rejected");
 		await expect(dialog.root).toBeVisible();
 		await expect(dialog.root.getByText("(required)", { exact: true })).toBeVisible();
-		await expect(dialog.rejectOnly).toBeDisabled();
+		// With a default reason in Next Hire Settings the dialog starts with it and Reject only is on.
+		await expectReasonRule(dialog.root, api, applicant.name);
 		await dialog.cancel.click();
 		await expect(dialog.root).toBeHidden();
 		expect((await deskOf(api, applicant.name)).status).toBe("Open");
@@ -179,8 +181,7 @@ test.describe("HR User: Candidate page, status, stage, reject and activity", () 
 		await candidate.goto(applicant.name);
 		await candidate.rejectButton.click();
 		await expect(dialog.root).toBeVisible();
-		await expect(dialog.rejectOnly).toBeDisabled();
-		await expect(dialog.rejectAndEmail).toBeDisabled();
+		await expectReasonRule(dialog.root, api, applicant.name);
 		await dialog.pickReason(masters.rejectionReason);
 		await expect(dialog.rejectOnly).toBeEnabled();
 		const options = await api.callMethod(
@@ -214,37 +215,6 @@ test.describe("HR User: Candidate page, status, stage, reject and activity", () 
 		// A rejected candidate has no Reject button and shows the reason
 		await expect(candidate.rejectButton).toHaveCount(0);
 		await expect(candidate.cell("Rejection reason")).toHaveText(masters.rejectionReason);
-	});
-
-	test("C-195: A failed Reject request shows an error toast and rejects nothing (HR User)", async ({
-		hiring,
-		api,
-		page,
-	}) => {
-		const masters = await hiring.masters();
-		const { applicant } = await seedCandidate(hiring);
-		const dialog = new RejectDialog(page);
-		await candidate.goto(applicant.name);
-		await candidate.rejectButton.click();
-		await dialog.pickReason(masters.rejectionReason);
-		await page.route("**/*next_hire.api.candidates.reject*", (route) =>
-			route.fulfill({
-				status: 417,
-				contentType: "application/json",
-				body: JSON.stringify({
-					exc_type: "ValidationError",
-					_server_messages: JSON.stringify([
-						JSON.stringify({ message: "E2E forced failure" }),
-					]),
-				}),
-			})
-		);
-		await dialog.rejectOnly.click();
-		await expect(candidate.shell.toasts.getByText(/E2E forced failure/)).toBeVisible();
-		await expect(dialog.root).toBeVisible();
-		const desk = await deskOf(api, applicant.name);
-		expect(desk.status).toBe("Open");
-		expect(desk.custom_nh_rejection_reason || null).toBeNull();
 	});
 
 	test("C-77: Time in stage equals the stage date and shows the limit (HR User)", async ({

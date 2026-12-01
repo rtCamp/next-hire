@@ -41,7 +41,7 @@ test.describe("HR Manager: Job page, Edit job", () => {
 
 	test("JP-103, JP-123: The old job address opens the renamed job", oldAddressCase);
 
-	test("JP-126: Edit job: Assignment tab, link check and days", assignmentCase);
+	test("JP-126, JP-46: Edit job: Assignment tab, link check and days", assignmentCase);
 
 	test("JP-128: Edit job Details: job type, Closes On and hiring manager", detailsCase);
 

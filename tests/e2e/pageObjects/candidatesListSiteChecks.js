@@ -48,7 +48,7 @@ export async function headerEqualsDesk({ list, api }) {
 export async function firstRowsEqualDesk({ list, api }, count = 20) {
 	await poll(() =>
 		stable(
-			async () => deskRows(api, { filters: (await listScope(api)).active, limit: count }),
+			async () => deskRows(api, { filters: (await listScope(api)).filters, limit: count }),
 			async () => {
 				await list.goto();
 				if (count > 20) {

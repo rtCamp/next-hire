@@ -177,7 +177,7 @@ test.describe("HR Manager: Jobs list layout and actions", () => {
 		await hiring.createJob({ title: `${term} Red`, openedDay: -65, priority: "Urgent" });
 		await jobs.gotoSearch(term);
 		await jobs.shell.userMenu(credentialsFor("hr-manager").name).click();
-		await page.getByRole("menuitem", { name: "Dark theme" }).click();
+		await page.getByRole("menuitem", { name: /^(Dark|Toggle) theme$/ }).click();
 		await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
 		const issues = await darkModeIssues(page);
@@ -198,7 +198,7 @@ test.describe("HR Manager: Jobs list layout and actions", () => {
 		});
 		await jobs.gotoSearch(term);
 		await jobs.shell.userMenu(credentialsFor("hr-manager").name).click();
-		await page.getByRole("menuitem", { name: "Dark theme" }).click();
+		await page.getByRole("menuitem", { name: /^(Dark|Toggle) theme$/ }).click();
 		await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
 		expect((await darkModeIssues(page)).light).toEqual([]);

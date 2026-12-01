@@ -26,6 +26,16 @@ export class FlowCandidate {
 		await this.shell.waitForLoaded();
 	}
 
+	/**
+	 * Opens the Evaluate dialog of an interview by its link: the Evaluation tab with
+	 * `evaluate=<interview>`, the same address a Pending feedback row opens.
+	 */
+	async openEvaluate(applicantName, interview) {
+		await this.shell.goto(`/candidates/${applicantName}?tab=evaluation&evaluate=${interview}`);
+		await expect(this.evaluateDialog).toBeVisible();
+		await this.shell.waitForLoaded();
+	}
+
 	heading(fullName) {
 		return this.page.getByRole("heading", { name: fullName, level: 1 });
 	}

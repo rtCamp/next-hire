@@ -204,7 +204,7 @@ test.describe("HR Manager: Candidate page, Assignment, Email, Skills and Reject"
 		expect((await deskOf(api, applicant.name)).status).toBe("Open");
 	});
 
-	test("C-192: A failed Reject request shows an error toast and rejects nothing", async ({
+	test("C-192, C-195: A failed Reject request shows an error toast and rejects nothing", async ({
 		hiring,
 		api,
 		page,

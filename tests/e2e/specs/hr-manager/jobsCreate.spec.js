@@ -56,7 +56,7 @@ test.describe("HR Manager: Create job", () => {
 		expect(rights).toEqual({ create: true, write: true });
 	});
 
-	test("J-103: Create job stays off until the title and the designation are set; the skills come from the designation", async ({
+	test("J-103, J-65: Create job stays off until the title and the designation are set; the skills come from the designation", async ({
 		api,
 	}) => {
 		const { designation } = await openForm(jobs, api, "");
@@ -170,7 +170,7 @@ test.describe("HR Manager: Create job", () => {
 		await expect(form.titleBox).toHaveValue("");
 	});
 
-	test("J-102: A title with HTML, an ampersand, quotes, a percent sign and an accent is kept as typed, the tags are dropped and nothing runs", async ({
+	test("J-102, J-54: A title with HTML, an ampersand, quotes, a percent sign and an accent is kept as typed, the tags are dropped and nothing runs", async ({
 		page,
 		api,
 		seed,
@@ -199,7 +199,7 @@ test.describe("HR Manager: Create job", () => {
 		expect(dialogs).toEqual([]);
 	});
 
-	test("J-104: A copy has the source's fields and stages with its own title, and starts with the title empty", async ({
+	test("J-104, J-32, J-69: A copy has the source's fields and stages with its own title, and starts with the title empty", async ({
 		page,
 		api,
 		seed,
@@ -243,7 +243,7 @@ test.describe("HR Manager: Create job", () => {
 		expect(to.name).not.toBe(from.name);
 	});
 
-	test("J-96: The Staffing Plan list offers only the submitted plans that have the designation, and the job keeps the plan and its planned openings", async ({
+	test("J-96, J-N51: The Staffing Plan list offers only the submitted plans that have the designation, and the job keeps the plan and its planned openings", async ({
 		api,
 		seed,
 		hiring,

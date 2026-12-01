@@ -2,6 +2,7 @@ const { test, expect } = require("../../playwright.fixture.cjs");
 import * as allure from "allure-js-commons";
 import { FlowShell } from "../../pageObjects/flowShell";
 import { scaleTimeout } from "../../utils/timeouts";
+import { tagsOf } from "../../utils/tags";
 
 // The page's main request, by page. A 500 on it must show a wait, then an error, and nothing else breaks.
 const PAGES = [
@@ -17,6 +18,7 @@ const PAGES = [
 		name: "Candidates",
 		path: "/candidates",
 		endpoint: "next_hire.api.candidates.get_candidates",
+		pr: true,
 	},
 	{
 		id: "FL-18d",
@@ -62,42 +64,46 @@ test.describe("HR Manager: failure flows", () => {
 	});
 
 	for (const target of PAGES) {
-		test(`${target.id}: Everything fails politely (${target.name})`, async ({ page }) => {
-			test.setTimeout(scaleTimeout(150000));
-			const shell = new FlowShell(page);
-			let release;
-			const gate = new Promise((resolve) => (release = resolve));
+		test(
+			`${target.id}: Everything fails politely (${target.name})`,
+			tagsOf(target.pr),
+			async ({ page }) => {
+				test.setTimeout(scaleTimeout(150000));
+				const shell = new FlowShell(page);
+				let release;
+				const gate = new Promise((resolve) => (release = resolve));
 
-			await test.step("The main request fails with 500 after a wait", async () => {
-				await page.route(`**/${target.endpoint}*`, async (route) => {
-					await gate;
-					await route.fulfill({
-						status: 500,
-						contentType: "application/json",
-						body: JSON.stringify({
-							exc_type: "ServerError",
-							exception: "E2E forced failure",
-						}),
+				await test.step("The main request fails with 500 after a wait", async () => {
+					await page.route(`**/${target.endpoint}*`, async (route) => {
+						await gate;
+						await route.fulfill({
+							status: 500,
+							contentType: "application/json",
+							body: JSON.stringify({
+								exc_type: "ServerError",
+								exception: "E2E forced failure",
+							}),
+						});
 					});
+					await shell.goto(target.path);
+					await expect(shell.loading.first()).toBeVisible();
+					release();
 				});
-				await shell.goto(target.path);
-				await expect(shell.loading.first()).toBeVisible();
-				release();
-			});
 
-			await test.step("An error shows in the page and as a toast, and the rest still works", async () => {
-				await expect(page.getByText(/Could not load/).first()).toBeVisible();
-				await expect(shell.toasts.getByRole("listitem").first()).toBeVisible();
-				await expect(shell.nav).toBeVisible();
-				await expect(shell.nav.getByRole("link", { name: "Home" })).toBeEnabled();
-			});
+				await test.step("An error shows in the page and as a toast, and the rest still works", async () => {
+					await expect(page.getByText(/Could not load/).first()).toBeVisible();
+					await expect(shell.toasts.getByRole("listitem").first()).toBeVisible();
+					await expect(shell.nav).toBeVisible();
+					await expect(shell.nav.getByRole("link", { name: "Home" })).toBeEnabled();
+				});
 
-			await test.step("A reload recovers", async () => {
-				await page.unroute(`**/${target.endpoint}*`);
-				await page.reload();
-				await shell.waitForLoaded();
-				await expect(page.getByText(/Could not load/)).toHaveCount(0);
-			});
-		});
+				await test.step("A reload recovers", async () => {
+					await page.unroute(`**/${target.endpoint}*`);
+					await page.reload();
+					await shell.waitForLoaded();
+					await expect(page.getByText(/Could not load/)).toHaveCount(0);
+				});
+			}
+		);
 	}
 });

@@ -64,25 +64,28 @@ test.describe("HR Manager: Candidates list, what a person can get wrong", () => 
 		await expect(list.rows).toHaveCount(0);
 	});
 
-	test("C-N05: A failed list request shows the table's error state and the server's message, not a false empty list", async ({
-		page,
-		hiring,
-	}) => {
-		const { job } = await seedJobWithCandidates(hiring, { count: 1 });
-		const failure = JSON.stringify({
-			exc_type: "ValidationError",
-			errors: [{ type: "ValidationError", message: "E2E forced failure" }],
-			_server_messages: JSON.stringify([JSON.stringify({ message: "E2E forced failure" })]),
-		});
-		await page.route("**/next_hire.api.candidates.get_candidates?*", (route) =>
-			route.fulfill({ status: 417, contentType: "application/json", body: failure })
-		);
-		await list.shell.goto(`/candidates?job=${job.name}`);
-		await expect(page.getByText("Could not load this table")).toBeVisible();
-		await expect(page.getByText(/E2E forced failure/).first()).toBeVisible();
-		await expect(list.emptyState).toHaveCount(0);
-		await expect(list.rows).toHaveCount(0);
-	});
+	test(
+		"C-N05: A failed list request shows the table's error state and the server's message, not a false empty list",
+		{ tag: "@pr" },
+		async ({ page, hiring }) => {
+			const { job } = await seedJobWithCandidates(hiring, { count: 1 });
+			const failure = JSON.stringify({
+				exc_type: "ValidationError",
+				errors: [{ type: "ValidationError", message: "E2E forced failure" }],
+				_server_messages: JSON.stringify([
+					JSON.stringify({ message: "E2E forced failure" }),
+				]),
+			});
+			await page.route("**/next_hire.api.candidates.get_candidates?*", (route) =>
+				route.fulfill({ status: 417, contentType: "application/json", body: failure })
+			);
+			await list.shell.goto(`/candidates?job=${job.name}`);
+			await expect(page.getByText("Could not load this table")).toBeVisible();
+			await expect(page.getByText(/E2E forced failure/).first()).toBeVisible();
+			await expect(list.emptyState).toHaveCount(0);
+			await expect(list.rows).toHaveCount(0);
+		}
+	);
 
 	test("C-N06: Overdue with nobody overdue says so", async ({ hiring }) => {
 		const { job } = await seedJobWithCandidates(hiring, { count: 1 });

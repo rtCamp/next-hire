@@ -1,7 +1,6 @@
 import {
 	cardsEqualDesk,
 	evaluationsEqualDesk,
-	failedRequest,
 	homeDescribe,
 	loadsClean,
 	monthArrows,
@@ -50,7 +49,6 @@ homeDescribe("Interviewer: Home shows only their own work", (home) => {
 	tilesEqualDesk("H-N10", ROLE, { home });
 	todosEqualDesk("H-N11", ROLE, { home });
 	monthArrows("H-N12", ROLE, { home });
-	failedRequest("H-N13", ROLE, { home });
 	todoAddAndTick("H-N14", ROLE, { home, typed: "Tom & Jerry" });
 	keyboardDialog("H-N15", ROLE, { home });
 	layoutFits("H-N16", ROLE, { staff: false, home });

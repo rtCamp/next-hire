@@ -147,10 +147,8 @@ test.describe("HR Manager: Candidate page, what it shows", () => {
 			asResume: true,
 		});
 		const other = await attachFile(seed, api, applicant.name, resumeFile("pdf"));
-		const link = `https://example.com/${uniqueName("cv")}`.replace(/\s+/g, "-");
 		const work = `https://example.com/${uniqueName("work")}`.replace(/\s+/g, "-");
 		await setFields(api, applicant.name, {
-			resume_link: link,
 			// A file of the site marks that file's row, a plain line is left out
 			custom_nh_assignment_link: `${work}\n${other.file_url}\nA plain line`,
 		});
@@ -167,20 +165,18 @@ test.describe("HR Manager: Candidate page, what it shows", () => {
 		expect(docs.rows.map((row) => row.file_url).sort()).toEqual(
 			files.map((row) => row.file_url).sort()
 		);
-		expect(docs.resume_link).toBe(link);
 
 		await candidate.goto(applicant.name, "?tab=documents");
 		const rows = candidate.tabPanel.getByRole("row").filter({ hasNotText: /^Name / });
-		// Two files, the assignment link and the resume link
-		await expect(rows).toHaveCount(files.length + 2);
+		// The files and the assignment link (the resume link is not a row)
+		await expect(rows).toHaveCount(files.length + 1);
 		await expect(
 			candidate.tabPanel.getByRole("heading", { name: /^Documents/ })
-		).toContainText(String(files.length + 2));
+		).toContainText(String(files.length + 1));
 		const rowOf = (label) => rows.filter({ hasText: label });
 		await expect(rowOf(resume.file_name)).toContainText("Resume");
 		await expect(rowOf(other.file_name)).toContainText("Assignment");
 		await expect(rowOf(work)).toContainText("Assignment");
-		await expect(rowOf(link)).toContainText("Link");
 		for (const file of files) {
 			const size = sizeLabel(file.file_size);
 			await expect(rowOf(file.file_name)).toContainText(size);

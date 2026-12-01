@@ -66,9 +66,13 @@ test.describe("HR Manager: Setup, the Skill list controls", () => {
 
 		// Page sizes: each shows as many rows as Desk has, up to the size.
 		await setup.goto();
-		// Other runs add and delete skills: read both sides in one poll so the count settles.
-		const shown = async (size) =>
-			(await setup.rowLinks.count()) - Math.min(size, await api.getCount("Skill"));
+		// Other runs add and delete skills, and the list does not follow them by itself: each read
+		// refreshes the list first, then reads both sides, so the count settles.
+		const shown = async (size) => {
+			await setup.refreshButton.click();
+			await setup.shell.waitForLoaded();
+			return (await setup.rowLinks.count()) - Math.min(size, await api.getCount("Skill"));
+		};
 		for (const size of [100, 2500, 20]) {
 			await setup.pageSizes.getByRole("radio", { name: String(size), exact: true }).click();
 			await expect.poll(() => shown(size)).toBe(0);

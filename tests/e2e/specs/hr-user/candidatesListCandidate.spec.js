@@ -9,7 +9,6 @@ import {
 } from "../../pageObjects/candidatesListCandidateFlows";
 import { deskList } from "../../helpers/candidatesListData";
 import { applicantOf, seedJobWithCandidates } from "../../pageObjects/candidatesListSeeds";
-import { trackRequests } from "../../utils/requests";
 
 test.describe("HR User: Candidates list and the Candidate page", () => {
 	// Seeding a job and its candidates takes a while when the shared site is busy.
@@ -21,22 +20,6 @@ test.describe("HR User: Candidates list and the Candidate page", () => {
 		await allure.story("Candidates list");
 		list = new CandidatesPage(page);
 		candidate = new CandidateView(page);
-	});
-
-	test("C-162: The Candidates list and a Candidate page open without a failed request", async ({
-		page,
-		hiring,
-	}) => {
-		const { job, applicants } = await seedJobWithCandidates(hiring, { count: 2 });
-		const watcher = trackRequests(page);
-		await list.goto({ job: job.name });
-		await expect(list.rows).toHaveCount(2);
-		await list.row(applicants[0].applicant_name).getByRole("link").click();
-		await expect(candidate.heading).toHaveText(applicants[0].applicant_name);
-		await candidate.shell.waitForLoaded();
-		await expect(candidate.error).toHaveCount(0);
-		await watcher.settled();
-		expect(watcher.failures).toEqual([]);
 	});
 
 	test("C-152: Each row checkbox says which row it is, as Select all says what it does", async ({

@@ -10,6 +10,7 @@ import {
 	pageEvents,
 	sameRows,
 	seedInterview,
+	otherWeekInMonth,
 	shiftDay,
 	stepDay,
 	trackEvents,
@@ -193,8 +194,8 @@ test.describe("HR Manager: Calendar load, views and ranges", () => {
 		expect(desk.map((row) => row.name)).toContain(made.name);
 
 		// Another day opens its week.
-		// A day of another week, so the page asks for new data.
-		const other = shiftDay(when.iso, 7);
+		// A day of another week in the same month, so the page asks for new data and the mini calendar shows it.
+		const other = otherWeekInMonth(when.iso);
 		const asked = askedFor(cal.page, viewRange("week", other));
 		await cal.miniDay(other).click();
 		await asked;

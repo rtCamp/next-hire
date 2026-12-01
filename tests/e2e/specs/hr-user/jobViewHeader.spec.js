@@ -10,11 +10,7 @@ import {
 	loadsWithoutErrors,
 	tilesMatchDesk,
 } from "../../helpers/jobViewDataChecks";
-import {
-	closedPlanAndLink,
-	listFitsAt1440,
-	teamNamesTellApart,
-} from "../../helpers/jobViewDataPlan";
+import { closedPlanAndLink, listFitsAt1440 } from "../../helpers/jobViewDataPlan";
 import { darkModeReadable, keyboardOrder, tilesOnEveryJob } from "../../helpers/jobViewDataMore";
 
 test.describe("HR User: Job page header, tiles and look", () => {
@@ -50,8 +46,6 @@ test.describe("HR User: Job page header, tiles and look", () => {
 		"JP-70: Candidates list fits at MacBook laptop size (1440 x 900) (HR User)",
 		listFitsAt1440
 	);
-
-	test("JP-71: Hiring team names can be told apart (HR User)", teamNamesTellApart);
 
 	test("JP-72: Dark mode (HR User)", darkModeReadable);
 

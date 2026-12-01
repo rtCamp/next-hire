@@ -32,14 +32,16 @@ test.describe("Interviewer: Candidate page", () => {
 			expect([data.email_id, data.phone_number]).toEqual([null, null]);
 			expect(data.can_see_salary).toBe(false);
 
-			await candidate.goto(applicant.name, "?tab=email");
+			await candidate.goto(applicant.name);
 			await expect(candidate.cell("Email")).toHaveCount(0);
 			await expect(candidate.cell("Phone")).toHaveCount(0);
 			await expect(candidate.cell("Expected salary")).toHaveCount(0);
 			await expect(candidate.cell("Salary currency")).toHaveCount(0);
 			await expect(candidate.panel.getByText(applicant.email_id)).toHaveCount(0);
 			await expect(candidate.sendEmailButton).toHaveCount(0);
-			await expect(candidate.tabPanel.getByText("Emails are hidden")).toBeVisible();
+			// The Emails category of Activity lists nothing: the server sends no emails to this role
+			await candidate.openActivity("Emails");
+			await expect(candidate.activityItems).toHaveCount(0);
 			// Name, stage and the rest of the profile are there
 			await expect(candidate.heading).toHaveText(applicant.applicant_name);
 			await expect(candidate.picker("Country")).toBeVisible();
@@ -90,7 +92,7 @@ test.describe("Interviewer: Candidate page", () => {
 		await candidate.goto(applicant.name);
 		const text = uniqueName("note from Interviewer");
 		await candidate.addNote(text);
-		await expect(candidate.noteBox).toHaveValue("");
+		await expect(candidate.noteBox).toBeEmpty();
 		// access-control.md: an Interviewer reads the Activity tab of the candidates they can read (BC-08)
 		await candidate.openActivity("Notes");
 		await expect(candidate.tabPanel.getByText("Could not load the activity")).toHaveCount(0);
@@ -106,10 +108,8 @@ test.describe("Interviewer: Candidate page", () => {
 		api,
 	}) => {
 		const { applicant } = await seedCandidate(hiring);
-		const result = await api.callApi("/api/v2/method/next_hire.api.candidate.get_emails", {
-			params: { name: applicant.name, limit: 20 },
-		});
-		expect(result.ok).toBe(false);
+		// Emails come with the activity: the server sends none to this role.
+		expect((await activityOf(api, applicant.name, ["email"])).items).toEqual([]);
 		await candidate.goto(applicant.name);
 		await expect(candidate.sendEmailButton).toHaveCount(0);
 	});

@@ -10,7 +10,6 @@ import {
 	tabLinksCase,
 } from "../../helpers/jobEditDataPosting";
 import {
-	assignmentCase,
 	detailsCase,
 	duplicateTitleCase,
 	editButtonCase,
@@ -33,8 +32,6 @@ test.describe("HR User: Job page, Edit job", () => {
 	test("JP-38, JP-102: A title change keeps the job reachable", renameCase);
 
 	test("JP-104: Old job address after a rename opens the renamed job", oldAddressCase);
-
-	test("JP-46: Edit job: Assignment tab, link check and days", assignmentCase);
 
 	test("JP-47: Edit job Details: job type, Closes On, hiring manager", detailsCase);
 

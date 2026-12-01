@@ -83,6 +83,12 @@ export class JobPage {
 	async candidatesReady() {
 		await expect(this.tile("Days open")).toBeVisible();
 		await this.shell.waitForLoaded();
+		// Every board column loads on its own, and a slow one answers late. A card moved into a
+		// column that is still loading is dropped when its answer arrives (the answer was asked
+		// for before the move), so wait until no column shows its grey placeholders or "Updating".
+		const columns = this.page.locator("section[aria-label]");
+		await expect(columns.locator("[class*='animate-pulse']")).toHaveCount(0);
+		await expect(columns.getByLabel("Updating")).toHaveCount(0);
 	}
 
 	// ---- Header and title ----

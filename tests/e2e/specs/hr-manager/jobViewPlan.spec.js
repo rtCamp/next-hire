@@ -17,7 +17,7 @@ test.describe("HR Manager: Job page Hiring plan", () => {
 
 	test("JP-10: Hiring team card matches Desk", teamCardMatchesDesk);
 
-	test("JP-20: Hiring team names can be told apart", teamNamesTellApart);
+	test("JP-20, JP-71: Hiring team names can be told apart", teamNamesTellApart);
 
 	test("JP-33: Closed job's Hiring plan and the Staffing plan link", closedPlanAndLink);
 

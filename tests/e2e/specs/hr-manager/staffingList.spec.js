@@ -221,7 +221,7 @@ test.describe("HR Manager: Staffing plans list", () => {
 		await expect(page).not.toHaveURL(/open=/);
 	});
 
-	test("SP-31: Every plan row link and checkbox is named after its plan", async ({
+	test("SP-31, SP-28, SP-29: Every plan row link and checkbox is named after its plan", async ({
 		api,
 		seed,
 		hiring,

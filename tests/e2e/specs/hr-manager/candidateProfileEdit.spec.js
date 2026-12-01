@@ -150,6 +150,7 @@ test.describe("HR Manager: Candidate page, in-place edits", () => {
 			const { applicant } = await seedCandidate(hiring);
 			await candidate.goto(applicant.name);
 
+			await candidate.openTab("Activity");
 			await expect(candidate.addNoteButton).toBeDisabled();
 			await candidate.noteBox.fill("     ");
 			await expect(candidate.addNoteButton).toBeDisabled();
@@ -158,7 +159,7 @@ test.describe("HR Manager: Candidate page, in-place edits", () => {
 				"note"
 			)}: Tom & Jerry <b>bold</b> <script>x</script> "quoted" 100% Ünïcode`;
 			await candidate.addNote(text);
-			await expect(candidate.noteBox).toHaveValue("");
+			await expect(candidate.noteBox).toBeEmpty();
 
 			await candidate.openActivity("Notes");
 			const note = candidate.tabPanel.getByText(text, { exact: true });
@@ -185,7 +186,7 @@ test.describe("HR Manager: Candidate page, in-place edits", () => {
 		expect(overflow).toBe(false);
 	});
 
-	test("C-N61: A note longer than 600 characters is cut to 600 in Activity", async ({
+	test("C-N61: A note longer than 600 characters is shown in full in Activity", async ({
 		hiring,
 	}) => {
 		const { applicant } = await seedCandidate(hiring);
@@ -193,10 +194,11 @@ test.describe("HR Manager: Candidate page, in-place edits", () => {
 		const text = `${uniqueName("cut")} ${"y ".repeat(400)}`.trim();
 		await candidate.addNote(text);
 		await candidate.openActivity("Notes");
-		// README: notes are cut at 600 characters, the cut ends with an ellipsis
-		const shown = candidate.tabPanel.getByText(/…$/);
-		await expect(shown).toHaveCount(1);
-		expect(await shown.innerText()).toHaveLength(600);
+		// A note is shown as the server's sanitized html, in full: only an email's text is cut at 600
+		// characters (it has a Read more link).
+		expect(text.length).toBeGreaterThan(600);
+		await expect(candidate.tabPanel.getByText(text, { exact: true })).toBeVisible();
+		await expect(candidate.tabPanel.getByText(/…$/)).toHaveCount(0);
 	});
 
 	test("C-N62: Another user changes the candidate while the page is open: the next save keeps both changes", async ({

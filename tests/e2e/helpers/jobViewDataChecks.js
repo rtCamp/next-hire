@@ -3,6 +3,7 @@ import { JobPage } from "../pageObjects/jobPage";
 import { trackRequests } from "../utils/requests";
 import { siteDate } from "../utils/dateUtils";
 import { uniqueName } from "../utils/names";
+import { deskRights } from "./setupData";
 import {
 	captions,
 	deskTiles,
@@ -235,10 +236,14 @@ export const headerButtons = async ({ page, hiring, api }) => {
 	await expect(jobPage.addCandidateButton).toBeEnabled();
 	await jobPage.moreButton.click();
 	const items = page.getByRole("menuitem");
+	// Close job follows write on the job, Delete job follows the delete right (both as Desk says).
+	const { delete: canDelete } = await deskRights(api, "Job Opening", ["delete"]);
 	await expect(items).toHaveText([
+		...(write ? ["Close job"] : []),
 		...(careers?.referral_parameter ? ["Copy my referral link"] : []),
 		"View in Candidates",
 		"Open in Desk",
+		...(canDelete ? ["Delete job"] : []),
 	]);
 
 	// Open in Desk opens a new tab. The window.open call is recorded: a Desk page never loads here.

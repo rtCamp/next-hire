@@ -11,6 +11,10 @@ const CALENDAR_API = "next_hire.api.calendar.";
 const at = (iso) => new Date(`${iso}T12:00:00`);
 export const weekdayOf = (iso) => at(iso).getDay();
 export const shiftDay = (iso, days) => toIsoDate(addDays(at(iso), days));
+
+/** A day in another week that is in the same month as `iso`, so the mini calendar shows it: a week later, or a week earlier late in the month. */
+export const otherWeekInMonth = (iso) =>
+	Number(iso.slice(8, 10)) > 21 ? shiftDay(iso, -7) : shiftDay(iso, 7);
 export const isWorkday = (iso) => ![0, 6].includes(weekdayOf(iso));
 /** The Monday of the week of `iso` (the page's weeks start on Monday). */
 export const weekStart = (iso) => shiftDay(iso, -((weekdayOf(iso) + 6) % 7));

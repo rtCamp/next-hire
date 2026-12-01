@@ -26,57 +26,62 @@ test.describe("HR Manager: Send reminder", () => {
 		await allure.story("Candidate interview");
 	});
 
-	test("C-26: Send reminder asks before an email goes to a colleague", async ({
-		page,
-		hiring,
-	}) => {
-		const { applicant } = await waitingCase(hiring);
-		const calls = reminderCalls(page);
-		const tab = new CandidateInterviewTab(page);
-		await tab.goto(applicant.name);
+	test(
+		"C-26: Send reminder asks before an email goes to a colleague",
+		{ tag: "@pr" },
+		async ({ page, hiring }) => {
+			const { applicant } = await waitingCase(hiring);
+			const calls = reminderCalls(page);
+			const tab = new CandidateInterviewTab(page);
+			await tab.goto(applicant.name);
 
-		await tab.sendReminder.click();
-		// Like Nudge and Remind on Home: a dialog names who gets the email, and nothing is sent yet.
-		const name = credentialsFor("interviewer2").name;
-		const dialog = page.getByRole("dialog", { name: `Remind ${name}?` });
-		await expect(dialog).toBeVisible();
-		await expect(dialog).toContainText(`This emails the feedback reminder to ${name}`);
-		await expect(dialog.getByRole("button", { name: "Send reminder" })).toBeVisible();
-		expect(calls).toEqual([]);
+			await tab.sendReminder.click();
+			// Like Nudge and Remind on Home: a dialog names who gets the email, and nothing is sent yet.
+			const name = credentialsFor("interviewer2").name;
+			const dialog = page.getByRole("dialog", { name: `Remind ${name}?` });
+			await expect(dialog).toBeVisible();
+			await expect(dialog).toContainText(`This emails the feedback reminder to ${name}`);
+			await expect(dialog.getByRole("button", { name: "Send reminder" })).toBeVisible();
+			expect(calls).toEqual([]);
 
-		await dialog.getByRole("button", { name: "Cancel" }).click();
-		await expect(dialog).toBeHidden();
-		expect(calls).toEqual([]);
-		await expect(tab.sendReminder).toBeEnabled();
-	});
+			await dialog.getByRole("button", { name: "Cancel" }).click();
+			await expect(dialog).toBeHidden();
+			expect(calls).toEqual([]);
+			await expect(tab.sendReminder).toBeEnabled();
+		}
+	);
 
-	test("C-N85: Confirming sends one reminder, to the right person and interview", async ({
-		page,
-		hiring,
-	}) => {
-		const { applicant, interview } = await waitingCase(hiring);
-		const calls = reminderCalls(page);
-		// The mail is stubbed: this test is about the request the dialog sends.
-		await page.route("**/*remind_feedback*", (route) =>
-			route.fulfill({
-				status: 200,
-				contentType: "application/json",
-				body: JSON.stringify({ message: null }),
-			})
-		);
-		const tab = new CandidateInterviewTab(page);
-		await tab.goto(applicant.name);
-		await tab.sendReminder.click();
-		const dialog = page.getByRole("dialog", { name: /^Remind / });
-		await dialog.getByRole("button", { name: "Send reminder" }).click();
+	test(
+		"C-N85: Confirming sends one reminder, to the right person and interview",
+		{ tag: "@pr" },
+		async ({ page, hiring }) => {
+			const { applicant, interview } = await waitingCase(hiring);
+			const calls = reminderCalls(page);
+			// The mail is stubbed: this test is about the request the dialog sends.
+			// The answer has the shape of the real one, `{ email }`: the page reads it (develop destructures
+			// it), so a null answer makes it throw and keep the dialog open. `message` is the v1 envelope,
+			// `data` the v2 one.
+			await page.route("**/*remind_feedback*", (route) =>
+				route.fulfill({
+					status: 200,
+					contentType: "application/json",
+					body: JSON.stringify({ message: { email: null }, data: { email: null } }),
+				})
+			);
+			const tab = new CandidateInterviewTab(page);
+			await tab.goto(applicant.name);
+			await tab.sendReminder.click();
+			const dialog = page.getByRole("dialog", { name: /^Remind / });
+			await dialog.getByRole("button", { name: "Send reminder" }).click();
 
-		await expect(dialog).toBeHidden();
-		expect(calls).toEqual([
-			{ interview: interview.name, interviewer: await hiring.userOf("interviewer2") },
-		]);
-		// The button turns into a disabled "Reminder sent": one reminder a day.
-		await expect(tab.panel.getByRole("button", { name: "Reminder sent" })).toBeDisabled();
-	});
+			await expect(dialog).toBeHidden();
+			expect(calls).toEqual([
+				{ interview: interview.name, interviewer: await hiring.userOf("interviewer2") },
+			]);
+			// The button turns into a disabled "Reminder sent": one reminder a day.
+			await expect(tab.panel.getByRole("button", { name: "Reminder sent" })).toBeDisabled();
+		}
+	);
 
 	test("C-N86: A failed reminder shows an error toast and keeps the dialog open", async ({
 		page,
