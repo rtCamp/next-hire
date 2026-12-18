@@ -3,6 +3,7 @@ import { isRowLockError } from "../utils/api/apiClient";
 import { siteDate } from "../utils/dateUtils";
 import { hasCredentials } from "../utils/roles";
 import { createAsFirstAllowed, getMasters } from "./masters";
+import { stripTags } from "../utils/stringUtils";
 
 // Builders for the records a test needs. Each makes the record through the API, tracks it
 // for deletion and returns it. Dates are offsets in days from today in the SITE's time zone
@@ -36,7 +37,7 @@ const refusal = (body) => {
 		}
 	}
 	const type = error?.type ?? body?.exc_type;
-	return `${String(message).replace(/<[^>]*>/g, "")}${type ? ` (${type})` : ""}`;
+	return `${stripTags(message)}${type ? ` (${type})` : ""}`;
 };
 
 const userIds = new Map();

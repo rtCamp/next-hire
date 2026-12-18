@@ -1,4 +1,5 @@
 import { siteDate } from "../utils/dateUtils";
+import { stripTags } from "../utils/stringUtils";
 
 // Data and number helpers for the candidate Interview and Evaluation tests.
 
@@ -70,7 +71,7 @@ export const refusalText = ({ body }) => {
 			message = String(body?.exception ?? JSON.stringify(body));
 		}
 	}
-	return String(message).replace(/<[^>]*>/g, "");
+	return stripTags(message);
 };
 
 /**

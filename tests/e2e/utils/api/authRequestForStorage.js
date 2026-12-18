@@ -1,3 +1,5 @@
+import { stripTags } from "../stringUtils";
+
 /** What Frappe said about a failed request, so an error shows its message and not only the status. */
 export const failureDetail = async (res) => {
 	const body = await res.text().catch(() => "");
@@ -12,9 +14,7 @@ export const failureDetail = async (res) => {
 	} catch {
 		detail = body.slice(0, 200);
 	}
-	const text = String(detail)
-		.replace(/<[^>]*>/g, "")
-		.trim();
+	const text = stripTags(detail).trim();
 	return text ? ` - ${text}` : "";
 };
 

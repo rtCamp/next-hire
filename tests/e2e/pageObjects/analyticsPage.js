@@ -121,7 +121,9 @@ export class AnalyticsPage {
 
 	/** The info tip ("?") next to a label inside `scope`: its text is its accessible name. */
 	tipIn(scope, text) {
-		return scope.locator(`[role="img"][aria-label="${text.replace(/"/g, '\\"')}"]`);
+		// Backslashes first, then quotes: a CSS string escapes both.
+		const label = text.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+		return scope.locator(`[role="img"][aria-label="${label}"]`);
 	}
 
 	/** The info tips inside `scope`, with their texts. */

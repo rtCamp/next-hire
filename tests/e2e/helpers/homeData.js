@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { nowInZone, siteDate } from "../utils/dateUtils";
 import { scaleTimeout } from "../utils/timeouts";
 import { hasCredentials } from "../utils/roles";
+import { stripTags } from "../utils/stringUtils";
 
 /** Frappe gives a time without a leading zero ("9:00:00"); a string compare needs "09:00:00". */
 const clock = (time) => String(time ?? "").padStart(8, "0");
@@ -70,8 +71,7 @@ export const todoTitle = (description) => {
 		"&#39;": "'",
 		"&nbsp;": " ",
 	};
-	const text = String(description ?? "")
-		.replace(/<[^>]*>/g, "")
+	const text = stripTags(description)
 		.replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (entity) => entities[entity])
 		.split(/\s+/)
 		.filter(Boolean)

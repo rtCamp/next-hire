@@ -24,10 +24,17 @@ const commandLineGrep = () => {
 	}
 	return undefined;
 };
+// The read-only projects take the `--grep` as words, such as `@pr`, or `@pr|@smoke` for either: each
+// alternative is escaped, so a regular expression in it matches literally there.
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const readonlyGrep = () => {
 	const asked = commandLineGrep();
 	if (!asked) return /@readonly/;
-	const pattern = asked.replace(/^\/(.*)\/[a-z]*$/, "$1");
+	const pattern = asked
+		.replace(/^\/(.*)\/[a-z]*$/, "$1")
+		.split("|")
+		.map(escapeRegExp)
+		.join("|");
 	// Both must match, in any order.
 	return new RegExp(`^(?=.*@readonly)(?=.*(?:${pattern}))`, "i");
 };
