@@ -1,0 +1,206 @@
+# Lint, then the Frappe unit tests of next_hire on a new site.
+name: Unit Tests
+
+on:
+  pull_request:
+  # Runs on the base branches save the caches that pull requests restore: a pull request's own cache
+  # is visible to that pull request only. The daily run builds the day's caches before work starts.
+  push:
+    branches: [develop, version-16]
+  schedule:
+    - cron: "30 0 * * *" # 06:00 IST
+  workflow_dispatch:
+
+# A newer run on the same branch or pull request cancels the older one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # The versions develop is tested on (#115). Keep them in step with _e2e.yml and the QA site.
+  FRAPPE_VERSION: v16.65.0
+  ERPNEXT_VERSION: v16.63.0
+  HRMS_VERSION: v16.60.3
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: yarn
+          cache-dependency-path: frontend/yarn.lock
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      # The eslint hook runs the frontend's own ESLint.
+      - run: yarn --cwd frontend install --frozen-lockfile
+
+      - name: pre-commit
+        run: |
+          pip install pre-commit
+          pre-commit run --all-files --show-diff-on-failure --color always
+
+  tests:
+    name: Unit tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+
+    services:
+      redis-cache:
+        image: redis:alpine
+        ports: ["13000:6379"]
+      redis-queue:
+        image: redis:alpine
+        ports: ["11000:6379"]
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: root
+        ports: ["3306:3306"]
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=2s --health-retries=10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        id: py
+        with:
+          python-version: "3.14"
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      # bench installs Python packages with uv. Its cache is saved after a bench is built from scratch on a
+      # base branch (below) and restored here and by the E2E job, which installs the same apps.
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/uv
+          key: ${{ runner.os }}-uv-${{ env.FRAPPE_VERSION }}-${{ env.ERPNEXT_VERSION }}-${{ env.HRMS_VERSION }}
+
+      # A bench with Frappe, ERPNext and HRMS changes only with the pins, so it is cached per day. The key
+      # carries the exact Python (the venv links into the toolcache), this file (the pins) and the site setup.
+      - name: Cache key
+        id: key
+        run: echo "key=bench-${{ runner.os }}-py${{ steps.py.outputs.python-version }}-${{ hashFiles('.github/workflows/unit-tests.yml', '.github/scripts/unit_test_site.py') }}-$(date +%F)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@v6
+        id: bench-cache
+        with:
+          path: ~/frappe-bench
+          key: ${{ steps.key.outputs.key }}
+
+      # Frappe loads its schema and restores backups with the mariadb (or mysql) client. The image has
+      # MySQL 8.4's; use the client of the server.
+      - name: Install MariaDB client
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends mariadb-client
+
+      - name: Setup bench
+        env:
+          CACHE_HIT: ${{ steps.bench-cache.outputs.cache-hit }}
+        run: |
+          pip install frappe-bench==5.32.0
+          # throwaway CI database: no fsync per commit
+          # MariaDB 11.6+ turns on snapshot isolation, and Frappe's parallel requests then fail with
+          # "Record has changed since last read" (1020) on tabSeries. It was off by default before 11.6.
+          # utf8mb4_unicode_ci as on production: MariaDB 11.8's default is utf8mb4_uca1400_ai_ci.
+          mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL innodb_snapshot_isolation = OFF; SET GLOBAL innodb_flush_log_at_trx_commit = 0; SET GLOBAL character_set_server = 'utf8mb4'; SET GLOBAL collation_server = 'utf8mb4_unicode_ci'"
+          [ "$CACHE_HIT" = "true" ] && exit 0
+          bench init --skip-redis-config-generation --skip-assets --frappe-branch "$FRAPPE_VERSION" --python "$(which python)" ~/frappe-bench
+          cd ~/frappe-bench
+          bench get-app erpnext --branch "$ERPNEXT_VERSION" --skip-assets
+          bench get-app hrms --branch "$HRMS_VERSION" --skip-assets
+
+      # Saved from base-branch runs only: a pull request's cache would serve that pull request alone and
+      # push the base branch's out of the 10 GB cache limit.
+      - uses: actions/cache/save@v6
+        if: github.event_name != 'pull_request' && steps.bench-cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/frappe-bench
+          key: ${{ steps.key.outputs.key }}
+
+      - uses: actions/cache/save@v6
+        if: github.event_name != 'pull_request' && steps.bench-cache.outputs.cache-hit != 'true'
+        continue-on-error: true # the key already exists when the pins did not change
+        with:
+          path: ~/.cache/uv
+          key: ${{ runner.os }}-uv-${{ env.FRAPPE_VERSION }}-${{ env.ERPNEXT_VERSION }}-${{ env.HRMS_VERSION }}
+
+      # Installing ERPNext and HRMS into a site takes minutes and does not depend on next_hire, so a dump
+      # of that site is cached with the same key.
+      - uses: actions/cache/restore@v6
+        id: site-cache
+        with:
+          path: ~/site-cache
+          key: site-${{ steps.key.outputs.key }}
+
+      - name: Create site
+        working-directory: /home/runner/frappe-bench
+        env:
+          SITE_CACHE_HIT: ${{ steps.site-cache.outputs.cache-hit }}
+        run: |
+          bench new-site --db-root-password root --admin-password admin --db-host 127.0.0.1 --mariadb-user-host-login-scope='%' test_site
+          if [ "$SITE_CACHE_HIT" = "true" ]; then
+            bench --site test_site --force restore ~/site-cache/db.sql.gz --db-root-password root
+          else
+            bench --site test_site install-app erpnext hrms
+          fi
+          # A company, a fiscal year and Google Settings: see the docstring of unit_test_site.py. It runs on a
+          # restored site too, because the Google client secret is encrypted with each site's own key.
+          PYTHONPATH="$GITHUB_WORKSPACE/.github/scripts" bench --site test_site execute "__import__('unit_test_site').run()"
+          if [ "$SITE_CACHE_HIT" != "true" ]; then
+            mkdir -p ~/site-cache
+            bench --site test_site backup --backup-path ~/site-cache
+            mv ~/site-cache/*-database.sql.gz ~/site-cache/db.sql.gz
+            find ~/site-cache -type f ! -name db.sql.gz -delete
+          fi
+
+      - uses: actions/cache/save@v6
+        if: github.event_name != 'pull_request' && steps.site-cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/site-cache
+          key: site-${{ steps.key.outputs.key }}
+
+      - name: Install next_hire
+        working-directory: /home/runner/frappe-bench
+        run: |
+          bench get-app next_hire "$GITHUB_WORKSPACE" --skip-assets
+          bench --site test_site install-app next_hire
+          bench --site test_site set-config allow_tests true
+
+      - name: Run tests
+        working-directory: /home/runner/frappe-bench
+        run: |
+          set -o pipefail
+          bench --site test_site run-tests --app next_hire 2>&1 | tee "$RUNNER_TEMP/tests.log"
+
+      # Many tests skip on a site without data ("No open Job Opening on this site"). unittest's last
+      # lines ("Ran N tests", "OK (skipped=N)") show how many.
+      - name: Summary
+        if: always()
+        run: |
+          log="$RUNNER_TEMP/tests.log"
+          [ -f "$log" ] || exit 0
+          {
+            echo "### Unit tests"
+            echo
+            echo '```'
+            sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E '^(Ran [0-9]+ tests?|OK|FAILED)' | tail -n 2
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
