@@ -124,7 +124,9 @@ jobs:
         run: |
           pip install frappe-bench
           bench init --skip-redis-config-generation --skip-assets --frappe-branch "$FRAPPE_VERSION" --python "$(which python)" ~/frappe-bench
-          mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL innodb_flush_log_at_trx_commit = 0"
+          # MariaDB 11.6+ turns on snapshot isolation, and Frappe's parallel requests then fail with
+          # "Record has changed since last read" (1020) on tabSeries. It was off by default before 11.6.
+          mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL innodb_snapshot_isolation = OFF; SET GLOBAL innodb_flush_log_at_trx_commit = 0"
 
       # --- apps, frontend and site
       - name: Install apps and create site
