@@ -23,7 +23,7 @@ env:
 jobs:
   lint:
     name: Lint
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -53,7 +53,7 @@ jobs:
 
   tests:
     name: Unit tests
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
 
     services:
@@ -100,13 +100,18 @@ jobs:
           path: ~/frappe-bench
           key: ${{ steps.key.outputs.key }}
 
+      # Frappe loads its schema and restores backups with the mariadb (or mysql) client. The image has
+      # MySQL 8.4's; use the client of the server.
+      - name: Install MariaDB client
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends mariadb-client
+
       - name: Setup bench
         env:
           CACHE_HIT: ${{ steps.bench-cache.outputs.cache-hit }}
         run: |
           pip install frappe-bench
           # throwaway CI database: no fsync per commit
-          mysql --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL innodb_flush_log_at_trx_commit = 0"
+          mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL innodb_flush_log_at_trx_commit = 0"
           [ "$CACHE_HIT" = "true" ] && exit 0
           bench init --skip-redis-config-generation --skip-assets --frappe-branch "$FRAPPE_VERSION" --python "$(which python)" ~/frappe-bench
           cd ~/frappe-bench

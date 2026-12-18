@@ -19,7 +19,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "1.58.2",
+    "@playwright/test": "1.66.1",
     "allure-commandline": "^2.36.0",
     "allure-js-commons": "3.4.5",
     "allure-playwright": "3.4.5",
