@@ -122,6 +122,9 @@ PROPERTY_SETTERS = (
 	(JOB_OPENING, "staffing_plan", "read_only", "0", "Check"),
 	(JOB_APPLICANT, "source_name", "ignore_user_permissions", "1", "Check"),
 	*((INTERVIEW, field, "reqd", "0", "Check") for field in INTERVIEW_TIME_FIELDS),
+	# A stage makes its Interview without a date (pipeline.stage_interview), and scheduling and
+	# rescheduling set it later. HRMS marks these fields set only once, which refuses that save.
+	*((INTERVIEW, field, "set_only_once", "0", "Check") for field in INTERVIEW_TIME_FIELDS),
 )
 
 
