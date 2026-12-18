@@ -12,9 +12,10 @@ on:
   # schedule:
   #   - cron: "30 20 * * *"
 
+# A newer run on the same branch cancels the older one.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: read

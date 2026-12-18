@@ -9,7 +9,7 @@ on:
         type: string
         default: ""
       timeout-minutes:
-        description: Job timeout. The suite gets this less 25 minutes of setup, so a report is always written.
+        description: Job timeout. The suite gets this less 15 minutes of setup, so a report is always written.
         type: number
         required: true
       report-name:
@@ -103,11 +103,12 @@ jobs:
             frontend/yarn.lock
             tests/e2e/yarn.lock
 
-      - uses: actions/cache@v6
+      # bench installs Python packages with uv. unit-tests.yml saves this cache from base-branch runs
+      # (same apps, same pins); this job only reads it.
+      - uses: actions/cache/restore@v6
         with:
-          path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-${{ env.FRAPPE_VERSION }}-${{ env.ERPNEXT_VERSION }}-${{ env.HRMS_VERSION }}-${{ hashFiles('pyproject.toml') }}
-          restore-keys: ${{ runner.os }}-pip-
+          path: ~/.cache/uv
+          key: ${{ runner.os }}-uv-${{ env.FRAPPE_VERSION }}-${{ env.ERPNEXT_VERSION }}-${{ env.HRMS_VERSION }}
 
       - uses: actions/cache@v6
         with:
@@ -122,11 +123,12 @@ jobs:
       # --- bench
       - name: Setup bench
         run: |
-          pip install frappe-bench
+          pip install frappe-bench==5.32.0
           bench init --skip-redis-config-generation --skip-assets --frappe-branch "$FRAPPE_VERSION" --python "$(which python)" ~/frappe-bench
           # MariaDB 11.6+ turns on snapshot isolation, and Frappe's parallel requests then fail with
           # "Record has changed since last read" (1020) on tabSeries. It was off by default before 11.6.
-          mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL innodb_snapshot_isolation = OFF; SET GLOBAL innodb_flush_log_at_trx_commit = 0"
+          # utf8mb4_unicode_ci as on production: MariaDB 11.8's default is utf8mb4_uca1400_ai_ci.
+          mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL innodb_snapshot_isolation = OFF; SET GLOBAL innodb_flush_log_at_trx_commit = 0; SET GLOBAL character_set_server = 'utf8mb4'; SET GLOBAL collation_server = 'utf8mb4_unicode_ci'"
 
       # --- apps, frontend and site
       - name: Install apps and create site
@@ -212,8 +214,8 @@ jobs:
           E2E_GREP: ${{ inputs.grep }}
           JOB_TIMEOUT_MINUTES: ${{ inputs.timeout-minutes }}
         run: |
-          # The suite stops 25 minutes before the job timeout, so the report below is always written.
-          args=(--config=playwright.ci.config.js --fail-on-flaky-tests --global-timeout=$(( (JOB_TIMEOUT_MINUTES - 25) * 60000 )))
+          # The suite stops 15 minutes before the job timeout (setup takes about 8), so the report below is always written.
+          args=(--config=playwright.ci.config.js --fail-on-flaky-tests --global-timeout=$(( (JOB_TIMEOUT_MINUTES - 15) * 60000 )))
           # playwright.config.js adds a command-line --grep to the read-only projects' own grep too.
           [ -n "$E2E_GREP" ] && args+=(--grep "$E2E_GREP")
           npx playwright test "${args[@]}"

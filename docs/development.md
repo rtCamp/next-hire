@@ -72,7 +72,7 @@ The job:
 2. The `E2E` job installs Frappe, ERPNext, HRMS and this app on the runner, builds the frontend inside the bench copy of the app, and creates the site `test_site`.
 3. `tests/e2e/ci/seed.py` finishes the setup wizard and creates the logins, their Employee records, the mail account and the Settings values. It writes the variables of `.env` for the run.
 4. The site runs with a web server, three workers, the scheduler and Mailpit. `tests/e2e/ci/mail_flush.py` sends the Email Queue every 2 seconds, so mail reaches Mailpit about 10 seconds after the app queues it.
-5. The suite runs with `playwright.ci.config.js`, and stops 25 minutes before the job timeout so the report is always written. The run keeps the HTML report, with the screenshots and traces of the failures, as an artifact (`e2e-report-pr` or `e2e-report-full`). Open it with `npx playwright show-report <folder>`.
+5. The suite runs with `playwright.ci.config.js`, and stops 15 minutes before the job timeout so the report is always written. The run keeps the HTML report, with the screenshots and traces of the failures, as an artifact (`e2e-report-pr` or `e2e-report-full`). Open it with `npx playwright show-report <folder>`.
 
 The versions of Frappe, ERPNext and HRMS are in the `env` block of `_e2e.yml` and `unit-tests.yml`. Change them together, and with the QA site. The seed values and the logins are written in the docstring of `seed.py`. The workflow needs no secrets, because the password of the run is made at the start of the job.
 

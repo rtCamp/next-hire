@@ -3,10 +3,15 @@ name: Unit Tests
 
 on:
   pull_request:
-  # Pushes to the base branches save the bench and site caches that pull requests then restore.
+  # Runs on the base branches save the caches that pull requests restore: a pull request's own cache
+  # is visible to that pull request only. The daily run builds the day's caches before work starts.
   push:
     branches: [develop, version-16]
+  schedule:
+    - cron: "30 0 * * *" # 06:00 IST
+  workflow_dispatch:
 
+# A newer run on the same branch or pull request cancels the older one.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -82,11 +87,12 @@ jobs:
         with:
           node-version: 24
 
-      - uses: actions/cache@v6
+      # bench installs Python packages with uv. Its cache is saved after a bench is built from scratch on a
+      # base branch (below) and restored here and by the E2E job, which installs the same apps.
+      - uses: actions/cache/restore@v6
         with:
-          path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-${{ env.FRAPPE_VERSION }}-${{ env.ERPNEXT_VERSION }}-${{ env.HRMS_VERSION }}-${{ hashFiles('pyproject.toml') }}
-          restore-keys: ${{ runner.os }}-pip-
+          path: ~/.cache/uv
+          key: ${{ runner.os }}-uv-${{ env.FRAPPE_VERSION }}-${{ env.ERPNEXT_VERSION }}-${{ env.HRMS_VERSION }}
 
       # A bench with Frappe, ERPNext and HRMS changes only with the pins, so it is cached per day. The key
       # carries the exact Python (the venv links into the toolcache), this file (the pins) and the site setup.
@@ -109,22 +115,32 @@ jobs:
         env:
           CACHE_HIT: ${{ steps.bench-cache.outputs.cache-hit }}
         run: |
-          pip install frappe-bench
+          pip install frappe-bench==5.32.0
           # throwaway CI database: no fsync per commit
           # MariaDB 11.6+ turns on snapshot isolation, and Frappe's parallel requests then fail with
           # "Record has changed since last read" (1020) on tabSeries. It was off by default before 11.6.
-          mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL innodb_snapshot_isolation = OFF; SET GLOBAL innodb_flush_log_at_trx_commit = 0"
+          # utf8mb4_unicode_ci as on production: MariaDB 11.8's default is utf8mb4_uca1400_ai_ci.
+          mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL innodb_snapshot_isolation = OFF; SET GLOBAL innodb_flush_log_at_trx_commit = 0; SET GLOBAL character_set_server = 'utf8mb4'; SET GLOBAL collation_server = 'utf8mb4_unicode_ci'"
           [ "$CACHE_HIT" = "true" ] && exit 0
           bench init --skip-redis-config-generation --skip-assets --frappe-branch "$FRAPPE_VERSION" --python "$(which python)" ~/frappe-bench
           cd ~/frappe-bench
           bench get-app erpnext --branch "$ERPNEXT_VERSION" --skip-assets
           bench get-app hrms --branch "$HRMS_VERSION" --skip-assets
 
+      # Saved from base-branch runs only: a pull request's cache would serve that pull request alone and
+      # push the base branch's out of the 10 GB cache limit.
       - uses: actions/cache/save@v6
-        if: steps.bench-cache.outputs.cache-hit != 'true'
+        if: github.event_name != 'pull_request' && steps.bench-cache.outputs.cache-hit != 'true'
         with:
           path: ~/frappe-bench
           key: ${{ steps.key.outputs.key }}
+
+      - uses: actions/cache/save@v6
+        if: github.event_name != 'pull_request' && steps.bench-cache.outputs.cache-hit != 'true'
+        continue-on-error: true # the key already exists when the pins did not change
+        with:
+          path: ~/.cache/uv
+          key: ${{ runner.os }}-uv-${{ env.FRAPPE_VERSION }}-${{ env.ERPNEXT_VERSION }}-${{ env.HRMS_VERSION }}
 
       # Installing ERPNext and HRMS into a site takes minutes and does not depend on next_hire, so a dump
       # of that site is cached with the same key.
@@ -156,7 +172,7 @@ jobs:
           fi
 
       - uses: actions/cache/save@v6
-        if: steps.site-cache.outputs.cache-hit != 'true'
+        if: github.event_name != 'pull_request' && steps.site-cache.outputs.cache-hit != 'true'
         with:
           path: ~/site-cache
           key: site-${{ steps.key.outputs.key }}
