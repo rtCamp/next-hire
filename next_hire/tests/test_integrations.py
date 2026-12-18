@@ -89,12 +89,14 @@ class TestGoogleIntegration(IntegrationTestCase):
 		self.assertEqual(integrations._without_default_port("http://localhost:5173"), "http://localhost:5173")
 
 	def test_redirect_uri_follows_a_local_origin_only_in_developer_mode(self):
-		site = integrations._without_default_port(frappe.utils.get_url())
+		# get_url() adds the web server port in developer mode, so read the site URL in each mode.
 		with self._developer_mode(1):
+			site = integrations._without_default_port(frappe.utils.get_url())
 			self.assertEqual(integrations._base_url("http://localhost:5173"), "http://localhost:5173")
 			self.assertEqual(integrations._base_url("https://evil.example"), site)
 			self.assertEqual(integrations._base_url("http://localhost:5173/x"), site)
 		with self._developer_mode(0):
+			site = integrations._without_default_port(frappe.utils.get_url())
 			self.assertEqual(integrations._base_url("http://localhost:5173"), site)
 
 	def _developer_mode(self, value: int):

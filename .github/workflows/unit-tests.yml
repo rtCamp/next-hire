@@ -89,10 +89,10 @@ jobs:
           restore-keys: ${{ runner.os }}-pip-
 
       # A bench with Frappe, ERPNext and HRMS changes only with the pins, so it is cached per day. The key
-      # carries the exact Python (the venv links into the toolcache) and this file (the pins).
+      # carries the exact Python (the venv links into the toolcache), this file (the pins) and the site setup.
       - name: Cache key
         id: key
-        run: echo "key=bench-${{ runner.os }}-py${{ steps.py.outputs.python-version }}-${{ hashFiles('.github/workflows/unit-tests.yml') }}-$(date +%F)" >> "$GITHUB_OUTPUT"
+        run: echo "key=bench-${{ runner.os }}-py${{ steps.py.outputs.python-version }}-${{ hashFiles('.github/workflows/unit-tests.yml', '.github/scripts/unit_test_site.py') }}-$(date +%F)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache/restore@v6
         id: bench-cache
@@ -142,8 +142,11 @@ jobs:
             bench --site test_site --force restore ~/site-cache/db.sql.gz --db-root-password root
           else
             bench --site test_site install-app erpnext hrms
-            # HRMS's own test setup: finishes the setup wizard with _Test Company, so tests that need a company run
-            bench --site test_site execute hrms.tests.test_utils.before_tests
+          fi
+          # A company, a fiscal year and Google Settings: see the docstring of unit_test_site.py. It runs on a
+          # restored site too, because the Google client secret is encrypted with each site's own key.
+          PYTHONPATH="$GITHUB_WORKSPACE/.github/scripts" bench --site test_site execute "__import__('unit_test_site').run()"
+          if [ "$SITE_CACHE_HIT" != "true" ]; then
             mkdir -p ~/site-cache
             bench --site test_site backup --backup-path ~/site-cache
             mv ~/site-cache/*-database.sql.gz ~/site-cache/db.sql.gz
