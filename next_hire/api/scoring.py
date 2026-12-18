@@ -1,4 +1,4 @@
-"""Settings, Match scoring: scoring candidates with AI (see `next_hire/ai.py`).
+"""Settings, Match scoring: scoring candidates with AI (see `next_hire/utils/ai.py`).
 
 `get_scoring` sends the settings and the fields that may be sent, `save_scoring` saves them
 through a document save (so permissions and `NextHireSettings.validate_ai_match` apply),

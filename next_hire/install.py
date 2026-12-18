@@ -19,6 +19,10 @@ from next_hire.utils.constants import (
 	INTERVIEW_TYPE,
 	JOB_APPLICANT,
 	JOB_OPENING,
+	JOB_OPENING_APPROVED,
+	JOB_OPENING_CLOSED,
+	JOB_OPENING_DRAFT,
+	JOB_OPENING_OPEN,
 	NEXT_HIRE_SETTINGS,
 	REQUIRED_SKILLS_FIELD,
 )
@@ -119,16 +123,33 @@ INTERVIEW_TIME_FIELDS = ("scheduled_on", "from_time", "to_time")
 # Stock field properties Next Hire changes: (doctype, field, property, value, type).
 PROPERTY_SETTERS = (
 	(JOB_OPENING, "salary_per", "options", "Hour\nDay\nWeek\nMonth\nYear", "Text"),
+	(
+		JOB_OPENING,
+		"status",
+		"options",
+		"\n".join((JOB_OPENING_DRAFT, JOB_OPENING_APPROVED, JOB_OPENING_OPEN, JOB_OPENING_CLOSED)),
+		"Text",
+	),
+	(JOB_OPENING, "status", "default", JOB_OPENING_OPEN, "Text"),
+	(JOB_OPENING, "vacancies", "read_only", "0", "Check"),
+	(JOB_OPENING, "vacancies", "depends_on", "", "Data"),
+	(JOB_OPENING, "vacancies", "fetch_if_empty", "1", "Check"),
 	(JOB_OPENING, "staffing_plan", "read_only", "0", "Check"),
 	(JOB_APPLICANT, "source_name", "ignore_user_permissions", "1", "Check"),
 	*((INTERVIEW, field, "reqd", "0", "Check") for field in INTERVIEW_TIME_FIELDS),
 )
+
+DOCTYPE_PROPERTY_SETTERS = ((JOB_OPENING, "track_changes", "1", "Check"),)
 
 
 def make_property_setters():
 	for doctype, fieldname, prop, value, property_type in PROPERTY_SETTERS:
 		make_property_setter(
 			doctype, fieldname, prop, value, property_type, validate_fields_for_doctype=False
+		)
+	for doctype, prop, value, property_type in DOCTYPE_PROPERTY_SETTERS:
+		make_property_setter(
+			doctype, None, prop, value, property_type, for_doctype=True, validate_fields_for_doctype=False
 		)
 
 
@@ -152,7 +173,7 @@ def _mark_search_index(doctype: str, fieldname: str):
 
 # Custom fields an earlier version added and no longer uses. Removed on migrate.
 REMOVED_FIELDS = {
-	JOB_OPENING: ["custom_nh_stage_team", "custom_nh_hiring_manager"],
+	JOB_OPENING: ["custom_nh_stage_team", "custom_nh_hiring_manager", "custom_nh_approval_log"],
 	JOB_APPLICANT: ["custom_nh_linkedin", "custom_nh_assignment"],
 	INTERVIEW_TYPE: ["custom_nh_note_on_no"],
 }

@@ -8,7 +8,9 @@ Route `/jobs/:name`, where `name` is the Job Opening name. Rules for every page 
 - Tabs (`?tab=`):
   - Candidates (default): summary tiles, then the job's candidates as a board or list by status. It uses the same components and endpoints as the Candidates page.
   - Hiring plan: openings and dates, role and budget, hiring team, stages and time limits, required skills.
-  - Posting: the description, the assignment and the application form questions.
+  - Posting: the description, the assignment, the application form questions and, with job approval, the Timeline card (the latest approval round and who acts next).
+  - Activity (`?activity=`): the job's creation, approval events and saved edits.
+- With job approval on: an approval banner on a Draft or Approved job (waiting, sent back, approved, with Approve, Send back and Reject for approvers), and a Still needed banner on an open job after the review reminder.
 - Edit opens the shared job form (`components/jobs/JobFormDialog.vue`). `?edit=<tab>` opens it on a tab.
 - If a save renames the job, the page moves to the new name and keeps the query string.
 
@@ -16,7 +18,9 @@ Route `/jobs/:name`, where `name` is the Job Opening name. Rules for every page 
 
 In `next_hire.api.jobs`, unless named.
 
-- `GET get_job(name)`: the job fields, state, days open and `summary` numbers. The description is cleaned with `sanitize_html`.
+- `GET get_job(name)`: the job fields, state, days open and `summary` numbers, and `approval` (who asked, the decision, `blockers`, `plan_check`, `review_due`; None while approval and the review reminder are off). The description is cleaned with `sanitize_html`.
+- `POST decide_job(name, decision, note)`: approve, send back or reject (send back and reject need a note). `POST ask_job_approval(name)`: ask again after a send back. `POST confirm_job_needed(name)`: confirm an open job is still needed.
+- `GET get_job_timeline(name)`, `GET get_job_activity(name, kind, limit)`: the Timeline card and the Activity tab.
 - `GET get_job_form`, `POST update_job`: the job form.
 - `GET get_job_stages(name)`, `POST update_job_stage(name, stage, time_limit, interview_type)`: Stages and time limits.
 - `GET get_job_team(name)`: hiring managers and stage panel members, with their pending feedback.

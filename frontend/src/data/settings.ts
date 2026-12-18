@@ -16,9 +16,14 @@ export type SettingsValues = {
   stage_email_mode: string | null;
   closed_statuses: string | null;
   feedback_alerts: number | null;
-  hiring_manager_role: string | null;
   /** A new job without stages gets the stages of this Interview Pipeline Template. */
   default_pipeline_template: string | null;
+  job_approval: number | null;
+  job_self_approval: number | null;
+  job_approval_reminder: number | null;
+  job_approval_reminder_days: number | null;
+  job_review_reminder: number | null;
+  job_review_months: number | null;
   /** The first start time Schedule interview offers, "HH:MM:SS". */
   interview_day_start: string | null;
   /** Interviews end by this time, "HH:MM:SS". */

@@ -3,7 +3,7 @@ spreadsheet, the talent pool, and asking the team for referrals.
 
 Every flow adds candidates through `add_candidates`, one stock Job Applicant each, so the
 stage, the Stage Log, the stage's Interview and the stage emails follow as for any other
-new applicant (`next_hire/pipeline.py`). The page sends rows in small batches and shows
+new applicant (`next_hire/utils/pipeline.py`). The page sends rows in small batches and shows
 the progress, so no request runs long and nothing waits in a background queue.
 """
 

@@ -28,6 +28,7 @@ import ApplicationFormEditor from "./ApplicationFormEditor.vue";
 import {
 	DocType,
 	EMAIL_TEMPLATE,
+	HR_MANAGER_ROLE,
 	INTERVIEW_PIPELINE_TEMPLATE,
 	JobOpeningStatus,
 	LinkDocType,
@@ -405,7 +406,13 @@ async function save() {
 		@update:open="(isOpen: boolean) => (isOpen ? (open = true) : requestClose())"
 	>
 		<Dialog.Description class="-mt-2 mb-4 truncate text-p-base text-ink-gray-6">
-			{{ editing ? title : "A new job opens as soon as it is created." }}
+			{{
+				editing
+					? title
+					: form.data?.job_approval
+					? "A new job is saved as Draft. It opens once an approver approves it."
+					: "A new job opens as soon as it is created."
+			}}
 		</Dialog.Description>
 
 		<div
@@ -620,7 +627,7 @@ async function save() {
 							<UserListPicker
 								v-model="managers"
 								:known="form.data?.hiring_managers"
-								:user-role="form.data?.hiring_manager_role"
+								:user-role="HR_MANAGER_ROLE"
 								placeholder="Add a hiring manager"
 								:disabled="locked('custom_nh_hiring_managers')"
 							/>

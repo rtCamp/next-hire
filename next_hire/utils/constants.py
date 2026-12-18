@@ -13,10 +13,11 @@ NOTIFICATION_MENTION = "Mention"
 NOTIFICATION_ALERT = "Alert"
 HAS_ROLE = "Has Role"
 
-HIRING_ROLES = ("HR Manager", "HR User", "Interviewer")
+HR_MANAGER = "HR Manager"
+HIRING_ROLES = (HR_MANAGER, "HR User", "Interviewer")
 SYSTEM_MANAGER = "System Manager"
 
-HR_STAFF_ROLES = (SYSTEM_MANAGER, "HR Manager", "HR User")
+HR_STAFF_ROLES = (SYSTEM_MANAGER, HR_MANAGER, "HR User")
 TODO = "ToDo"
 JOB_OPENING = "Job Opening"
 JOB_APPLICANT = "Job Applicant"
@@ -78,6 +79,7 @@ JOB_HIRING_MANAGER = "Job Hiring Manager"
 HIRING_MANAGERS_FIELD = "custom_nh_hiring_managers"
 APPLICATION_FORM_FIELD = "Application Form Field"
 STAGE_LOG = "Stage Log"
+JOB_APPROVAL_LOG = "Job Approval Log"
 STATUS_LOG = "Status Log"
 LIST_LAYOUT = "List Layout"
 # The list pages a List Layout can belong to, by the doctype each one lists.
@@ -136,6 +138,8 @@ ENTRY_DOCTYPES = (JOB_APPLICANT, INTERVIEW)
 # Stock HRMS status values the Dashboard counts.
 JOB_OPENING_OPEN = "Open"
 JOB_OPENING_CLOSED = "Closed"
+JOB_OPENING_DRAFT = "Draft"
+JOB_OPENING_APPROVED = "Approved"
 JOB_OFFER_AWAITING = "Awaiting Response"
 JOB_OFFER_ACCEPTED = "Accepted"
 JOB_OFFER_REJECTED = "Rejected"
@@ -154,7 +158,7 @@ INTERVIEW_UNDECIDED = (INTERVIEW_PENDING, "Under Review")
 MEETING_TYPES = ("google_meet", "zoom", "link")
 
 # frappe_appointment, the optional open-source app for candidate self-booking and Zoom
-# (`next_hire/integrations/frappe_appointment.py`). Next Hire works without it.
+# (`next_hire/utils/integrations/frappe_appointment.py`). Next Hire works without it.
 FRAPPE_APPOINTMENT = "frappe_appointment"
 APPOINTMENT_GROUP = "Appointment Group"
 APPOINTMENT_SETTINGS = "Appointment Settings"

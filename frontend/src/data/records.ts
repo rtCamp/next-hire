@@ -10,6 +10,7 @@ export const GET_RECORD_FORM = API + "get_record_form";
 export const SAVE_RECORD = API + "save_record";
 export const SUBMIT_RECORD = API + "submit_record";
 export const CANCEL_RECORD = API + "cancel_record";
+export const AMEND_RECORD = API + "amend_record";
 
 /** A field of a record form, as Desk shows it. Section and Tab Breaks start a titled group. */
 export type RecordField = {
@@ -51,6 +52,7 @@ export type RecordForm = {
   is_submittable: boolean;
   can_submit: boolean;
   can_cancel: boolean;
+  can_amend: boolean;
 };
 
 /** A submittable record's docstatus as a word, with its badge. */

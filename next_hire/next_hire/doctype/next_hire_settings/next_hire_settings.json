@@ -26,9 +26,14 @@
   "candidate_interview_template",
   "booking_link_template",
   "jobs_section",
-  "hiring_manager_role",
   "jobs_column",
   "default_pipeline_template",
+  "job_approval",
+  "job_self_approval",
+  "job_approval_reminder",
+  "job_approval_reminder_days",
+  "job_review_reminder",
+  "job_review_months",
   "assignments_section",
   "assignment_stage",
   "assignments_column",
@@ -193,14 +198,6 @@
    "label": "Jobs"
   },
   {
-   "default": "HR Manager",
-   "description": "The Hiring Manager picker on a job lists only users with this role. Leave empty to list every desk user.",
-   "fieldname": "hiring_manager_role",
-   "fieldtype": "Link",
-   "label": "Hiring Manager Role",
-   "options": "Role"
-  },
-  {
    "fieldname": "jobs_column",
    "fieldtype": "Column Break"
   },
@@ -210,6 +207,52 @@
    "label": "Default Pipeline Template",
    "options": "Interview Pipeline Template",
    "description": "A new job without stages gets the stages of this template."
+  },
+  {
+   "default": "0",
+   "description": "A new or reopened job is saved as Draft. It goes live (Open) only after a user with the HR Manager role approves it: another HR Manager, unless the requester may approve their own job. Off: a job opens when it is created.",
+   "fieldname": "job_approval",
+   "fieldtype": "Check",
+   "label": "Approve Jobs Before They Open"
+  },
+  {
+   "default": "0",
+   "depends_on": "job_approval",
+   "description": "The HR Manager who created, reopened or changed a job may approve it. The job must still fit a submitted staffing plan, its row needs a pay band, and the job records it as self-approved. Off: another HR Manager approves.",
+   "fieldname": "job_self_approval",
+   "fieldtype": "Check",
+   "label": "Allow the Requester to Approve Their Own Job"
+  },
+  {
+   "default": "1",
+   "depends_on": "job_approval",
+   "description": "An in-app notification to every user with the HR Manager role about a job still waiting for approval, every working day once it has waited this many working days. Weekends and the company's holiday list do not count.",
+   "fieldname": "job_approval_reminder",
+   "fieldtype": "Check",
+   "label": "Remind Approvers"
+  },
+  {
+   "default": "2",
+   "depends_on": "eval:doc.job_approval && doc.job_approval_reminder",
+   "fieldname": "job_approval_reminder_days",
+   "fieldtype": "Int",
+   "label": "Remind After (Working Days)",
+   "non_negative": 1
+  },
+  {
+   "default": "0",
+   "description": "An in-app notification to every user with the HR Manager role to confirm that an open job is still needed, every few months. The job stays open until someone closes it.",
+   "fieldname": "job_review_reminder",
+   "fieldtype": "Check",
+   "label": "Ask If Open Jobs Are Still Needed"
+  },
+  {
+   "default": "3",
+   "depends_on": "job_review_reminder",
+   "fieldname": "job_review_months",
+   "fieldtype": "Int",
+   "label": "Ask Every (Months)",
+   "non_negative": 1
   },
   {
    "fieldname": "assignments_section",
@@ -382,7 +425,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-11-30 18:00:00.000000",
+ "modified": "2026-12-07 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Next Hire",
  "name": "Next Hire Settings",

@@ -10,7 +10,7 @@ Route `/jobs`. A paged list of Job Openings with their candidate numbers. Rules 
 - Bulk bar (`components/SelectionBar.vue`): Open, Close (with Undo) and Delete.
 - Saved layouts (`components/LayoutMenu.vue`, `next_hire/api/layouts.py`) store the filters, sort and columns.
 
-All filters, sort and columns stay in the URL ([docs/frontend.md](../../../../docs/frontend.md#page-state-in-the-url)).
+A job's state is its Job Opening status: Open or Closed, and Draft or Approved while job approval is on. All filters, sort and columns stay in the URL ([docs/frontend.md](../../../../docs/frontend.md#page-state-in-the-url)).
 
 ## Endpoints
 
@@ -34,6 +34,7 @@ All in `next_hire.api.jobs`.
 
 ## Rules
 
+- With job approval on, bulk Open makes a Closed job Draft, and only an approver opens an Approved job.
 - Read endpoints check read on Job Opening. Candidate numbers are `null` when the user cannot read Job Applicant, Interview or Job Offer.
 - Stage teams are on permission level 1 and are left out for users who cannot read that level.
 - `set_state` saves each job as a document, so write permission, validation and hooks apply per job.

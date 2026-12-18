@@ -28,6 +28,7 @@ next_hire/
 ├── query_permissions.py  # permission_query_conditions hooks
 ├── api/                  # whitelisted endpoints, one file per area (jobs, candidates, calendar, ...)
 ├── doc_events/           # one file per doctype; functions are named after the event
+├── overrides/            # Override<DocType> classes (only Job Opening today)
 ├── tasks/                # scheduled jobs
 ├── utils/                # shared logic: pipeline, resume, matching, ai, email, feedback, offer, ...
 │   ├── constants.py      # doctype names, routes, fixed values
@@ -45,6 +46,7 @@ Rules:
 - Only `api/` has whitelisted methods. Each one names its HTTP methods and checks permission first. `tests/test_hooks.py` checks this.
 - `doc_events/<doctype>.py` has one function per event (`validate`, `on_update`, ...). It calls the logic in `utils/`. `hooks.py` points only there.
 - Scheduled jobs live in `tasks/`.
+- A class override is named `Override<DocType>` and lives in `overrides/<doctype>.py`.
 - Put an endpoint's own queries below it in its `api/` file. Move a helper to `utils/` only when a second file needs it.
 - `www/next_hire.py` keeps its underscore and the name `get_context`. Frappe maps `/next-hire` to that file.
 
@@ -62,7 +64,7 @@ flowchart TD
   U --> C[open interviews cancelled when Rejected]
 ```
 
-- Job Opening: plain-text title, unique title per company, stages from the pipeline template, required skills from the designation, staffing plan check. A change of required skills or of AI-scored fields matches its candidates again.
+- Job Opening: plain-text title, unique title per company, stages from the pipeline template, required skills from the designation, staffing plan check. A change of required skills or of AI-scored fields matches its candidates again. With job approval on, it also starts as Draft, checks status moves and guarded fields, and writes the Job Approval Log.
 - Job Applicant: see the diagram. After insert it also creates a draft Employee Referral for a referral.
 - Job Offer: refuses a second open offer for the same job and designation.
 - Interview Feedback: on submit, emails the candidate's owner when the whole panel is in.
@@ -79,7 +81,33 @@ flowchart LR
 ```
 
 - Steps for one applicant never run side by side, so MariaDB snapshot errors do not happen.
-- Scheduled jobs (`tasks/`): overdue stage reminders (daily), feedback reminders and old export cleanup (hourly), Google invite replies (every 10 minutes), missed assignment rejection (4 AM).
+- Scheduled jobs (`tasks/`): overdue stage reminders (daily), feedback reminders and old export cleanup (hourly), Google invite replies (every 10 minutes), missed assignment rejection (4 AM), job approval and job review reminders (9:30 AM).
+
+## Job approval
+
+Off until Settings > Jobs > Approval > Approve jobs before they open (`job_approval`). The logic is in `utils/job_approval.py`; its reminders are in `tasks/job_approval.py`.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Draft: created
+  Draft --> Draft: send back to the requester
+  Draft --> Approved: approve
+  Draft --> Closed: reject
+  Approved --> Open: open
+  Approved --> Draft: seats or pay changed
+  Open --> Draft: seats or pay changed
+  Approved --> Closed: close
+  Open --> Closed: close
+  Closed --> Draft: reopen
+```
+
+- A property setter adds Draft and Approved to the Job Opening status. Only Open jobs take candidates.
+- HR Managers decide. The requester cannot approve their own job unless `job_self_approval` is on.
+- A job is approved and opened only inside a submitted Staffing Plan row for its designation: its seats and yearly pay band (`blockers`).
+- Only an approver changes the guarded fields (seats, designation, department, plan, pay) of an Approved or Open job, and the change sends it back to Draft.
+- Every request, decision and status change is a Job Approval Log row. The approval state and the Job page Timeline are read from it.
+- Reminders are in-app only: approvers about jobs waiting for approval, and about open jobs to confirm they are still needed.
+- `OverrideJobOpening` skips HRMS's seat limit while approval is on, because the plan check above runs at approval.
 
 ## Match score
 
@@ -125,6 +153,6 @@ Doctype names, routes and fixed values live in `next_hire/utils/constants.py` an
 
 - Next Hire must install and run on a bare Frappe + ERPNext + HRMS bench.
 - Use an optional open-source app (for example `frappe_appointment`) only after `frappe.get_installed_apps()` lists it.
-- Do not use `override_doctype_class` on ERPNext or HRMS doctypes; other apps override them too. Use `doc_events`.
+- Use `doc_events` rather than `override_doctype_class` on ERPNext or HRMS doctypes; other apps override them too. The one exception is `OverrideJobOpening`, which skips HRMS's seat limit while job approval is on.
 - Read a field Next Hire does not own only after `frappe.get_meta(doctype).has_field(fieldname)`.
 - A PyPI package is fine when it is imported only where it is used (for example `anthropic`).

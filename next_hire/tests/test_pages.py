@@ -130,11 +130,13 @@ class TestEditJob(IntegrationTestCase):
 				jobs.update_job(self.job, {"job_title": "Changed"})
 
 	def test_read_only_fields_are_not_saved(self):
-		form = jobs.get_job_form(self.job)
-		self.assertTrue(form["fields"]["vacancies"]["read_only"])
-		before = frappe.db.get_value(JOB_OPENING, self.job, "vacancies")
-		values = {**form["values"], "vacancies": (before or 0) + 5, "custom_nh_priority": "Urgent"}
-		jobs.update_job(self.job, values)
+		# Vacancies is editable in Next Hire (job approval checks it against the plan), so it is made read-only here.
+		with patch.object(frappe.get_meta(JOB_OPENING).get_field("vacancies"), "read_only", 1):
+			form = jobs.get_job_form(self.job)
+			self.assertTrue(form["fields"]["vacancies"]["read_only"])
+			before = frappe.db.get_value(JOB_OPENING, self.job, "vacancies")
+			values = {**form["values"], "vacancies": (before or 0) + 5, "custom_nh_priority": "Urgent"}
+			jobs.update_job(self.job, values)
 		self.assertEqual(frappe.db.get_value(JOB_OPENING, self.job, "vacancies"), before)
 		self.assertEqual(frappe.db.get_value(JOB_OPENING, self.job, "custom_nh_priority"), "Urgent")
 

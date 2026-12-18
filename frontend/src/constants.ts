@@ -88,10 +88,14 @@ export const TodoStatus = {
   CLOSED: "Closed",
 } as const;
 
-/** A job's state is the stock Job Opening status. */
+export const HR_MANAGER_ROLE = "HR Manager";
+
+/** A job's state is the stock Job Opening status. Draft and Approved exist with job approval. */
 export const JobState = {
   OPEN: "open",
   CLOSED: "closed",
+  DRAFT: "draft",
+  APPROVED: "approved",
 } as const;
 
 export type JobStateName = typeof JobState[keyof typeof JobState];

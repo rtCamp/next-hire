@@ -83,6 +83,8 @@ const DOTS: Record<Tab, string> = {
 	all: "bg-surface-gray-10",
 	[JobState.OPEN]: "bg-surface-green-7",
 	[JobState.CLOSED]: "bg-surface-gray-9",
+	[JobState.DRAFT]: "bg-surface-amber-6",
+	[JobState.APPROVED]: "bg-surface-blue-6",
 };
 
 const router = useRouter();
@@ -126,11 +128,21 @@ const filterFields = computed<FilterField[]>(() => [
 	},
 	...meta.fields.value,
 ]);
+
+const APPROVAL_TABS: Tab[] = [JobState.DRAFT, JobState.APPROVED];
 const tabs = computed(() =>
-	(["all", JobState.OPEN, JobState.CLOSED] as Tab[]).map((value) => ({
-		value,
-		label: value === "all" ? "All jobs" : JOB_STATES[value].label,
-	}))
+	(["all", ...APPROVAL_TABS, JobState.OPEN, JobState.CLOSED] as Tab[])
+		.filter(
+			(value) =>
+				!APPROVAL_TABS.includes(value) ||
+				summary.data?.approval ||
+				Boolean(summary.data?.tabs[value as keyof JobsSummary["tabs"]]) ||
+				tab.value === value
+		)
+		.map((value) => ({
+			value,
+			label: value === "all" ? "All jobs" : JOB_STATES[value].label,
+		}))
 );
 // The board's title, which follows the status menu: All jobs, Open jobs, Closed jobs.
 const pageTitle = computed(() =>

@@ -58,8 +58,11 @@ export type JobsSummary = {
     all: number;
     open: number;
     closed: number;
+    draft: number;
+    approved: number;
   };
   openings: number;
+  approval: boolean;
 };
 
 /** Candidates of all open jobs. Null when the user cannot read Job Applicant. */

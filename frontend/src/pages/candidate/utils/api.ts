@@ -140,7 +140,7 @@ export type Candidate = {
   resume_flags: ResumeFlag[];
 };
 
-/** Hidden text, invisible characters or words aimed at an AI. See next_hire/resume_check.py. */
+/** Hidden text, invisible characters or words aimed at an AI. See next_hire/utils/resume_check.py. */
 export type ResumeFlag = {
   kind: "hidden" | "invisible_chars" | "instruction";
   why: string;
@@ -180,7 +180,7 @@ export function matchLevel(score: number | null): {
   return { label: "Weak match", theme: "gray" };
 }
 
-/** One match provider's result. See next_hire/matching.py. */
+/** One match provider's result. See next_hire/utils/matching.py. */
 export type MatchResult = {
   provider: string;
   label: string;
