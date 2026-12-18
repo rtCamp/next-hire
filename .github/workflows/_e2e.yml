@@ -1,13 +1,27 @@
-name: E2E Tests
-permissions:
-  contents: read
+# The E2E job. e2e-pr.yml (pull requests, tests tagged @pr) and e2e-full.yml (the whole suite) call it.
+name: E2E (reusable)
 
 on:
-  pull_request:
+  workflow_call:
+    inputs:
+      grep:
+        description: Playwright --grep. Empty runs the whole suite.
+        type: string
+        default: ""
+      timeout-minutes:
+        description: Job timeout. The suite gets this less 25 minutes of setup, so a report is always written.
+        type: number
+        required: true
+      report-name:
+        description: Name of the report artifact.
+        type: string
+        required: true
+      retention-days:
+        type: number
+        default: 14
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+permissions:
+  contents: read
 
 jobs:
   lint:
@@ -38,10 +52,11 @@ jobs:
       - name: Test ids
         run: node scripts/check-coverage.js
 
-  E2E:
+  e2e:
+    name: E2E
     needs: lint
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: ${{ inputs.timeout-minutes }}
 
     services:
       redis-cache:
@@ -67,10 +82,10 @@ jobs:
     env:
       TZ: Asia/Kolkata # the suite and the seeded site both assume IST
       CI: "true"
-      # The versions of the QA site (nexthire-stage.rt.gw), so a green run means the same as a green QA run.
-      FRAPPE_VERSION: v16.56.0
-      ERPNEXT_VERSION: v16.55.0
-      HRMS_VERSION: v16.53.2
+      # The versions develop is tested on (#115). Keep them in step with unit-tests.yml and the QA site.
+      FRAPPE_VERSION: v16.65.0
+      ERPNEXT_VERSION: v16.63.0
+      HRMS_VERSION: v16.60.3
 
     steps:
       - uses: actions/checkout@v7
@@ -187,48 +202,60 @@ jobs:
         working-directory: tests/e2e
         env:
           E2E_WORKERS: "4"
-        run: yarn e2e:tests --config=playwright.ci.config.js --fail-on-flaky-tests
+          E2E_GREP: ${{ inputs.grep }}
+          JOB_TIMEOUT_MINUTES: ${{ inputs.timeout-minutes }}
+        run: |
+          # The suite stops 25 minutes before the job timeout, so the report below is always written.
+          args=(--config=playwright.ci.config.js --fail-on-flaky-tests --global-timeout=$(( (JOB_TIMEOUT_MINUTES - 25) * 60000 )))
+          # playwright.config.js adds a command-line --grep to the read-only projects' own grep too.
+          [ -n "$E2E_GREP" ] && args+=(--grep "$E2E_GREP")
+          npx playwright test "${args[@]}"
 
       - name: Summary
         if: always()
         working-directory: tests/e2e
+        env:
+          E2E_GREP: ${{ inputs.grep }}
+          REPORT_NAME: ${{ inputs.report-name }}
         run: |
           f=results.json
           [ -f "$f" ] || { echo "No results.json" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
           {
-            echo "### E2E results"
+            echo "### E2E results (${E2E_GREP:-full suite})"
             echo
             jq -r '.stats | "| passed | failed | flaky | skipped | duration |\n|---|---|---|---|---|\n| \(.expected) | \(.unexpected) | \(.flaky) | \(.skipped) | \((.duration/60000*10|floor)/10) min |"' "$f"
             echo
             echo "**Failed / flaky tests**"
             jq -r '[.. | objects | select(has("specs")) | .specs[] | select(.ok == false or (.ok == true and ((.tests[0].results // []) | length) > 1)) | "- " + (if .ok then "flaky" else "failed" end) + ": " + .title] | unique | .[]' "$f"
             echo
-            echo "Full report: download the **e2e-html-report** artifact, unzip and open index.html (or run \`npx playwright show-report <folder>\` for traces)."
+            echo "Full report: download the **$REPORT_NAME** artifact, unzip it and run \`npx playwright show-report <folder>\`. The traces open there or at trace.playwright.dev."
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # The HTML report holds the screenshots and traces of the failed tests.
       - name: Upload HTML report
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: e2e-html-report
+          name: ${{ inputs.report-name }}
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: ${{ inputs.retention-days }}
           path: tests/e2e/playwright-report
 
-      - name: Upload Allure results
-        if: always()
+      # The raw traces, for a run that stopped before the report was written.
+      - name: Upload test results
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v6
         with:
-          name: e2e-allure-results
+          name: ${{ inputs.report-name }}-test-results
           if-no-files-found: ignore
-          retention-days: 14
-          path: tests/e2e/allure-results
+          retention-days: 3
+          path: tests/e2e/test-results
 
       - name: Upload server logs
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v6
         with:
-          name: e2e-server-logs
+          name: ${{ inputs.report-name }}-server-logs
           if-no-files-found: ignore
           retention-days: 7
           path: |
