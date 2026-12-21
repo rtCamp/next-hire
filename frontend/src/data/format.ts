@@ -213,10 +213,3 @@ export function formatCompactMoney(
     }).format(value)}`;
   }
 }
-
-/** Text made safe to put inside HTML (an email body the user can still edit). */
-export function escapeHtml(text: string): string {
-  const div = document.createElement("div");
-  div.textContent = text;
-  return div.innerHTML;
-}
