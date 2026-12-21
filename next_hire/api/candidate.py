@@ -895,10 +895,18 @@ def journey_steps(applicant: frappe._dict, stages: list[str], entered: dict) -> 
 
 
 def _emails(name: str, limit: int) -> list[dict]:
-	"""Emails linked to the candidate, and the ones sent about their interviews (the
-	feedback and interview reminders), marked with `reminder`. Reads Communication like
-	the Desk form timeline (`get_communication_data`); the applicant was checked."""
-	rows = [row for reference in _email_references(name) for row in _communications(reference, limit)]
+	"""Emails linked to the candidate, the ones sent about their interviews (the
+	feedback and interview reminders, marked with `reminder`) and the ones sent from their
+	job offers (the offer letter). The applicant was checked."""
+	return email_items(_email_references(name), limit)
+
+
+def email_items(references: list[dict], limit: int) -> list[dict]:
+	"""The emails linked to each of `references` (Communication filters), as Activity
+	items, newest first. Reads Communication like the Desk form timeline
+	(`get_communication_data`): the caller checked the document they belong to. The Offer
+	page's Activity uses it too."""
+	rows = [row for reference in references for row in _communications(reference, limit)]
 	reminders = _reminder_templates()
 	return [
 		{
@@ -950,13 +958,30 @@ def _communications(filters: dict, limit: int) -> list[frappe._dict]:
 
 def _email_references(name: str) -> list[dict]:
 	"""What the candidate's emails are linked to, as Communication filters: the applicant,
-	and their interviews the user may read. Activity lists these emails and `get_email`
+	and their interviews and job offers the user may read. Activity lists these emails and `get_email`
 	opens only these."""
 	references = [{"reference_doctype": JOB_APPLICANT, "reference_name": name}]
 	interviews = _interview_names(name)
 	if interviews:
 		references.append({"reference_doctype": INTERVIEW, "reference_name": ["in", interviews]})
+	offers = _offer_names(name)
+	if offers:
+		references.append({"reference_doctype": JOB_OFFER, "reference_name": ["in", offers]})
 	return references
+
+
+def _offer_names(name: str) -> list[str]:
+	"""The candidate's job offers the user may read: Send to candidate emails the offer
+	letter from the offer."""
+	if not frappe.has_permission(JOB_OFFER, "read"):
+		return []
+	return frappe.get_list(
+		JOB_OFFER,
+		filters={"job_applicant": name},
+		pluck="name",
+		limit=MAX_INTERVIEWS,
+		order_by="creation desc",
+	)
 
 
 def _interview_names(name: str) -> list[str]:
@@ -988,8 +1013,9 @@ def _reminder_templates() -> dict[str, str]:
 	return {template: kind for template, kind in templates.items() if template}
 
 
-def _notes(name: str, limit: int) -> list[dict]:
-	"""Comments on the candidate. Read like the Desk form timeline (`get_comments`).
+def _notes(name: str, limit: int, doctype: str = JOB_APPLICANT) -> list[dict]:
+	"""Comments on the candidate (or on another `doctype`'s record, a Job Offer). Read
+	like the Desk form timeline (`get_comments`); the caller checked the record.
 	`html` keeps the @mentions. It is sanitized again here, JSON-looking text too, since
 	the page shows it as HTML and a row may not have gone through Comment's `validate`."""
 	return [
@@ -1008,7 +1034,7 @@ def _notes(name: str, limit: int) -> list[dict]:
 			COMMENT,
 			fields=["name", "creation", "modified", "owner", "content"],
 			filters={
-				"reference_doctype": JOB_APPLICANT,
+				"reference_doctype": doctype,
 				"reference_name": name,
 				"comment_type": COMMENT_NOTE,
 			},
@@ -1028,13 +1054,20 @@ def _may_change_note(owner: str, deleting: bool = False) -> bool:
 
 
 def _note(name: str, deleting: bool = False):
-	"""A note on a candidate the user can read, that the user may change."""
+	"""A note on a candidate (or a job offer) the user can read, that the user may change."""
 	note = frappe.db.get_value(
 		COMMENT, name, ["name", "comment_type", "reference_doctype", "reference_name", "owner"], as_dict=True
 	)
-	if not note or note.comment_type != COMMENT_NOTE or note.reference_doctype != JOB_APPLICANT:
+	if (
+		not note
+		or note.comment_type != COMMENT_NOTE
+		or note.reference_doctype not in (JOB_APPLICANT, JOB_OFFER)
+	):
 		frappe.throw(_("Note {0} not found").format(name), frappe.DoesNotExistError)
-	_check_applicant(note.reference_name)
+	if note.reference_doctype == JOB_OFFER:
+		frappe.has_permission(JOB_OFFER, "read", doc=note.reference_name, throw=True)
+	else:
+		_check_applicant(note.reference_name)
 	if not _may_change_note(note.owner, deleting):
 		frappe.throw(_("Only the person who wrote a note can change it"), frappe.PermissionError)
 	return note

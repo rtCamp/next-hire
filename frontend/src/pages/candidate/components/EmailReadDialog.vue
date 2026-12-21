@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Dialog, Spinner } from "frappe-ui";
 import { relativeTime } from "../../../data/format";
-import EmailBody from "./EmailBody.vue";
+import EmailBody from "../../../components/activity/EmailBody.vue";
 import { useCandidateCall, type FullEmail } from "../utils/api";
 
 const props = defineProps<{ name: string; communication: string | null }>();
