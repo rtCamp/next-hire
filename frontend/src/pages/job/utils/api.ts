@@ -1,7 +1,7 @@
 import type { StageRow, TeamPerson } from "../../../data/jobForm";
 import type { JobStateName } from "../../../constants";
 import type { Person } from "../../../data/people";
-import { formatNumber } from "../../../data/format";
+import { formatMoneyRange } from "../../../data/format";
 
 /** The numbers of the summary strip. Null when the user cannot read the doctype counted. */
 export type JobSummary = {
@@ -78,21 +78,16 @@ export type Job = {
 export const JOB_TABS = ["candidates", "plan", "posting"] as const;
 export type JobTab = typeof JOB_TABS[number];
 
-/** "INR 24,00,000 – 30,00,000 / year", or null without a range. Grouped as the
- * currency writes numbers. */
 export function salaryRange(job: Job): string | null {
-  const amounts = [job.lower_range, job.upper_range].filter(
-    (value): value is number => Boolean(value)
+  return formatMoneyRange(
+    job.lower_range,
+    job.upper_range,
+    job.currency,
+    job.salary_format,
+    job.salary_per
   );
-  if (!amounts.length) return null;
-  const range = amounts
-    .map((value) => formatNumber(value, job.salary_format))
-    .join(" – ");
-  const period = job.salary_per ? ` / ${job.salary_per.toLowerCase()}` : "";
-  return `${job.currency ?? ""} ${range}${period}`.trim();
 }
 
-/** One stage of a job on the Hiring plan (`get_job_stages`): its row, and who is in it. */
 export type JobStage = StageRow & {
   stage: string;
   /** Each Team address with the User or Employee behind it; just `email` for neither. */

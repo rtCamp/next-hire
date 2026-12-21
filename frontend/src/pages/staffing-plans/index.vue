@@ -20,7 +20,7 @@ import {
 } from "../../data/filters";
 import { DocType } from "../../constants";
 import { canCancel, canCreate, canDelete, canSubmit } from "../../data/boot";
-import { formatNumber, parseDate, relativeTime, shortDate } from "../../data/format";
+import { formatMoney, parseDate, relativeTime, shortDate } from "../../data/format";
 import { useListCount, usePageLength, usePagedCall } from "../../data/paged";
 import {
 	GET_PLANS,
@@ -142,9 +142,7 @@ function period(row: PlanRow): string {
 }
 
 function money(row: PlanRow): string {
-	if (!row.budget) return "—";
-	const amount = formatNumber(row.budget, row.number_format);
-	return row.currency ? `${row.currency} ${amount}` : amount;
+	return formatMoney(row.budget, row.currency, row.number_format) ?? "—";
 }
 
 const hasFilters = computed(
