@@ -7,6 +7,7 @@ import JobsCard from "./components/JobsCard.vue";
 import ApplicantsCard from "./components/ApplicantsCard.vue";
 import TasksCard from "./components/TasksCard.vue";
 import OffersCard from "./components/OffersCard.vue";
+import ApprovalsCard from "./components/ApprovalsCard.vue";
 import PendingFeedbackCard from "./components/PendingFeedbackCard.vue";
 import EvaluationsCard from "./components/EvaluationsCard.vue";
 import TimeOffCard from "./components/TimeOffCard.vue";
@@ -55,6 +56,8 @@ const greeting = computed(() => {
 			:loading="summary.pending"
 			:error="summary.error?.message"
 		/>
+
+		<ApprovalsCard />
 
 		<ScheduleCard v-if="show.interviews" />
 

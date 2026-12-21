@@ -23,7 +23,7 @@ import OverviewTab from "./components/OverviewTab.vue";
 import DocumentsTab from "./components/DocumentsTab.vue";
 import InterviewTab from "./components/InterviewTab.vue";
 import EvaluationTab from "./components/EvaluationTab.vue";
-import ActivityTab from "./components/ActivityTab.vue";
+import ActivityFeed from "../../components/activity/ActivityFeed.vue";
 import AssignmentCard from "./components/AssignmentCard.vue";
 import EvaluationDialog from "./components/evaluation/EvaluationDialog.vue";
 import EmailDialog from "../../components/EmailDialog.vue";
@@ -48,11 +48,12 @@ import { showError } from "../../data/notify";
 import { getCall, refreshAll } from "../../data/call";
 import { isNarrow, isPhone } from "../../data/screen";
 import { deskUrl } from "../../data/desk";
-import { openRecord } from "../../data/recordDialog";
+import OfferFormDialog from "../../components/offers/OfferFormDialog.vue";
 import { jobRoute } from "../../data/jobs";
 import { useQueryState } from "../../data/query";
 import { useRecordTitle } from "../../data/pageTitle";
 import {
+	ACTIVITY_CATEGORIES,
 	CANDIDATE_TABS,
 	GET_OFFER_DEFAULTS,
 	useCandidateCall,
@@ -67,8 +68,6 @@ const router = useRouter();
 const name = computed(() => String(route.params.name));
 
 const candidate = useCandidateCall<Candidate>("get_candidate", () => ({ name: name.value }));
-// A Read resume again still running (from this tab, another tab or before a reload):
-// wait for it, so the new skills and score show on their own.
 watch(
 	() => (candidate.data?.reading ? candidate.data.name : null),
 	(reading) => reading && waitForResume(reading),
@@ -185,7 +184,6 @@ const savingStatus = ref<string | null>(null);
 // Create job offer, in the header, once the candidate is on the job's last stage and
 // has no open offer: the new Job Offer opens in the record dialog with the candidate
 // filled in. The server refuses, naming the offer, when one is open already. An open
-// offer shows View job offer instead, which opens its Desk form for now.
 const atLastStage = computed(() => {
 	const data = candidate.data;
 	return Boolean(data?.stages.length) && data?.stages.at(-1)?.stage === data?.stage;
@@ -204,9 +202,15 @@ const canCreateOffer = computed(
 );
 function viewOffer() {
 	const offer = candidate.data?.offer;
-	if (offer) window.open(deskUrl(DocType.JOB_OFFER, offer.name), "_blank", "noopener");
+	if (offer) router.push({ name: "Offer", params: { name: offer.name } });
 }
 const openingOffer = ref(false);
+
+const offerFormOpen = ref(false);
+const offerDefaults = ref<Record<string, unknown> | null>(null);
+function offerCreated(offer: string) {
+	router.push({ name: "Offer", params: { name: offer } });
+}
 async function createOffer() {
 	const applicant = name.value;
 	openingOffer.value = true;
@@ -215,16 +219,8 @@ async function createOffer() {
 			name: applicant,
 		});
 		if (name.value !== applicant) return;
-		openRecord(
-			DocType.JOB_OFFER,
-			null,
-			() => {
-				candidate.reload();
-				interviews.reload();
-				activityKey.value++;
-			},
-			defaults
-		);
+		offerDefaults.value = defaults;
+		offerFormOpen.value = true;
 	} catch (error) {
 		showError(error, "Could not start the job offer");
 	} finally {
@@ -232,7 +228,6 @@ async function createOffer() {
 	}
 }
 
-// Reject asks for the reason and the email first (`RejectDialog`).
 const rejectOpen = ref(false);
 async function changeStatus(status: string) {
 	if (status === JobApplicantStatus.REJECTED) {
@@ -646,9 +641,13 @@ const interviewCount = computed(() => interviews.data?.interviews?.length ?? nul
 						<AssignmentCard :candidate="candidate.data" />
 					</TabPanel>
 					<TabPanel value="activity">
-						<ActivityTab
+						<ActivityFeed
+							:doctype="DocType.JOB_APPLICANT"
 							:name="name"
-							:candidate-name="candidate.data.applicant_name"
+							method="next_hire.api.candidate.get_activity"
+							:subject-name="candidate.data.applicant_name"
+							:categories="ACTIVITY_CATEGORIES"
+							empty-description="Notes, emails and interviews show here."
 							:refresh-key="activityKey"
 							@reply="compose"
 						/>
@@ -703,5 +702,12 @@ const interviewCount = computed(() => interviews.data?.interviews?.length ?? nul
 		:label="candidate.data.applicant_name"
 		:description="CANDIDATE_DELETE_NOTE"
 		@deleted="deleted"
+	/>
+	<OfferFormDialog
+		v-if="offerDefaults"
+		v-model:open="offerFormOpen"
+		:name="null"
+		:defaults="offerDefaults"
+		@saved="offerCreated"
 	/>
 </template>

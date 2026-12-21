@@ -14,7 +14,7 @@ import { useQueryState } from "./query";
 
 const API = "next_hire.api.layouts.";
 
-export type LayoutPage = "Candidates" | "Jobs";
+export type LayoutPage = "Candidates" | "Jobs" | "Offers";
 export type LayoutColumn = { key: string; width: string | null };
 
 /** A saved layout of a list page: its URL query and its table columns. */

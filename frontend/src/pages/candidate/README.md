@@ -13,7 +13,7 @@ Route `/candidates/:name`, where `name` is the Job Applicant name. One candidate
   - Interview: the schedule, each round's verdicts, and each feedback.
   - Evaluation: overall score, recommendation, agreement, skill grid, and who still owes feedback.
   - Assignment: the deadline and the links the candidate sent.
-  - Activity: status and stage changes, notes, emails, interviews, feedback and offers, by day. Notes support @mentions.
+  - Activity: status and stage changes, notes, emails, interviews, feedback and offers, by day, with the emails sent from the candidate's offers. Notes support @mentions. It is the shared `components/activity/ActivityFeed.vue`, also on the Offer page.
 - Below 1024px the panel sections move to a Profile tab.
 
 ## Endpoints
@@ -31,7 +31,7 @@ In `next_hire.api.candidate`, unless named.
 - `POST set_owner(name, user)`: make `user` the only open assignment.
 - `POST update_note`, `delete_note`: edit or delete a note.
 - `GET get_email_options`, `search_email_addresses`, `render_email_template`: the Send email dialog.
-- `GET get_offer_defaults(name)`: the values a new Job Offer starts with.
+- `GET get_offer_defaults(name)`: the values a new Job Offer starts with. Create job offer opens them in `components/offers/OfferFormDialog.vue`.
 - `POST refresh_resume(name)`, `GET get_resume_reading(name)`: read the resume again, and poll until it ends.
 - `next_hire.api.candidates.get_candidate_names`: Previous and Next.
 - `next_hire.api.candidates.get_rejection_options` and `reject`: the Reject dialog.

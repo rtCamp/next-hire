@@ -6,6 +6,7 @@ Route `/`. The user's day: greeting, KPI tiles, schedule, jobs, applicants to re
 
 - Each card is a component in `components/`. `index.vue` puts `v-if` with `canRead` on each one, so a hidden card makes no call.
 - The schedule has a month calendar (`components/MiniCalendar.vue`, shared with the Calendar page).
+- With offer approval on, an approver first sees Waiting for your approval: up to 5 offers, oldest request first, each opening the Offer page. The card hides when nothing waits.
 - Pending feedback and Evaluations show 5 rows. View all (`components/ViewAllDialog.vue`) pages through the rest, 20 at a time.
 - A user without an HR role is a panel member. They see their own interviews, the feedback they owe, their evaluations, ToDos and time off. Hiring tiles, Jobs and Applicants to review are hidden, and so are Remind and Nudge. See [docs/access-control.md](../../../../docs/access-control.md).
 
@@ -24,6 +25,7 @@ All in `next_hire.api.home`.
 - `GET get_evaluations(limit, offset)`: held interviews with their feedback count.
 - `GET get_time_off`: the user's leave balances (HRMS `get_leave_details`).
 - `POST nudge_offer`: email the candidate the Job Offer Reminder Template.
+- `GET next_hire.api.offers.get_waiting_offers`: Waiting for your approval, the offers whose waiting step the user may approve.
 - `POST remind_feedback`: email a panel member the HR Settings feedback reminder.
 
 ## Calculations

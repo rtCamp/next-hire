@@ -10,55 +10,50 @@ export type SettingsValues = {
   fresh_days: number | null;
   offer_expiry_days: number | null;
   offer_reminder_template: string | null;
-  /** The Rejection Reason of a candidate rejected without one (automated jobs, Desk). */
+  offer_letter_print_format: string | null;
+  offer_approval: number | null;
+  offer_approval_reminder_days: number | null;
+  offer_approvers: OfferApprover[];
   default_rejection_reason: string | null;
   email_account: string | null;
   stage_email_mode: string | null;
   closed_statuses: string | null;
   feedback_alerts: number | null;
   hiring_manager_role: string | null;
-  /** A new job without stages gets the stages of this Interview Pipeline Template. */
   default_pipeline_template: string | null;
-  /** The first start time Schedule interview offers, "HH:MM:SS". */
   interview_day_start: string | null;
-  /** Interviews end by this time, "HH:MM:SS". */
   interview_day_end: string | null;
-  /** Minutes between the start times offered: "15", "30" or "60". */
   slot_interval: string | null;
-  /** The Email Template of the candidate's interview emails; empty sends the built-in one. */
   candidate_interview_template: string | null;
-  /** The Email Template Resend in Scheduling links sends; empty sends the built-in one. */
   booking_link_template: string | null;
-  /** Entering this Interview Stage starts the job's assignment. */
   assignment_stage: string | null;
-  /** The Job Applicant status a candidate gets on entering the assignment stage. */
   assignment_status: string | null;
-  /** The Rejection Reason for a candidate still in the assignment stage after their deadline. */
   assignment_missed_reason: string | null;
-  /** https://careers.example.com, without a trailing slash. Empty hides the careers links. */
   careers_site_url: string | null;
-  /** "/job/{name}/": {name} is the Job Opening ID, {route} its route. */
   careers_job_path: string | null;
-  /** The query parameter of a referral link, such as "ref". */
   referral_parameter: string | null;
+};
+
+export type OfferApprover = {
+  step_name: string;
+  approver_type: string;
+  role: string | null;
+  user: string | null;
 };
 
 export type ReminderValues = {
   interview_enabled: number;
   interview_template: string | null;
-  /** HH:MM:SS. */
   remind_before: string | null;
   feedback_enabled: number;
   feedback_template: string | null;
 };
 
-/** One step of the Recruitment Funnel, in funnel order. */
 export type FunnelStep = {
   step_name: string;
   stages: string[];
 };
 
-/** A part is null when the user cannot read its doctype. */
 export type Settings = {
   settings: SettingsValues;
   can_write: boolean;
@@ -97,7 +92,6 @@ export function useSettings(enabled: () => boolean = () => true) {
   return useCachedCall<Settings>(API + "get_settings", () => ({}), enabled);
 }
 
-/** Runs a settings write, with a success toast. Returns false and shows the error when it fails. */
 export async function saveSetting(
   method: string,
   params: Record<string, unknown>,
@@ -106,7 +100,6 @@ export async function saveSetting(
   try {
     await call(method.includes(".") ? method : API + method, params);
     toast.success(done);
-    // Every page on screen shows the new setting, without a reload.
     refreshAll();
     return true;
   } catch (error) {

@@ -7,8 +7,7 @@ import SectionCard from "../../../components/SectionCard.vue";
 import DataState from "../../../components/state/DataState.vue";
 import SkeletonList from "../../../components/skeleton/SkeletonList.vue";
 import { sendReminder, useHomeCall, type Offers } from "../utils/api";
-import { DocType } from "../../../constants";
-import { openRecord } from "../../../data/recordDialog";
+import { useRouter } from "vue-router";
 import { plural, shortDate } from "../../../data/format";
 
 // Waiting longer than this many days shows in red.
@@ -17,6 +16,7 @@ const LATE_REPLY_DAYS = 5;
 // An offer that expires within this many days shows in amber.
 const EXPIRY_WARNING_DAYS = 3;
 
+const router = useRouter();
 const offers = useHomeCall<Offers>("get_offers", () => ({ limit: 3 }));
 // Nudge emails the candidate, so it asks first.
 const nudgeOpen = ref(false);
@@ -67,7 +67,6 @@ const hasHistory = computed(
 				<p v-if="!offers.data?.rows.length" class="py-2.5 text-sm text-ink-gray-5">
 					No offer is waiting for a reply.
 				</p>
-				<!-- The row opens the offer in Desk through a link under its content. -->
 				<div
 					v-for="row in offers.data?.rows"
 					:key="row.name"
@@ -77,7 +76,7 @@ const hasHistory = computed(
 						type="button"
 						class="absolute inset-0"
 						:aria-label="`Open the offer to ${row.applicant_name}`"
-						@click="openRecord(DocType.JOB_OFFER, row.name, offers.reload)"
+						@click="router.push({ name: 'Offer', params: { name: row.name } })"
 					/>
 					<UserAvatar :label="row.applicant_name" size="lg" />
 					<span class="flex min-w-0 grow flex-col gap-1">
