@@ -526,6 +526,7 @@ function time(value: string): string {
 											class="prose prose-sm max-w-none rounded-4 border border-outline-gray-1 px-3 py-2 text-ink-gray-7"
 											v-html="item.html"
 										/>
+										<!-- eslint-enable vue/no-v-html -->
 										<span
 											v-if="confirmingDelete === item.name"
 											class="flex items-center justify-end gap-2"
