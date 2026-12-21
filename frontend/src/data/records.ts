@@ -1,6 +1,7 @@
 import { computed, ref, watch } from "vue";
 import { call } from "frappe-ui";
 import { useCachedCall } from "./call";
+import { stripTags } from "./html";
 import { showError } from "./notify";
 import type { StatusTheme } from "./status";
 
@@ -114,8 +115,7 @@ export function isEmptyHtml(value: unknown): boolean {
   if (value === null || value === undefined) return true;
   if (typeof value !== "string") return false;
   if (/<(img|video|iframe|hr)\b/i.test(value)) return false;
-  return !value
-    .replace(/<[^>]*>/g, "")
+  return !stripTags(value)
     .replace(/&nbsp;|\u00a0/g, "")
     .trim();
 }

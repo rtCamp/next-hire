@@ -4,8 +4,9 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from next_hire.constants import JOB_APPLICANT, JOB_OPENING
-from next_hire.pipeline import plain_job_title, plain_text
+from next_hire.doc_events import job_opening
+from next_hire.utils.constants import JOB_APPLICANT, JOB_OPENING
+from next_hire.utils.pipeline import plain_text
 
 
 class TestPlainTextNames(IntegrationTestCase):
@@ -18,7 +19,7 @@ class TestPlainTextNames(IntegrationTestCase):
 	def test_a_job_title_is_plain_before_it_is_named(self):
 		doc = frappe.new_doc(JOB_OPENING)
 		doc.job_title = "<strong>Frontend</strong> Engineer"
-		plain_job_title(doc)
+		job_opening.before_insert(doc)
 		self.assertEqual(doc.job_title, "Frontend Engineer")
 
 	def test_plain_text_is_left_alone(self):
@@ -35,6 +36,6 @@ class TestPlainTextNames(IntegrationTestCase):
 
 	def test_hooks_run_on_every_save(self):
 		hooks = frappe.get_hooks("doc_events")
-		self.assertIn("next_hire.pipeline.plain_job_title", hooks[JOB_OPENING]["before_insert"])
-		self.assertIn("next_hire.pipeline.validate_job_opening", hooks[JOB_OPENING]["validate"])
-		self.assertIn("next_hire.pipeline.validate_applicant", hooks[JOB_APPLICANT]["validate"])
+		self.assertIn("next_hire.doc_events.job_opening.before_insert", hooks[JOB_OPENING]["before_insert"])
+		self.assertIn("next_hire.doc_events.job_opening.validate", hooks[JOB_OPENING]["validate"])
+		self.assertIn("next_hire.doc_events.job_applicant.validate", hooks[JOB_APPLICANT]["validate"])

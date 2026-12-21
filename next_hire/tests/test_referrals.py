@@ -5,7 +5,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import today
 
-from next_hire.constants import (
+from next_hire.utils.constants import (
 	EMPLOYEE,
 	EMPLOYEE_ACTIVE,
 	EMPLOYEE_REFERRAL,

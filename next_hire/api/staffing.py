@@ -10,13 +10,6 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
-from next_hire.constants import (
-	DOCSTATUS_CANCELLED,
-	DOCSTATUS_SUBMITTED,
-	JOB_OPENING,
-	STAFFING_PLAN,
-	STAFFING_PLAN_DETAIL,
-)
 from next_hire.utils import (
 	MAX_LIST_ROWS,
 	check_read,
@@ -26,6 +19,13 @@ from next_hire.utils import (
 	number_format,
 	page_size,
 	paged,
+)
+from next_hire.utils.constants import (
+	DOCSTATUS_CANCELLED,
+	DOCSTATUS_SUBMITTED,
+	JOB_OPENING,
+	STAFFING_PLAN,
+	STAFFING_PLAN_DETAIL,
 )
 
 # The states of the status menu, by docstatus.

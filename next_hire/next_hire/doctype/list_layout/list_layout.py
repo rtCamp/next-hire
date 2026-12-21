@@ -8,8 +8,8 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from next_hire.constants import LAYOUT_PAGES
 from next_hire.utils import plain_text
+from next_hire.utils.constants import LAYOUT_PAGES
 
 MAX_TITLE = 60
 # A layout keeps a few URL keys and the table columns; this stops a pasted blob.

@@ -9,9 +9,9 @@ from frappe.tests import IntegrationTestCase, set_user
 from frappe.utils import getdate, today
 
 from next_hire.api import home
-from next_hire.constants import INTERVIEW, JOB_APPLICANT
 from next_hire.tests.test_boot import make_user
 from next_hire.utils import COUNT, is_hr_staff
+from next_hire.utils.constants import INTERVIEW, JOB_APPLICANT
 
 
 class TestHomeForPanelMembers(IntegrationTestCase):

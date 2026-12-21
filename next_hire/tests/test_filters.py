@@ -6,8 +6,8 @@ from frappe.tests import IntegrationTestCase
 
 from next_hire.api import jobs
 from next_hire.api.home import _task_title
-from next_hire.constants import JOB_OPENING
 from next_hire.utils import count, like_pattern, list_count, plain_text
+from next_hire.utils.constants import JOB_OPENING
 
 
 class TestFilterHelpers(IntegrationTestCase):

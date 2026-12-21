@@ -7,8 +7,8 @@ from unittest.mock import MagicMock, patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from next_hire import ai
-from next_hire.constants import (
+from next_hire.utils import ai
+from next_hire.utils.constants import (
 	AI_PROVIDER_ANTHROPIC,
 	AI_PROVIDER_OPENAI,
 	JOB_APPLICANT,
@@ -183,8 +183,8 @@ class TestDataSent(IntegrationTestCase):
 
 
 class TestOpenAICompatible(IntegrationTestCase):
-	@patch("next_hire.ai.time.sleep")
-	@patch("next_hire.ai.requests.post")
+	@patch("next_hire.utils.ai.time.sleep")
+	@patch("next_hire.utils.ai.requests.post")
 	def test_a_rate_limit_is_tried_again(self, post, sleep):
 		post.side_effect = [
 			_response(429, {}, {"retry-after": "2"}),
@@ -195,7 +195,7 @@ class TestOpenAICompatible(IntegrationTestCase):
 		self.assertEqual(post.call_args.kwargs["headers"]["Authorization"], "Bearer key")
 		self.assertEqual(post.call_args.args[0], "https://ai.example.com/v1/chat/completions")
 
-	@patch("next_hire.ai.requests.post")
+	@patch("next_hire.utils.ai.requests.post")
 	def test_a_refusal_raises_with_the_apis_answer(self, post):
 		post.return_value = _response(401, {"error": "bad key"})
 		with self.assertRaisesRegex(ai.AIMatchError, "401"):
@@ -251,14 +251,14 @@ class TestAIMatch(IntegrationTestCase):
 	def _scored(self, applicant, settings=OPENAI, answer=ANSWER):
 		"""`ai_match` with the job and API patched: the result, and the API's mock."""
 		with (
-			patch("next_hire.ai.ai_settings", return_value=settings),
-			patch("next_hire.ai._job", return_value=_job()),
-			patch("next_hire.ai.complete", return_value=json.dumps(answer)) as complete,
+			patch("next_hire.utils.ai.ai_settings", return_value=settings),
+			patch("next_hire.utils.ai._job", return_value=_job()),
+			patch("next_hire.utils.ai.complete", return_value=json.dumps(answer)) as complete,
 		):
 			return ai.ai_match(applicant), complete
 
 	def test_it_scores_nothing_while_off(self):
-		with patch("next_hire.ai.ai_settings", return_value=None):
+		with patch("next_hire.utils.ai.ai_settings", return_value=None):
 			self.assertIsNone(ai.ai_match(_applicant()))
 
 	def test_it_scores_nothing_with_nothing_to_read(self):
@@ -287,7 +287,7 @@ class TestAIMatch(IntegrationTestCase):
 		result, _ = self._scored(applicant)
 		self.assertEqual((result["check"], result["weight"]), (["The resume has hidden text"], 0.5))
 		# Far above the skills match, nothing hidden: full weight.
-		with patch("next_hire.matching.skill_match", return_value={"score": 14}):
+		with patch("next_hire.utils.matching.skill_match", return_value={"score": 14}):
 			result, _ = self._scored(_applicant(), answer={**ANSWER, "score": 95})
 		self.assertEqual((result["check"], result["weight"]), ([], 1.0))
 
@@ -329,10 +329,10 @@ class TestAIMatch(IntegrationTestCase):
 		result, complete = self._scored(_applicant(status="Accepted"))
 		complete.assert_not_called()
 		self.assertIsNone(result)
-		with patch("next_hire.ai._job", return_value=_job("Closed")):
+		with patch("next_hire.utils.ai._job", return_value=_job("Closed")):
 			with (
-				patch("next_hire.ai.ai_settings", return_value=OPENAI),
-				patch("next_hire.ai.complete") as complete,
+				patch("next_hire.utils.ai.ai_settings", return_value=OPENAI),
+				patch("next_hire.utils.ai.complete") as complete,
 			):
 				self.assertIsNone(ai.ai_match(_applicant()))
 		complete.assert_not_called()
@@ -342,10 +342,10 @@ class TestAIMatch(IntegrationTestCase):
 		self.addCleanup(frappe.flags.pop, "next_hire_force_ai", None)
 		result, complete = self._scored(_applicant(status="Rejected"))
 		self.assertEqual((complete.call_count, result["score"]), (1, 76))
-		with patch("next_hire.ai._job", return_value=_job("Closed")):
+		with patch("next_hire.utils.ai._job", return_value=_job("Closed")):
 			with (
-				patch("next_hire.ai.ai_settings", return_value=OPENAI),
-				patch("next_hire.ai.complete", return_value=json.dumps(ANSWER)) as complete,
+				patch("next_hire.utils.ai.ai_settings", return_value=OPENAI),
+				patch("next_hire.utils.ai.complete", return_value=json.dumps(ANSWER)) as complete,
 			):
 				self.assertEqual(ai.ai_match(_applicant())["score"], 76)
 		self.assertEqual(complete.call_count, 1)
@@ -353,9 +353,9 @@ class TestAIMatch(IntegrationTestCase):
 	def test_a_failure_pauses_the_api_and_keeps_stored_answers(self):
 		first, _ = self._scored(_applicant())
 		with (
-			patch("next_hire.ai.ai_settings", return_value=OPENAI),
-			patch("next_hire.ai._job", return_value=_job()),
-			patch("next_hire.ai.complete", side_effect=ai.AIMatchError("down")) as complete,
+			patch("next_hire.utils.ai.ai_settings", return_value=OPENAI),
+			patch("next_hire.utils.ai._job", return_value=_job()),
+			patch("next_hire.utils.ai.complete", side_effect=ai.AIMatchError("down")) as complete,
 		):
 			# The failure is logged, not raised: the candidate keeps what they had.
 			self.assertIsNone(ai.ai_match(_applicant(resume="Changed.")))
@@ -366,7 +366,7 @@ class TestAIMatch(IntegrationTestCase):
 		self.assertEqual(complete.call_count, 1)
 
 	def test_the_daily_limit_stops_calls_and_keeps_stored_answers(self):
-		with patch("next_hire.ai.daily_limit", return_value=1):
+		with patch("next_hire.utils.ai.daily_limit", return_value=1):
 			first, complete = self._scored(_applicant())
 			self.assertEqual((complete.call_count, ai.calls_today()), (1, 1))
 			result, complete = self._scored(_applicant(resume="Changed."))
@@ -380,7 +380,7 @@ class TestAIMatch(IntegrationTestCase):
 
 class TestRematchWrites(IntegrationTestCase):
 	def test_a_rematch_writes_only_a_changed_result(self):
-		from next_hire import resume
+		from next_hire.utils import resume
 
 		# One without resume text: a resume never checked for hidden text is read again.
 		applicant = frappe.db.get_value(JOB_APPLICANT, {"custom_nh_resume_text": ("is", "not set")}, "name")
@@ -392,22 +392,22 @@ class TestRematchWrites(IntegrationTestCase):
 			"providers": frappe.parse_json(doc.custom_nh_match_details or "[]"),
 		}
 		with (
-			patch("next_hire.matching.calculate_match", return_value=same),
-			patch("next_hire.resume.frappe.db.set_value") as set_value,
+			patch("next_hire.utils.matching.calculate_match", return_value=same),
+			patch("next_hire.utils.resume.frappe.db.set_value") as set_value,
 		):
 			resume.process_applicant(applicant, parse=False)
 		set_value.assert_not_called()
 		changed = {"score": 99.5, "providers": [{"provider": "skills", "score": 99.5, "weight": 1}]}
 		with (
-			patch("next_hire.matching.calculate_match", return_value=changed),
-			patch("next_hire.resume.frappe.db.set_value") as set_value,
+			patch("next_hire.utils.matching.calculate_match", return_value=changed),
+			patch("next_hire.utils.resume.frappe.db.set_value") as set_value,
 		):
 			resume.process_applicant(applicant, parse=False)
 		set_value.assert_called_once()
 
 	def test_a_candidate_who_loses_their_score_gets_0_not_null(self):
 		"""The score column is NOT NULL: a job that lost its skills writes 0 and empty details."""
-		from next_hire import resume
+		from next_hire.utils import resume
 
 		# Scored, with the resume already checked, so no parse joins the write.
 		applicant = frappe.db.get_value(
@@ -418,8 +418,8 @@ class TestRematchWrites(IntegrationTestCase):
 		if not applicant:
 			self.skipTest("No scored Job Applicant on this site")
 		with (
-			patch("next_hire.matching.calculate_match", return_value={"score": None, "providers": []}),
-			patch("next_hire.resume.frappe.db.set_value") as set_value,
+			patch("next_hire.utils.matching.calculate_match", return_value={"score": None, "providers": []}),
+			patch("next_hire.utils.resume.frappe.db.set_value") as set_value,
 		):
 			resume.process_applicant(applicant, parse=False)
 		set_value.assert_called_once()
@@ -438,7 +438,7 @@ class TestScoringAPI(IntegrationTestCase):
 		with (
 			patch.dict(frappe.local.session, {"user": "hr@example.test"}),
 			patch("frappe.get_roles", return_value=["HR Manager"]),
-			patch("next_hire.ai.test_connection") as connect,
+			patch("next_hire.utils.ai.test_connection") as connect,
 			self.assertRaises(frappe.PermissionError),
 		):
 			scoring.test_scoring(AI_PROVIDER_OPENAI, "m", "https://x.example.com")

@@ -9,11 +9,11 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import CallbackManager
 
-from next_hire import interview_email
 from next_hire.api import calendar
-from next_hire.constants import EMAIL_TEMPLATE, EVENT, INTERVIEW, NEXT_HIRE_SETTINGS
-from next_hire.integrations import frappe_appointment
 from next_hire.patches import set_candidate_email_templates
+from next_hire.utils import interview_email
+from next_hire.utils.constants import EMAIL_TEMPLATE, EVENT, INTERVIEW, NEXT_HIRE_SETTINGS
+from next_hire.utils.integrations import frappe_appointment
 
 
 def interview_row(**values):

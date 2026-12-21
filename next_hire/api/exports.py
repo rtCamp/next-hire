@@ -16,13 +16,14 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import frappe
 from frappe import _
-from frappe.utils import add_to_date, get_url, now_datetime, today
+from frappe.utils import get_url, today
 from frappe.utils.xlsxutils import make_xlsx
 
 from next_hire.api.candidates import _list_filters, _search_filters, candidate_page
 from next_hire.api.jobs import _filters as job_list_filters
 from next_hire.api.jobs import job_page
-from next_hire.constants import (
+from next_hire.utils import check_export, check_read, list_count
+from next_hire.utils.constants import (
 	APP_NAME,
 	APP_ROUTE,
 	EXPORT_FOLDER,
@@ -32,9 +33,8 @@ from next_hire.constants import (
 	NOTIFICATION_ALERT,
 	NOTIFICATION_LOG,
 )
-from next_hire.export_fields import RECORD_PREFIX, Field, candidate_fields, job_fields, record_fields
-from next_hire.integrations.frappe_appointment import without_default_port
-from next_hire.utils import check_export, check_read, list_count
+from next_hire.utils.export_fields import RECORD_PREFIX, Field, candidate_fields, job_fields, record_fields
+from next_hire.utils.integrations.frappe_appointment import without_default_port
 
 INLINE_ROWS = 200
 MAX_ROWS = 50_000
@@ -211,27 +211,6 @@ def build_export(
 	if truncated:
 		message += _(" The first {0} rows: narrow the filters for the rest.").format(f"{rows:,}")
 	_notify(message, _with_query(page, **{EXPORT_PARAM: key}))
-
-
-def delete_old_exports() -> None:
-	"""Hourly: delete export files older than KEEP_SECONDS, with their "ready" notices.
-	A failed export's notice has no file and stays."""
-	cutoff = add_to_date(now_datetime(), seconds=-KEEP_SECONDS)
-	old_files = frappe.get_all(
-		FILE, filters={"folder": FOLDER_PATH, "is_folder": 0, "creation": ["<", cutoff]}, pluck="name"
-	)
-	for name in old_files:
-		frappe.delete_doc(FILE, name, ignore_permissions=True)
-	frappe.db.delete(
-		NOTIFICATION_LOG,
-		{
-			"app": APP_NAME,
-			"type": NOTIFICATION_ALERT,
-			# Only a ready notice has this param: `urlencode` writes any other "=" as %3D.
-			"link": ["like", f"%{EXPORT_PARAM}=%"],
-			"creation": ["<", cutoff],
-		},
-	)
 
 
 def _export_now(spec: ExportList, params: dict, fields: list[str], file_format: str) -> dict:

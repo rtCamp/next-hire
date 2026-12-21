@@ -6,8 +6,8 @@ import zipfile
 
 from frappe.tests import IntegrationTestCase
 
-from next_hire import resume_check
-from next_hire.resume import extract_text
+from next_hire.utils import resume_check
+from next_hire.utils.resume import extract_text
 
 
 def pdf(stream: str) -> bytes:
@@ -80,7 +80,7 @@ class TestHiddenText(IntegrationTestCase):
 			self.assertNotIn(gone, cleaned)
 
 	def test_an_ascii_pdf_decoded_to_a_string_is_still_read_as_a_pdf(self):
-		from next_hire.resume import file_bytes
+		from next_hire.utils.resume import file_bytes
 
 		content = pdf(TRICKS).decode("latin-1")
 		self.assertIsInstance(file_bytes("resume.pdf", content), bytes)

@@ -14,7 +14,16 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from next_hire.constants import (
+from next_hire.utils import (
+	MAX_LIST_ROWS,
+	as_time,
+	field_filters,
+	like_pattern,
+	list_count,
+	page_size,
+	paged,
+)
+from next_hire.utils.constants import (
 	APPOINTMENT_GROUP,
 	BRANCH,
 	DESIGNATION,
@@ -31,17 +40,7 @@ from next_hire.constants import (
 	STAFFING_PLAN_DETAIL,
 	TODO,
 )
-from next_hire.integrations import frappe_appointment
-from next_hire.utils import (
-	MAX_LIST_ROWS,
-	as_time,
-	count,
-	field_filters,
-	like_pattern,
-	list_count,
-	page_size,
-	paged,
-)
+from next_hire.utils.integrations import frappe_appointment
 
 # The Setup pages' doctypes, in the sidebar's order.
 RECORD_DOCTYPES = (

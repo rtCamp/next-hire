@@ -6,7 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cint, flt, get_time, validate_url
 
-from next_hire.constants import (
+from next_hire.utils.constants import (
 	AI_PROVIDER_ANTHROPIC,
 	AI_PROVIDER_OPENAI,
 	ALWAYS_CLOSED_STATUSES,
@@ -46,7 +46,7 @@ class NextHireSettings(Document):
 		The weight is above 0 (`calculate_match` reads 0 as 1). Max Tokens is within the
 		API's limit (empty or 0 uses `ai.DEFAULT_MAX_TOKENS`). Each field sent is one that
 		may be sent (`ai.sendable_fields`)."""
-		from next_hire.ai import MAX_TOKENS_LIMIT, SETTINGS_FIELDS, field_list, sendable_fields
+		from next_hire.utils.ai import MAX_TOKENS_LIMIT, SETTINGS_FIELDS, field_list, sendable_fields
 
 		self.ai_provider = self.ai_provider or AI_PROVIDER_ANTHROPIC
 		url = (self.ai_base_url or "").strip().rstrip("/")
@@ -97,8 +97,8 @@ class NextHireSettings(Document):
 		model, weight or fields sent change. Cached answers make a weight change cheap; a new
 		model or new fields call the API once per candidate of an open job. Closed jobs are
 		left out: scoring with AI does not score them, so their candidates keep their match."""
-		from next_hire.ai import resume_pause
-		from next_hire.resume import enqueue_rematch_open_jobs
+		from next_hire.utils.ai import resume_pause
+		from next_hire.utils.resume import enqueue_rematch_open_jobs
 
 		before = self.get_doc_before_save()
 		if not before or not any(self.get(field) != before.get(field) for field in AI_MATCH_FIELDS):

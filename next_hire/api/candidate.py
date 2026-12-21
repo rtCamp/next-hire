@@ -5,7 +5,7 @@ feedback and offers are read through `frappe.get_list`, so their own permissions
 apply: a user who cannot read them gets None for that part.
 
 The candidate's stage is `custom_nh_stage`, one of the stages of their job (see
-`next_hire.pipeline`). The journey shows the job's stages (see `_journey`).
+`next_hire.utils.pipeline`). The journey shows the job's stages (see `_journey`).
 """
 
 import inspect
@@ -24,7 +24,24 @@ from frappe.utils import cint, flt, get_fullname, now_datetime, strip_html
 from frappe.utils.html_utils import sanitize_html
 
 from next_hire.api.evaluation import evaluation_score, feedback_answers
-from next_hire.constants import (
+from next_hire.utils import (
+	NOT_CANCELLED,
+	SUBMITTED,
+	accepted_invites,
+	applicant_status_options,
+	candidate_replies,
+	feedback_reminders,
+	first_assignee,
+	interview_ended,
+	interview_panels,
+	interview_rounds,
+	number_format,
+	page_size,
+	round_of,
+	submitted_feedback,
+	user_info,
+)
+from next_hire.utils.constants import (
 	COMMENT,
 	COMMENT_NOTE,
 	COMMUNICATION,
@@ -55,29 +72,12 @@ from next_hire.constants import (
 	TODO_OPEN,
 	USER,
 )
-from next_hire.email import outgoing_accounts, preferred_sender, template_sender
-from next_hire.field_layout import CONTACT_FIELDS, SALARY_FIELDS, editable_in, panel_sections
-from next_hire.offer import existing_offer, offer_defaults, offer_exists_message
-from next_hire.pipeline import email_context, is_assignment_link, job_stages
-from next_hire.resume import applicant_skills, is_reading
-from next_hire.settings import get_settings
-from next_hire.utils import (
-	NOT_CANCELLED,
-	SUBMITTED,
-	accepted_invites,
-	applicant_status_options,
-	candidate_replies,
-	feedback_reminders,
-	first_assignee,
-	interview_ended,
-	interview_panels,
-	interview_rounds,
-	number_format,
-	page_size,
-	round_of,
-	submitted_feedback,
-	user_info,
-)
+from next_hire.utils.email import outgoing_accounts, preferred_sender, template_sender
+from next_hire.utils.field_layout import CONTACT_FIELDS, SALARY_FIELDS, editable_in, panel_sections
+from next_hire.utils.offer import existing_offer, offer_defaults, offer_exists_message
+from next_hire.utils.pipeline import email_context, is_assignment_link, job_stages, queue_stage_emails
+from next_hire.utils.resume import applicant_skills, is_reading, reread
+from next_hire.utils.settings import get_settings
 
 RATING_STARS = 5
 MAX_INTERVIEWS = 50
@@ -1348,3 +1348,28 @@ def _text(html: str | None) -> str | None:
 
 def _plain(html: str | None) -> str:
 	return " ".join(unescape(strip_html(html or "")).split())
+
+
+@frappe.whitelist(methods=["POST"])
+def send_stage_emails_now(applicant: str, stage: str) -> None:
+	"""Send the stage emails the user chose to send after a move, from the Desk message."""
+	frappe.has_permission(JOB_APPLICANT, "write", doc=applicant, throw=True)
+	doc = frappe.get_doc(JOB_APPLICANT, applicant)
+	row = next((row for row in job_stages(doc.job_title) if row.stage == stage), None)
+	if doc.get("custom_nh_stage") != stage or not row:
+		frappe.throw(_("The candidate is no longer in stage {0}").format(stage))
+	queue_stage_emails(doc, row)
+
+
+@frappe.whitelist(methods=["POST"])
+def refresh_resume(name: str) -> None:
+	"""Read resume again: parse the resume and match again now."""
+	frappe.has_permission(JOB_APPLICANT, "write", doc=name, throw=True)
+	reread(name)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_resume_reading(name: str) -> bool:
+	"""Whether Read resume again still runs, for the Candidate page to wait on."""
+	frappe.has_permission(JOB_APPLICANT, "read", doc=name, throw=True)
+	return is_reading(name)

@@ -10,8 +10,8 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_years, today
 
 from next_hire.api import candidate, candidates, jobs, records, sourcing
-from next_hire.constants import COMMENT, EMPLOYEE, JOB_APPLICANT, JOB_OPENING, STATUS_LOG
 from next_hire.utils import field_filters, filter_fields, number_format, renamed_job
+from next_hire.utils.constants import COMMENT, EMPLOYEE, JOB_APPLICANT, JOB_OPENING, STATUS_LOG
 
 SOURCE_DOCTYPE = "Job Applicant Source"
 

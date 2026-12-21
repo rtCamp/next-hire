@@ -2,66 +2,46 @@
 
 ## Local bench
 
-These steps use Frappe Manager, which runs the bench in Docker containers. The example site is `erp.localhost`. Any bench with Frappe, ERPNext and HRMS works. The app folder is mounted into the container, so an edit on the host is the same file in the bench.
-
-Start and stop the site:
+Any bench with Frappe, ERPNext and HRMS works. With Frappe Manager:
 
 ```
-fm start erp.localhost
-fm stop erp.localhost
-```
-
-Run a bench command in the container:
-
-```
-docker exec -u frappe <frappe-container-id> bash -lc 'cd /workspace/frappe-bench && bench --site erp.localhost <command>'
+fm start <site>
+docker exec -u frappe <frappe-container> bash -lc 'cd /workspace/frappe-bench && bench --site <site> <command>'
 ```
 
 The web server does not reload Python files. Restart the site after a Python change.
 
 ## Frontend dev server
 
-1. Copy `frontend/.env.example` to `frontend/.env`.
-2. Set `VITE_SITE_NAME` and `VITE_SITE_PORT` to your site. For Frappe Manager, use `erp.localhost` and `80`.
-3. From the repo root, run `yarn dev`.
-4. Open `http://erp.localhost:5173/next-hire`.
+1. Copy `frontend/.env.example` to `frontend/.env` and set `VITE_SITE_NAME` and `VITE_SITE_PORT` (Frappe Manager: your site and `80`).
+2. Run `yarn dev` from the repo root.
+3. Open `http://<site>:5173/next-hire`.
 
-The dev server sends `/api`, `/login`, `/app`, `/desk`, `/assets`, `/files` and `/private` to Frappe. Without `.env` it sends nothing, and every API call fails.
+Without `.env` the dev server has no API proxy and every call fails.
 
 ## Checks before a commit
 
 ```
 uvx ruff check next_hire
 uvx ruff format next_hire
-cd frontend && yarn lint && yarn type-check
-cd frontend && npx vite build
+cd frontend && yarn lint && yarn type-check && npx vite build
 ```
 
 ## Tests
 
+The tests create users and records, so run them on a separate test site:
+
 ```
 bench --site <test-site> run-tests --app next_hire
+bench --site <test-site> run-tests --module next_hire.tests.test_hooks
 ```
 
-Run one test file:
-
-```
-bench --site <test-site> run-tests --module next_hire.tests.test_dashboard
-```
-
-Each test file has this command in a comment on its first lines. Start a new test file with the same comment.
-
-Run tests on a separate test site. The tests create users and records, so do not run them on a site with real data.
+Each test file names its own command in its first lines. `test_hooks.py` checks that every hook path resolves, every module imports, doc events follow the skeleton, and whitelisted methods live in `api/` with explicit HTTP methods.
 
 ## Known problems
 
-| Problem | Cause | Fix |
-|---|---|---|
-| The page loops through `/login?redirect-to=...` | Dev server had no API proxy, and the old route guard sent every failed call to login | Fixed in the route guard. Also make sure `frontend/.env` exists. A call that fails because the session ended shows one "Log in" toast (see [frontend.md](frontend.md#wait-states-and-errors)). |
-| A guest still sees the app after a change to `www/next_hire.py` | The web server still runs the old Python | Restart the site |
-| The page hook does not run: no guest redirect, no CSRF token | The file was named `www/next-hire.py`. Frappe looks for `next_hire.py`. | Fixed. Keep the underscore. |
-| Dev server: `Could not run 'bench list-app-sites'` with a `FileNotFoundError` traceback on start | frappe-ui's site banner runs `bench list-app-sites` on the host to print the site URLs. When bench runs in a container, the host `bench` cannot start the bench's Python | `vite.config.ts` leaves out the banner plugin (`frappeui-site-banner-plugin`). The URL is `http://<site>:5173/next-hire`. |
-| Dev server: `Could not resolve "#utils/dayjs"` or `"#utils/debounce"` during dependency optimization | Vite pre-bundles `frappe-ui/experimental`, `frappe-ui/charts` and `frappe-ui/editor` with esbuild, which cannot read frappe-ui's `#utils/*` import map. For the editor it shows as a 504 "Outdated Optimize Dep" and the Edit job dialog does not open | `vite.config.ts` excludes these subpaths from `optimizeDeps`. Do not remove them. Add any other frappe-ui subpath that fails the same way. |
-| Dev server prints `Could not run 'bench list-app-sites'` | frappe-ui tries to list sites for its start banner. bench runs in Docker, not on the host. | Ignore it. It is a warning and the dev server works. |
-| The app shows "Next Hire cannot reach the server" and the API returns `App next_hire is not installed` (HTTP 417) | The site database was restored or replaced, and the new copy does not have the app installed | `bench --site <site> install-app next_hire` |
-| A sidebar icon does not show | Its `lucide-*` class was not generated | See Icons in [frontend.md](frontend.md) |
+- The app shows "cannot reach the server" and APIs return 417 "App next_hire is not installed": the site database was replaced. Run `bench --site <site> install-app next_hire`.
+- A guest still sees the app after a change to `www/next_hire.py`: restart the site.
+- The dev server prints `Could not run 'bench list-app-sites'`: frappe-ui's banner runs bench on the host. Ignore it.
+- `Could not resolve "#utils/..."` from Vite: keep the frappe-ui subpaths excluded in `optimizeDeps` in `vite.config.ts`.
+- A sidebar icon does not show: its `lucide-*` name is not a full string literal in `src/`.

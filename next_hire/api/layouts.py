@@ -12,7 +12,7 @@ from frappe.permissions import get_role_permissions
 from frappe.share import set_docshare_permission
 from frappe.utils import cint
 
-from next_hire.constants import LAYOUT_PAGES, LIST_LAYOUT
+from next_hire.utils.constants import LAYOUT_PAGES, LIST_LAYOUT
 
 MAX_LAYOUTS = 100
 FIELDS = ["name", "title", "owner", "query", "columns"]

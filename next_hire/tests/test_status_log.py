@@ -9,7 +9,10 @@ from frappe.permissions import add_user_permission
 from frappe.tests import IntegrationTestCase, set_user
 
 from next_hire.api.candidate import _status_history
-from next_hire.constants import (
+from next_hire.install import INTERVIEW_TIME_FIELDS, make_property_setters
+from next_hire.patches import fill_status_log
+from next_hire.tests.test_boot import make_user
+from next_hire.utils.constants import (
 	ALWAYS_CLOSED_STATUSES,
 	INTERVIEW,
 	JOB_APPLICANT,
@@ -18,10 +21,7 @@ from next_hire.constants import (
 	STATUS_LOG,
 	VERSION,
 )
-from next_hire.patches import fill_status_log
-from next_hire.settings import closed_statuses
-from next_hire.setup import INTERVIEW_TIME_FIELDS, make_property_setters
-from next_hire.tests.test_boot import make_user
+from next_hire.utils.settings import closed_statuses
 
 
 def make_applicant(email: str) -> frappe._dict:

@@ -2,7 +2,7 @@
 frappe.ui.form.on("Job Applicant", {
 	setup(frm) {
 		frm.set_query("custom_nh_stage", () => ({
-			query: "next_hire.pipeline.stage_query",
+			query: "next_hire.api.jobs.search_job_stages",
 			filters: { job: frm.doc.job_title },
 		}));
 	},

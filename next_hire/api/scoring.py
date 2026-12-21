@@ -11,10 +11,10 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
-from next_hire.ai import AIMatchError, calls_today, field_list, sendable_fields, test_connection
-from next_hire.ai import daily_limit as model_calls_limit
-from next_hire.ai import max_tokens as claude_max_tokens
-from next_hire.constants import (
+from next_hire.utils.ai import AIMatchError, calls_today, field_list, sendable_fields, test_connection
+from next_hire.utils.ai import daily_limit as model_calls_limit
+from next_hire.utils.ai import max_tokens as claude_max_tokens
+from next_hire.utils.constants import (
 	AI_PROVIDER_ANTHROPIC,
 	AI_PROVIDER_OPENAI,
 	JOB_APPLICANT,

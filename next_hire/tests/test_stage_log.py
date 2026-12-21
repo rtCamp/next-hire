@@ -5,8 +5,8 @@ import frappe
 from frappe.permissions import add_user_permission
 from frappe.tests import IntegrationTestCase, set_user
 
-from next_hire.constants import JOB_APPLICANT, JOB_OPENING, STAGE_LOG
 from next_hire.tests.test_boot import make_user
+from next_hire.utils.constants import JOB_APPLICANT, JOB_OPENING, STAGE_LOG
 
 
 class TestStageLogAccess(IntegrationTestCase):

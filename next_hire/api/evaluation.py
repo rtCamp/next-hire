@@ -18,7 +18,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint, getdate
 
-from next_hire.constants import (
+from next_hire.utils import COUNT, interview_rounds, round_of
+from next_hire.utils.constants import (
 	INTERVIEW,
 	INTERVIEW_CANCELLED,
 	INTERVIEW_CLEARED,
@@ -33,7 +34,6 @@ from next_hire.constants import (
 	VERDICT_POINTS,
 	VERDICTS,
 )
-from next_hire.utils import COUNT, interview_rounds, round_of
 
 # Skill cards and library questions the form editor loads; a search finds the rest.
 MAX_SKILLS = 24

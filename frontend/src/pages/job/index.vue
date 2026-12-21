@@ -177,9 +177,10 @@ async function setState(state: JobStateName, undo = false) {
 
 const canDeleteJob = canDelete(DocType.JOB_OPENING);
 const deleteOpen = ref(false);
-function deleted() {
+async function deleted() {
+	// Leave first, or the refresh asks for the deleted job.
+	await router.push({ name: "Jobs" });
 	refreshAll();
-	router.push({ name: "Jobs" });
 }
 
 const headerActions = computed(() => {

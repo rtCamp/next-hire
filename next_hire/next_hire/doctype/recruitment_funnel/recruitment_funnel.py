@@ -5,8 +5,8 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from next_hire.constants import INTERVIEW_STAGE, RECRUITMENT_FUNNEL
-from next_hire.pipeline import split_list
+from next_hire.utils.constants import INTERVIEW_STAGE, RECRUITMENT_FUNNEL
+from next_hire.utils.pipeline import split_list
 
 
 class RecruitmentFunnel(Document):

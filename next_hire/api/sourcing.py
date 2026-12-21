@@ -19,7 +19,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint, formatdate, now_datetime, validate_email_address
 
-from next_hire.constants import (
+from next_hire.utils import NOT_CANCELLED, like_pattern, page_size, renamed_job
+from next_hire.utils.constants import (
 	EMAIL_QUEUE,
 	EMAIL_QUEUE_RECIPIENT,
 	EMPLOYEE,
@@ -35,12 +36,11 @@ from next_hire.constants import (
 	JOB_OPENING_OPEN,
 	REJECTION_REASON,
 )
-from next_hire.email import default_sender
-from next_hire.matching import job_skills
-from next_hire.pipeline import job_stages
-from next_hire.resume import find_skills, read_resume, resume_fields
-from next_hire.settings import careers_job_url, get_settings
-from next_hire.utils import NOT_CANCELLED, page_size, renamed_job
+from next_hire.utils.email import default_sender
+from next_hire.utils.matching import job_skills
+from next_hire.utils.pipeline import job_stages
+from next_hire.utils.resume import find_skills, read_resume, resume_fields
+from next_hire.utils.settings import careers_job_url, get_settings
 
 # The Job Applicant Source of an applicant from a marketing campaign (a stock HRMS record).
 CAMPAIGN_SOURCE = "Campaign"
@@ -127,7 +127,7 @@ def parse_resume(file_url: str, job: str | None = None) -> dict:
 	"""Read an uploaded resume: the fields it fills (`resume.resume_fields`), the skills
 	it names, and whether a candidate with its email is already in the job or applied
 	before."""
-	from next_hire.resume_check import clean_text
+	from next_hire.utils.resume_check import clean_text
 
 	frappe.has_permission(JOB_APPLICANT, "create", throw=True)
 	_check_file(file_url)
@@ -482,7 +482,9 @@ def _pool_applicants(job: str, txt: str, in_job: set[str]) -> list[dict]:
 		["job_title", "is", "set"],
 		["status", "in", [JOB_APPLICANT_REJECTED, JOB_APPLICANT_HOLD]],
 	]
-	or_filters = [["applicant_name", "like", f"%{txt}%"], ["email_id", "like", f"%{txt}%"]] if txt else None
+	# A prefix match uses the indexes; `%txt%` scans every past applicant.
+	pattern = like_pattern(txt, inside=False)
+	or_filters = [["applicant_name", "like", pattern], ["email_id", "like", pattern]] if txt else None
 	fields = ["name", "applicant_name", "email_id", "job_title", "status", "creation", "custom_nh_stage"]
 	# Silver medalists first, read on their own: HR kept them, so the window of the
 	# latest applications must not leave them out.
@@ -563,7 +565,8 @@ def _silver_medalists(names: list[str]) -> dict[str, str]:
 def _pool_referrals(txt: str, in_job: set[str]) -> list[dict]:
 	if not frappe.has_permission(EMPLOYEE_REFERRAL, "read"):
 		return []
-	or_filters = [["full_name", "like", f"%{txt}%"], ["email", "like", f"%{txt}%"]] if txt else None
+	pattern = like_pattern(txt, inside=False)
+	or_filters = [["full_name", "like", pattern], ["email", "like", pattern]] if txt else None
 	rows = frappe.get_list(
 		EMPLOYEE_REFERRAL,
 		fields=["name", "full_name", "email", "referrer_name", "for_designation", "date"],

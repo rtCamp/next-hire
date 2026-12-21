@@ -1,7 +1,7 @@
 import frappe
 
-from next_hire.constants import EMAIL_TEMPLATE, NEXT_HIRE_SETTINGS
-from next_hire.interview_email import DEFAULT_TEMPLATES, default_template
+from next_hire.utils.constants import EMAIL_TEMPLATE, NEXT_HIRE_SETTINGS
+from next_hire.utils.interview_email import DEFAULT_TEMPLATES, default_template
 
 
 def execute():

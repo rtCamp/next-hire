@@ -13,22 +13,7 @@ from frappe import _
 from frappe.query_builder import functions as fn
 from frappe.utils import cint, getdate, now_datetime, today
 
-from next_hire.constants import (
-	EMPLOYEE,
-	JOB_APPLICANT,
-	JOB_APPLICANT_HIRED,
-	JOB_OFFER,
-	JOB_OFFER_ACCEPTED,
-	JOB_OFFER_REJECTED,
-	JOB_OPENING,
-	JOB_OPENING_OPEN,
-	STAFFING_PLAN,
-	STAFFING_PLAN_DETAIL,
-	STAGE_LOG,
-)
 from next_hire.next_hire.doctype.recruitment_funnel.recruitment_funnel import funnel_steps
-from next_hire.pipeline import ordered_stages
-from next_hire.settings import closed_statuses
 from next_hire.utils import (
 	COUNT,
 	SUBMITTED,
@@ -43,6 +28,21 @@ from next_hire.utils import (
 	posted_filters,
 	posted_on,
 )
+from next_hire.utils.constants import (
+	EMPLOYEE,
+	JOB_APPLICANT,
+	JOB_APPLICANT_HIRED,
+	JOB_OFFER,
+	JOB_OFFER_ACCEPTED,
+	JOB_OFFER_REJECTED,
+	JOB_OPENING,
+	JOB_OPENING_OPEN,
+	STAFFING_PLAN,
+	STAFFING_PLAN_DETAIL,
+	STAGE_LOG,
+)
+from next_hire.utils.pipeline import ordered_stages
+from next_hire.utils.settings import closed_statuses
 
 # Up to this many days the applications chart shows weeks, above it months.
 WEEK_GRAIN_MAX_DAYS = 31

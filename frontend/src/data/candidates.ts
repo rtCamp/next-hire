@@ -300,7 +300,13 @@ export const CANDIDATE_DELETE_NOTE =
 
 export type BulkOptions = {
   /** The stages of the candidates' jobs, in pipeline order. */
-  stages: { stage: string; candidates: number; interview_types: string[] }[];
+  stages: {
+    stage: string;
+    candidates: number;
+    interview_types: string[];
+    /** A job's row for the stage has a candidate or team email template. */
+    has_email: boolean;
+  }[];
   statuses: string[];
   total: number;
 };

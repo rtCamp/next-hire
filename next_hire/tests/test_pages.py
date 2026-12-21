@@ -7,15 +7,14 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase, set_user
 
-from next_hire import pipeline
 from next_hire.api import calendar, candidate, candidates, home, jobs
-from next_hire.constants import JOB_APPLICANT, JOB_OPENING
-from next_hire.matching import calculate_match
 from next_hire.patches import fill_status_log
-from next_hire.resume import find_skills
-from next_hire.settings import fresh_since
 from next_hire.tests.test_boot import make_user
-from next_hire.utils import MAX_LIST_ROWS, first_assignee, interview_ended, list_count, paged
+from next_hire.utils import MAX_LIST_ROWS, first_assignee, interview_ended, list_count, paged, pipeline
+from next_hire.utils.constants import JOB_APPLICANT, JOB_OPENING
+from next_hire.utils.matching import calculate_match
+from next_hire.utils.resume import find_skills
+from next_hire.utils.settings import fresh_since
 
 # Endpoints that need no arguments, with the doctype each one checks first.
 READ_ENDPOINTS = (
@@ -301,17 +300,17 @@ class TestPageHelpers(IntegrationTestCase):
 
 class TestSettingsHelpers(IntegrationTestCase):
 	def test_new_window_skips_the_weekend(self):
-		with patch("next_hire.settings.get_settings", return_value=frappe._dict(fresh_days=1)):
+		with patch("next_hire.utils.settings.get_settings", return_value=frappe._dict(fresh_days=1)):
 			# Monday 10:00 looks back to Friday 10:00.
 			self.assertEqual(fresh_since(datetime(2026, 10, 12, 10)), datetime(2026, 10, 9, 10))
 			self.assertEqual(fresh_since(datetime(2026, 10, 14, 10)), datetime(2026, 10, 13, 10))
-		with patch("next_hire.settings.get_settings", return_value=frappe._dict(fresh_days=0)):
+		with patch("next_hire.utils.settings.get_settings", return_value=frappe._dict(fresh_days=0)):
 			self.assertIsNone(fresh_since(datetime(2026, 10, 14, 10)))
 
 
 class TestMatching(IntegrationTestCase):
 	def test_skills_are_whole_words(self):
-		with patch("next_hire.resume.all_skills", return_value=["Python", "Go", "C++", "React"]):
+		with patch("next_hire.utils.resume.all_skills", return_value=["Python", "Go", "C++", "React"]):
 			self.assertEqual(
 				find_skills("Wrote Python and C++; good with react."), ["Python", "C++", "React"]
 			)
@@ -324,8 +323,8 @@ class TestMatching(IntegrationTestCase):
 			"c": lambda doc: None,
 		}
 		with (
-			patch("next_hire.matching.frappe.get_hooks", return_value=list(providers)),
-			patch("next_hire.matching.frappe.get_attr", side_effect=providers.get),
+			patch("next_hire.utils.matching.frappe.get_hooks", return_value=list(providers)),
+			patch("next_hire.utils.matching.frappe.get_attr", side_effect=providers.get),
 		):
 			match = calculate_match(frappe._dict(name="x"))
 		self.assertEqual(match["score"], 75.0)

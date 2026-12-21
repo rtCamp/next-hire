@@ -1,7 +1,7 @@
 import frappe
 from frappe.utils import get_table_name
 
-from next_hire.constants import JOB_OFFER, STATUS_LOG
+from next_hire.utils.constants import JOB_OFFER, STATUS_LOG
 
 # Indexes an earlier version added, by doctype.
 REMOVED_INDEXES = {

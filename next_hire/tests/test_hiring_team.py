@@ -7,7 +7,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from next_hire.api import jobs
-from next_hire.constants import JOB_OPENING_STAGE, USER
+from next_hire.utils.constants import JOB_OPENING_STAGE, USER
 
 
 class TestHiringTeam(IntegrationTestCase):

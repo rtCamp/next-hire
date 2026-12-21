@@ -8,7 +8,8 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import now_datetime
 
 from next_hire.api import calendar, home
-from next_hire.constants import (
+from next_hire.utils import accepted_invites, candidate_replies
+from next_hire.utils.constants import (
 	EMPLOYEE,
 	EVENT,
 	EVENT_PARTICIPANTS,
@@ -17,8 +18,7 @@ from next_hire.constants import (
 	LEAVE_APPLICATION,
 	USER,
 )
-from next_hire.integrations import frappe_appointment, invite_replies
-from next_hire.utils import accepted_invites, candidate_replies
+from next_hire.utils.integrations import frappe_appointment, invite_replies
 
 CANDIDATE = "nh-candidate@example.com"
 GOOGLE_OBJECT = "frappe.integrations.doctype.google_calendar.google_calendar.get_google_calendar_object"

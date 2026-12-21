@@ -1,11 +1,11 @@
 """The signed-in user's sections of the candidate page's side panel (Candidate Field
 Layout): the sections, the fields they can add, save and reset. See
-`next_hire.field_layout`."""
+`next_hire.utils.field_layout`."""
 
 import frappe
 
-from next_hire.constants import CANDIDATE_FIELD_LAYOUT, JOB_APPLICANT
-from next_hire.field_layout import default_sections, layout_fields, user_sections
+from next_hire.utils.constants import CANDIDATE_FIELD_LAYOUT, JOB_APPLICANT
+from next_hire.utils.field_layout import default_sections, layout_fields, user_sections
 
 
 @frappe.whitelist(methods=["GET"])

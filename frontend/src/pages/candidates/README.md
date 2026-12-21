@@ -1,44 +1,61 @@
 # Candidates page
 
-What this page shows, the endpoints it calls and how its numbers are calculated. Rules that apply to every page are in [docs/architecture.md](../../../../docs/architecture.md) and [docs/frontend.md](../../../../docs/frontend.md).
+Route `/candidates`. The candidates of open jobs, as a list or a board. Rules for every page are in [docs/architecture.md](../../../../docs/architecture.md) and [docs/frontend.md](../../../../docs/frontend.md).
 
-## API
+## What it shows
 
-`next_hire/api/candidates.py` has four endpoints, and each checks read permission on Job Applicant: `get_candidates` (one page of candidates, with `has_more` and no total), `get_candidates_count` (the count under the list, after the rows load; see [performance.md](../../../../docs/performance.md#counts-come-after-the-rows)), `get_stages` (the count per stage) and `get_job_options` (the job menu). `get_job_options` also needs read on Job Opening, and returns no jobs without it.
+- List and Board views (`?view=board`). The board has one column per Job Applicant status, Rejected last.
+- Header: the job or "All Candidates", with the active count and each Closed status count.
+- Toolbar: search, job menu (All open jobs, All jobs, or one job), Overdue, Filter, Sort, Columns and Export.
+- Top matches strip (`components/TopMatches.vue`): the four best-scored active candidates of a job, shown while scoring with AI is on.
+- A row or card opens the Candidate page (`/candidates/:name`).
+- Bulk bar (list view): edit stage or status, reject, schedule interviews, delete. At most 200 candidates at a time.
+- Saved layouts (`components/LayoutMenu.vue`, `next_hire/api/layouts.py`) store the filters, view, sort and columns.
 
-- The board columns are the Job Applicant statuses (every status option of the site, Rejected last), so a status that a site adds shows too. Dragging a card or its Move menu sets the status. The interview stage is a tag on each card and a Filter row; it changes on the Candidate page (Move to stage). The Job page's board is the same component.
-- Without a job, the page shows candidates of open jobs (`job_title.status = Open`). With a job, that job's candidates. A search looks through every job, open or closed; the subtitle then reads "All jobs".
-- The list shows every status, Accepted and Rejected included, until a Status filter row picks one. "Active" in the header counts every status except the Closed statuses of Next Hire Settings.
-- Filters: `search` (name or email, as typed: `%` and `_` are characters), `job`, `status` and `conditions`, the Filter menu's `[field, operator, value]` rows. See [docs/frontend.md](../../../../docs/frontend.md#filters). A row without a value is skipped.
-- Sort: last activity (`modified`), applied (`creation`), name.
-- Overdue, as the daily overdue reminder counts it: in the stage (`custom_nh_stage_since`) for longer than the stage's time limit on the job (Job Opening Stage `time_limit`). The filter is one condition per job and stage with a limit (`_overdue_filter`), for the selected job or the open jobs.
-- Owner is the first user in the standard `_assign` column.
-- Next step comes from the candidate's interviews and offers: an interview that took place and waits for a decision ("Feedback pending"), else the next interview, else a submitted offer waiting for a reply.
-- The board calls `get_candidates` once per column with that status, 10 cards at a time. Dragging a card, or picking a stage in its Move menu, sets the status through `frappe.client.set_value`. Only users with write permission on Job Applicant can move cards.
-- The job menu (`get_job_options`) lists at most 10 jobs in one query, open jobs first, each newest posted first (the created date when `posted_on` is empty), and the selected job. A search by title finds the others, open or closed. It also returns the number of open jobs for the subtitle. See [performance.md](../../../../docs/performance.md).
-- Rows and cards open the Candidate page (`/candidates/:name`).
-- Add candidate opens the shared Add candidate menu with the picked job (see the Job page README, Adding candidates). Without a job, its dialogs ask for one.
+All filters, the view, sort and columns stay in the URL ([docs/frontend.md](../../../../docs/frontend.md#page-state-in-the-url)). The Job page's Candidates tab uses the same list and board components.
 
-## Frontend
+```mermaid
+flowchart LR
+  Page[Candidates page] -->|rows| GC[get_candidates]
+  Page -->|after rows| GCC[get_candidates_count]
+  Page -->|counts| GS[get_stages]
+  Page -->|drag card| SV[frappe.client.set_value status]
+  Page -->|bulk| BU[bulk_update / bulk_schedule / reject]
+  GC --> JA[(Job Applicant)]
+  SV --> JA
+  BU --> JA
+```
 
-- Top matches (`components/TopMatches.vue`, the Review board's "Top matches for <job>" strip, built without its Shortlist and skip buttons), over the list and the board while scoring with AI is on (`get_top_matches`, `enabled`): the job's four active candidates with the highest match score above 0, each a card with the avatar, name, current title and company, the score in a ring with the number in the ring's color (green from 90%, blue from 50%, amber from 25%, else gray, `matchTier`), "2/3 skills · Python, SQL" (the job's skills they have, green when all), a red "Check this one" line when the AI assessment is marked (`check`), and the AI assessment's reason on a "?" beside the name (`InfoTip`); a click opens the candidate. The strip follows the page's job filter; with every job shown it has its own job picker (`?top_job=`, `JobMenu` without "All open jobs"), starting on the open job scored last. The line under the title says when the job's candidates were last scored. "See all N ranked" filters the list to that job, sorted by match score, with the search, Overdue and Filter menu cleared (the strip counts active candidates only). Refresh reloads the strip too. Hide folds it to its title row (`?top=0`, Show to open it again).
+## Endpoints
 
-- List and Board views (`?view=board`). The job (`?job=`), Overdue (`?overdue=1`) and the Filter menu rows (`?filters=`) are in the URL.
-- Header as on the board: "All Candidates" (or the job) with the scope and the counts on the left: active, then each Closed status of Next Hire Settings that has candidates ("10 active, 2 accepted, 2 rejected"; `closed` from `get_stages`). In the list, the counts (`get_stages`) load after the first rows, with a skeleton bar until then; the board needs them at once for its columns; search, job, Filter, Sort and the List/Board switch on the right, on one row from `lg` up. The job menu starts with All open jobs (the default: without a job, the list shows the candidates of open jobs) and All jobs (`?scope=all`, `all_jobs` on `get_candidates`, `get_candidates_count`, `get_stages` and `get_candidate_names`: closed jobs' candidates too; the scope then reads "All jobs"). A picked job wins over both. The Overdue button beside the job menu (the board's) lists only the candidates past their stage's time limit when pressed. It shows no count: counting them would slow every load (`overdue` on `get_candidates`, `get_candidates_count` and the board's columns). Status is a Filter menu row; a "Status is …" row shows only that status's column on the board. Refresh comes first in the toolbar. The board shows one column per stage, every status the site's Job Applicant has, Rejected last.
-- Job: a frappe-ui `Combobox` that loads its own options (`get_job_options`): 10 jobs, open ones first, and a server search (`:filterable="false"`, `v-model:query`) for the others. It does not reload when the other filters change.
-- The search box and the job picker also show as rows in the Filter menu (`useFilterRows`, `src/data/filters.ts`), so the Filter count, "Clear all filters" and the × cover them. The Job row is a link field on Job Opening, as the other link fields: it searches every job on the server, open or closed, and shows the picked job's title (`valueLabel`). Typing in either place updates the other. Jobs does the same with its search and department.
-- An older link with `?stage=<status>` becomes a Status is <status> row, unless the link already has a Status row.
-- Filter menu: the search box and the job menu as rows, then every visible field Desk's filter offers (hidden fields are left out) except the job, which has the job menu. Without a Status row, the list shows every status; with one, that status. The same filters apply to the list and the board. The × next to the Filter button and "Clear all filters" remove every row.
-- On the board, each column scrolls its own cards under its header.
-- Board cards can be dragged to another column to change the status, when the user can write Job Applicant. Each card also has a Move menu (the arrows button in its footer, shown on hover or keyboard focus) for keyboard users. It lists every stage, also those a Stage filter hides from the board; the card then leaves the filtered view. The card link covers the whole card, so the menu sits beside it, not inside it. The move is optimistic: the card goes to the top of the new column and both counts change at once, with a small spinner on the card while the status saves. On success nothing more happens: no reload. On failure the card goes back to its old place, the counts go back, and the error toast shows the server's message. `usePagedCall` has `take` and `put` for this; the next answer from the server replaces the local change. A move to Rejected, by drag or the Move menu, opens the Reject dialog first: the card moves once the candidate is rejected, and stays put on Cancel. Show more starts from the server rows loaded minus the cards moved out, and skips any card already shown, so a move never makes it skip or repeat a card.
-- Columns: Candidate, Role, Stage (`custom_nh_stage`, a badge colored by what the stage is in the job's pipeline, `stage_kind` from `get_candidates`: the job's first stage gray, a stage with an Interview Type violet, any other step blue; `components/candidates/StageBadge.vue`, also on board cards), Status, Source, Applied, Next step, Last activity, Owner. The match score is not a column: the candidate's avatar sits in it, on the list and on board cards, as on the design boards (`components/candidates/MatchAvatar.vue`): an open ring with its gap at the bottom that fills with the score (`custom_nh_match_score`), and the score in a pill under the avatar, green from 90%, blue from 50%, amber from 25%, else gray (`matchTier`). Without a score (a Percent column stores no score as 0, so a score counts only with its `custom_nh_match_details`) the avatar shows alone. Match and Rating stay in the Sort menu, Rating in the Filter menu. Board cards show the stage under the name, since the board's columns are statuses, and the job as a badge that links to the Job page. Next step starts with a red "Nd overdue" badge when the candidate is past their stage's time limit (`overdue_days`). The candidate's name and the job show their full text in a tooltip. The name is a link of its own to the candidate, above the row link (the `route` of `DataTable`'s cell slot), and out of the tab order. The job is a link to the Job page (`jobRoute`), underlined on hover.
-- Bulk actions (list view, users with write or delete on Job Applicant; Edit, Reject and Schedule need write): a checkbox on each row, and the floating `SelectionBar` with Edit stage or status (any status but Rejected), Reject (the Candidate page's Reject dialog for all checked candidates: one reason, and each gets the reason's email; candidates already Rejected are skipped) and, with write on Interview, Schedule interviews. At most 200 candidates at a time. Edit (`BulkEditDialog`) sets the stage (the stages of the candidates' jobs, each saying how many can move when not all can) or the status, with an optional "Send the stage emails" for a stage. Schedule interviews (`BulkScheduleDialog`) offers the stages that have an Interview Type, a date, from and to times (not in the past on the site's clock; the server refuses it too), and "Send the stage emails" (on by default): each candidate moves to the stage, which creates its Interview, and the Interview gets the date and times; a candidate already in the stage gets their undecided Interview of that type scheduled. Each candidate is saved on its own; failures show in one error toast with each candidate's reason. A new search, filter, job, status or sort clears the selection. Delete (users with delete on Job Applicant) opens `components/DeleteDialog.vue`, which says what goes and what is kept and asks first. One record goes through `frappe.client.delete`, so a refusal names what still links to it; several through Desk's `delete_items` in batches of 10 (`deleteRecords` in `data/records.ts`), and the ones kept stay selected with a toast naming them. Both check each record's permission and run its hooks. A candidate's Stage and Status Logs go with them (`pipeline.on_applicant_trash`); one with an Interview, a Job Offer or an Employee Referral is kept.
-- Layouts (`components/LayoutMenu.vue`, `data/layouts.ts`, `next_hire/api/layouts.py`): the layout menu in the top bar, after the breadcrumb (as Frappe CRM's views), lists Standard (the page without a layout), the user's own layouts and the layouts shared with everyone. A layout saves the job, Overdue, the view, the search, the Filter menu rows and the sort (`job`, `overdue`, `view`, `q`, `filters`, `sort`, `order`) and the table's columns (`?columns=`, the keys shown in order) with their widths. Picking one puts its values in the URL with `?layout=<name>`, and the menu shows its name; Back returns to the one before. Without a layout, Save layout shows at the top right (`components/LayoutSaveButtons.vue`) as soon as the page has a filter, search, sort or column change. When the page differs from the open layout, Discard and Save changes show at the top right (Save as new layout for a shared layout the user may not change). The menu also has Save as new layout, Make default view and Remove from default view (the user's default per page, a Frappe user default; opening the page with no query applies it, `openWithDefault` in the route's `beforeEnter`), Rename or share, and Delete. Each layout keeps its own column widths in this browser (`<storage key>:<layout>`). A user changes, shares and deletes only their own layouts; HR Manager and System Manager any layout (List Layout role permissions, Only If Creator). Share with everyone is Frappe's own sharing (DocShare `everyone`): every user can read the layout, not change it.
-- Columns (`components/ColumnsMenu.vue`, an icon button after Sort, with the number of hidden columns when some are hidden): shows, hides and orders the list's columns (Candidate always shows), with Reset to default. The choice is in the URL (`?columns=`) and in a saved layout.
-- Columns shows in the list view only.
-- Export (icon after Columns, list view only, with Export permission on Job Applicant) opens the Export dialog (`components/ExportDialog.vue`, `next_hire/api/exports.py`): Excel or CSV, and the fields. The fields of the shown columns start ticked. Job Applicant fields follow, under their labels, as the user's permissions allow. The file has the list's filters and sort. Up to 200 rows download at once. A longer list is written in the background (at most 50,000 rows) and downloads when ready; its notification downloads it again for 2 hours. The Job page's Candidates tab has the same button.
-- Not built: the candidate's company, bulk actions on the board.
+All in `next_hire.api.candidates`, unless named.
 
-- Sort works like Desk (`components/SortControl.vue`): Last Updated On, Created On, Applicant Name, Applicant Rating, Match Score, Status, Stage and Job Opening, each with a direction. `get_candidates` takes `sort` and `order`; the name breaks ties.
+- `GET get_candidates(job, status, search, conditions, sort, order, limit, offset, overdue, all_jobs)`: one page, with `has_more` and no total. The board calls it once per column.
+- `GET get_candidates_count`: the count for the same filters, after the rows load.
+- `GET get_stages`: the count per status, and the Closed status counts.
+- `GET get_job_options`: the job menu. A short list, open jobs first, and a server search for the rest.
+- `GET get_candidate_names`: the names of one page of the list, for Previous and Next on the Candidate page.
+- `GET get_top_matches(job)`: the Top matches strip.
+- `POST get_bulk_options`, `bulk_update`, `bulk_schedule`: bulk edit and bulk schedule.
+- `GET get_rejection_options`, `POST reject`: the Reject dialog, for one or many candidates.
+- `GET search_candidates`: the candidate picker used in other pages.
+- `next_hire.api.exports` (`get_export_fields`, `export_list`, `get_export`): Export.
 
-- Filters and menus show no counts: the Status filter, the job menu (its API no longer counts applicants per job) and the status and stage menus. The counts already show on the page, and counting on every open of a menu is the expensive part.
+## Calculations
+
+- Scope: without a job, candidates of open jobs. With All jobs, closed jobs too. A search looks through every job.
+- Active: every status except the Closed statuses of Next Hire Settings.
+- Overdue: in the stage (`custom_nh_stage_since`) longer than the stage's time limit on the job.
+- Owner: the first user in the standard `_assign` column.
+- Next step: feedback pending for a held interview, else the next interview, else an offer waiting for a reply.
+- Match score: `custom_nh_match_score`. A score counts only when `custom_nh_match_details` is set, because a Percent field stores no score as 0.
+
+## Rules
+
+- Every endpoint checks read on Job Applicant. `get_job_options` also needs read on Job Opening.
+- Only users with write on Job Applicant can move cards. A move is optimistic and rolls back on error. A move to Rejected opens the Reject dialog first.
+- Search matches name or email as typed: `%` and `_` are plain characters.
+- Menus and filters show no counts: counting on every open is too slow.
+- Export downloads up to 200 rows at once. A longer list (at most 50,000 rows) is written in the background and kept for 2 hours.
+- Delete removes the candidate's Stage and Status Logs (`next_hire.doc_events.job_applicant.on_trash`). A candidate with an Interview, a Job Offer or an Employee Referral is kept.
+- See [docs/performance.md](../../../../docs/performance.md) for paging and counts.

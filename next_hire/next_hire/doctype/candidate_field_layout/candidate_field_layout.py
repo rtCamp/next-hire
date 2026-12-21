@@ -5,8 +5,8 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from next_hire.constants import SYSTEM_MANAGER
-from next_hire.field_layout import clean_sections
+from next_hire.utils.constants import SYSTEM_MANAGER
+from next_hire.utils.field_layout import clean_sections
 
 
 class CandidateFieldLayout(Document):

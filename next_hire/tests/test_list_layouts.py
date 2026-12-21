@@ -5,7 +5,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from next_hire.api import layouts
-from next_hire.constants import LIST_LAYOUT, USER
+from next_hire.utils.constants import LIST_LAYOUT, USER
 
 OWNER = "nh-layout-owner@example.com"
 OTHER = "nh-layout-other@example.com"

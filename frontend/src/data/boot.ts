@@ -1,11 +1,16 @@
+import { ref } from "vue";
+
 import { GUEST, type DocTypeName } from "../constants";
+
+// The name saved in Settings > Profile, so the sidebar shows it without a reload.
+const savedFullName = ref<string | null>(null);
 
 export const boot = {
   get user(): string | undefined {
     return window.user;
   },
   get fullName(): string {
-    return window.full_name ?? window.user ?? "";
+    return savedFullName.value ?? window.full_name ?? window.user ?? "";
   },
   /** The site's time zone, which interview dates and times are in. */
   get timeZone(): string | undefined {
@@ -21,6 +26,10 @@ export const boot = {
     return Boolean(window.frappe_appointment);
   },
 };
+
+export function setFullName(name: string): void {
+  savedFullName.value = name;
+}
 
 // Set before the app mounts, when the server refuses the boot data with a
 // PermissionError (the user has no app access). App.vue then shows No access.

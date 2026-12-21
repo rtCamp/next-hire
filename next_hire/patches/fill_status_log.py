@@ -2,7 +2,7 @@ import json
 
 import frappe
 
-from next_hire.constants import JOB_APPLICANT, STATUS_LOG, VERSION
+from next_hire.utils.constants import JOB_APPLICANT, STATUS_LOG, VERSION
 
 # Version rows read at a time.
 BATCH = 5000

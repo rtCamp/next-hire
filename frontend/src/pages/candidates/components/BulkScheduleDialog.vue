@@ -60,6 +60,10 @@ watch(open, (isOpen) => {
 	load();
 });
 
+const stageHasEmail = computed(
+	() => options.value?.stages.find((row) => row.stage === stage.value)?.has_email ?? false
+);
+
 // Only stages that create an Interview can be scheduled.
 const stageOptions = computed(() => {
 	const data = options.value;
@@ -98,7 +102,7 @@ async function schedule() {
 			scheduled_on: date.value,
 			from_time: `${from.value}:00`,
 			to_time: `${to.value}:00`,
-			send_emails: sendEmails.value ? 1 : 0,
+			send_emails: sendEmails.value && stageHasEmail.value ? 1 : 0,
 		});
 		if (result.scheduled.length)
 			toast.success(`${plural(result.scheduled.length, "interview")} scheduled`);
@@ -160,7 +164,20 @@ async function schedule() {
 					<TimePicker v-model="to" :interval="15" />
 				</SettingsField>
 			</div>
-			<Checkbox v-model="sendEmails" label="Send the stage emails" />
+			<label class="flex items-start gap-2 text-p-base text-ink-gray-8">
+				<Checkbox
+					class="mt-0.5"
+					:model-value="sendEmails && stageHasEmail"
+					:disabled="!stageHasEmail"
+					@update:model-value="(checked) => (sendEmails = Boolean(checked))"
+				/>
+				<span class="flex flex-col">
+					<span>Send the stage emails</span>
+					<span v-if="stage && !stageHasEmail" class="text-p-sm text-ink-gray-5">
+						This stage sends no emails. Set them on the job's Stages.
+					</span>
+				</span>
+			</label>
 		</div>
 		<template #actions>
 			<div class="flex justify-end gap-2">

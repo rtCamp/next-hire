@@ -38,7 +38,7 @@ const reading = computed(() => sending.value || readingResumes.has(props.candida
 async function readAgain() {
 	sending.value = true;
 	try {
-		await call("next_hire.resume.refresh", { name: props.candidate.name });
+		await call("next_hire.api.candidate.refresh_resume", { name: props.candidate.name });
 		waitForResume(props.candidate.name);
 		toast.success("Reading the resume again. The match updates here once it is done.");
 	} catch (error) {

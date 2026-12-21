@@ -1,57 +1,72 @@
 # Job page
 
-What this page shows, the endpoints it calls and how its numbers are calculated. Rules that apply to every page are in [docs/architecture.md](../../../../docs/architecture.md) and [docs/frontend.md](../../../../docs/frontend.md).
+Route `/jobs/:name`, where `name` is the Job Opening name. Rules for every page are in [docs/architecture.md](../../../../docs/architecture.md) and [docs/frontend.md](../../../../docs/frontend.md).
 
-Route: `/jobs/:name`, where `name` is the Job Opening name. Rows on Jobs, the Home jobs card, the Dashboard job tables and job results in search open it.
+## What it shows
 
-## API
+- Header: Careers page link, Edit, a "..." menu (Close or Reopen, Copy my referral link, Delete) and Add candidate.
+- Tabs (`?tab=`):
+  - Candidates (default): summary tiles, then the job's candidates as a board or list by status. It uses the same components and endpoints as the Candidates page.
+  - Hiring plan: openings and dates, role and budget, hiring team, stages and time limits, required skills.
+  - Posting: the description, the assignment and the application form questions.
+- Edit opens the shared job form (`components/jobs/JobFormDialog.vue`). `?edit=<tab>` opens it on a tab.
+- If a save renames the job, the page moves to the new name and keeps the query string.
 
-`next_hire.api.jobs.get_job(name)` checks read permission on that Job Opening. It returns the job fields, the state (Open or Closed, as on Jobs), `priority`, `hiring_manager`, the days open, and `summary`. The description is HTML, cleaned on the server with `sanitize_html` before the page shows it.
+## Endpoints
 
-| Number | Calculation | `null` when the user cannot read |
-|---|---|---|
-| Active candidates | Applicants of the job, every status except the Closed statuses of Next Hire Settings | Job Applicant |
-| New | Applicants of the job created within the New window of Next Hire Settings | Job Applicant |
-| Openings filled | Applicants of the job with status Accepted, out of `vacancies` | Job Applicant |
-| In interviews | Applicants with an Interview for the job that is Pending or Under Review | Interview |
-| Interviews this week | Those interviews scheduled from today to 6 days ahead | Interview |
-| Offers out | Submitted Job Offers awaiting a response, for applicants of the job | Job Offer |
-| Days open | From the posted date to today, or to the closed date (same as Jobs) | — |
+In `next_hire.api.jobs`, unless named.
 
-The job form (create and edit) is described in [docs/architecture.md](../../../../docs/architecture.md#job-form).
+- `GET get_job(name)`: the job fields, state, days open and `summary` numbers. The description is cleaned with `sanitize_html`.
+- `GET get_job_form`, `POST update_job`: the job form.
+- `GET get_job_stages(name)`, `POST update_job_stage(name, stage, time_limit, interview_type)`: Stages and time limits.
+- `GET get_job_team(name)`: hiring managers and stage panel members, with their pending feedback.
+- `GET get_designation_skills`: fill required skills from the designation.
+- `POST set_state(names, state)`: close or reopen.
+- `next_hire.api.candidates.get_stages` and `get_candidates` with `job`: the Candidates tab.
 
-The Candidates tab calls `next_hire.api.candidates.get_stages` and `get_candidates` with `job`, the same endpoints as the Candidates page.
+## Calculations
 
-## Frontend
+- Active candidates: every status except the Closed statuses of Next Hire Settings.
+- New: created within the New window of Next Hire Settings.
+- Openings filled: applicants with status Accepted, out of `vacancies`.
+- In interviews: applicants with a Pending or Under Review interview.
+- Interviews this week: those interviews from today to 6 days ahead.
+- Offers out: submitted Job Offers awaiting a response.
+- Days open: as on the Jobs page.
 
-- Header: breadcrumbs (Jobs / job title); then, once the job has loaded (a job that cannot be opened shows only the message and Back to Jobs), in this order: for an open job when Next Hire Settings has a careers site, Careers page (the job's post, `careers.url` from `get_job`, in a new tab); Edit (opens the job form on Details, for users with write on Job Opening); a "…" menu with Close job, or Reopen job for a closed job (users with write on Job Opening: `jobs.set_state`, as the bulk action on Jobs, with Undo in the toast; every list on screen reloads; Close job asks first in a dialog, Reopen does not), Copy my referral link (for an open job with a careers site and referral parameter, for anyone who can open the job: the post with `?<referral_parameter>=<the user's Employee ID>`; a user without an active Employee gets a message instead), View in Candidates and Open in Desk, and Delete job for users with delete on Job Opening (`components/DeleteDialog.vue`: asks first, then `frappe.client.delete`, whose refusal names what still links to the job, such as its candidates; after the delete, back to Jobs); Add candidate (for users who can create a Job Applicant; disabled for a job that is not open): the shared menu `components/candidates/add/AddCandidateMenu.vue`, see [Adding candidates](#adding-candidates). After an add, every list on screen reloads (`refreshAll`).
-- The title is plain text: HTML tags typed into it are dropped on every save, before a new job is named from it (`pipeline.plain_text`, Job Opening `before_insert` and `validate`); a title of only tags is refused.
-- Title row: the job title, the state badge, the job type (`custom_nh_job_type`, `components/jobs/JobTypeBadge.vue`, which the Jobs list shows after each job title too) as on the Job detail board: Public blue with a people icon, Private violet with a shield, any other type a site adds gray with a briefcase (`JOB_TYPES` in `data/status.ts`); a click opens the Posting tab; then the priority badge when the job has one ("High priority", colored as on Jobs), then the department, the location, the employment type and "Opened <date> · N days open".
-- Tabs (frappe-ui `Tabs`, `?tab=`): Candidates (`candidates`, the default), with the active count, Hiring plan (`plan`) and Posting. An old `?tab=team` link opens the default tab. A panel is a flex box only while it is open (`data-[state=active]:flex`): a plain `flex` class overrides the `hidden` attribute of a closed panel, which then takes space.
-- Candidates: the job's candidates by Job Applicant status, not by interview stage (stages show on the Candidate page). First the summary strip (frappe-ui `NumberCard`s; a tile the user cannot read is left out), then the job's candidates. The toolbar starts with View in Candidates, then Refresh, List and Board (`?view=`, board by default), search (`?q=`), a Status menu with the count of each status beside it (from the same `get_stages` answer, no extra request; `?status=`; "All", every status with Accepted and Rejected, is the default), Sort (`?sort=`) and, in the list view, Export (the Export dialog of the Candidates page, with the tab's search, status and sort). Refresh loads the job's summary (the tiles and the tab count, `get_job`), the counts per status and the list or board on screen again; a card moved on the board (or rejected) loads the summary and the counts again too (`CandidateBoard` emits `changed`). The list is the shared `CandidatesTable` without the Role column. The board is the shared `CandidateBoard`: one column per status, drag or the Move menu to change it, without the job on each card. "View in Candidates" opens `/candidates?job=`.
-- Hiring plan: two cards of stock fields, side by side from `lg` up. Openings and dates (openings, priority, staffing plan with its planned openings, linked to the Staffing Plans page, posted, then for an open job closes and days open, for a closed job the closed date only) and Role and budget (designation, department, employment type, job type, location, work mode, company and the salary range with the currency and `salary_per`, grouped as the currency writes numbers: INR as 24,00,000, from its Frappe `number_format`, `salary_format` from `get_job`, through `formatNumber` in `data/format.ts`). An empty field reads "Not set". Then Stages and time limits (`StagesCard`), as on the Job Detail board: #, Stage, Interview (the stage's Interview Type), Team (avatars of the stage's Team: the User or Employee behind each address, from `team_people`; an address that is neither shows a gray avatar, its tooltip saying so), Time limit and In this stage (the active candidates in it, with a red "N overdue" badge for those past the limit), from `get_job_stages(name)`, which sends each stage's columns as the job form has them. The stages are on permission level 1: a user who cannot read it does not see the card; a user who cannot write it sees the table only, without "Click a stage to edit it". For users who may write that level, a click on a stage (or Enter) opens `StageDialog` (time limit: No time limit, 3, 5, 7, 14, 21 days or Custom, a whole number of days, 1 or more: any other value shows a message and keeps Save off; and the interview), saved with `update_job_stage(name, stage, time_limit, interview_type)`. Edit stages opens `EditStagesDialog`, which holds the job form's own stage editor (`components/jobs/StagesEditor.vue`), so both look and work the same: the stages as a list, each with its candidates now and the same red "N overdue" badge, and the picked stage's settings beside it. A Custom time limit that is not a whole number of days (a negative number, a fraction) stays as typed, with a message under the stage and in the footer ("Stage 2: …"), and Save stays off, here and in the job form; `update_job` and `update_job_stage` refuse it too. Cancel, Escape or a click outside with unsaved changes asks "Discard changes?" in the footer first, as the job form does. Save sends the whole list through `update_job`, so the job's validation applies. Every save calls `refreshAll`.
-- Posting: the job description with the summary under the title, and Edit (the job form, open on its Description tab). Benefits follow the description. Beside it, the Assignment card (when the job has one: the days to send it, the instructions and the link) and the Application form card: the job's questions in order, each Required or Optional, with the headings in bold.
-- Edit opens the shared job form (`components/jobs/JobFormDialog.vue`) for this job. After a save the page loads the job again; when the save renamed the job (a site that names jobs by their title), the page replaces its address with the new name, keeping the query string, so a reload still finds the job. A hook that renames the job in a background job, after the save, is followed too: `get_job` finds a renamed job under its new name (Frappe's "renamed from" comment on the job), and the page moves to the address of the name it answers with. After a save that kept the name, the page asks `get_job` again 2, 5 and 10 seconds later, so it moves before the next click. Until it moves, the page sends the name `get_job` answered with, not the one in the address, and every endpoint that takes a job's name (`get_job_stages`, `get_job_team`, `get_job_form`, `update_job`, `update_job_stage`, `get_add_context`) follows a rename the same way. Old links and bookmarks keep working the same way.
-- `?edit=<tab>` opens the form on a tab for users who can edit the job, then leaves the URL: `details`, `description`, `stages`, `application` or `assignment`, or the tab's name as shown (`?edit=application form`), in any case and with spaces, hyphens or underscores. Any other value opens Details.
-- Not built: stage time limits and the Overdue filter, the Match column and sort, the Top matches strip, the careers page's publish state, the per-column "+" (with the stage columns of the pipeline), Slack for referral requests, and a referral bonus line (no field holds it).
+A number is `null` when the user cannot read its doctype (Job Applicant, Interview or Job Offer).
 
 ## Adding candidates
 
-`next_hire/api/sourcing.py`. Every flow adds through `add_candidates(job, rows, stage, source, owner, send_emails)`: one stock Job Applicant per row, so the stage, the Stage Log, the stage's Interview and the stage emails follow as for any new applicant. The page sends at most 25 rows per call (`addInBatches` in `data/sourcing.ts`) and shows the progress. A row whose email is already in the job is skipped; a row that fails (an invalid email, a site rule) is reported with its error, and the others still go in. `stage` defaults to the job's first stage, `designation` to the job's. `send_emails` sets the stage emails flag (`doc.flags.send_stage_emails`): "Send the <stage> stage emails" names the stage's candidate and team templates, and is off when the stage has none. Source is a Job Applicant Source; Employee Referral asks for the referring employee (Source Name) and Campaign for the campaign (`custom_nh_utm_campaign`). `owner` (Add a candidate, Import) is assigned each new candidate (ToDo): it is the Owner column and filter of the Candidates list. The hiring manager belongs to the job, not the candidate, so it is not asked. A job that is not open takes no new candidates: `add_candidates` refuses it, and so does `pipeline.validate_applicant` for any new Job Applicant; the Add candidate button is disabled. A resume the user uploaded is attached to its candidate. `get_add_context(job)` gives the dialogs the job's title, whether it is open, its stages and its careers post.
+`components/candidates/add/AddCandidateMenu.vue` and `next_hire.api.sourcing`. Every flow ends in `add_candidates`, which creates one stock Job Applicant per row. So the stage, Stage Log, stage Interview and stage emails run as for any new applicant.
 
-| Menu item | What it does |
-|---|---|
-| Add a candidate | First name, last name, email, phone, current title, current company, then the stage, source and owner. A resume dropped first (`parse_resume`) fills the fields it finds and marks them "From the resume", with "check this" on guesses (the name, the phone); it says when the email is already in the job or applied before for other jobs, and lists the skills found (the first 20, with "+N more"). With a job that has required skills, "Early match for <job>: 81% · 4 of 5 required skills found" follows: the skills match the candidate gets after the add (`required_skills` from `get_add_context`, all the skills from `parse_resume`, hidden text left out). A resume with hidden text or words aimed at an AI (`flags` from `parse_resume`) shows a red note first. The AI assessment, when scoring with AI is on, comes after the add, in the background. Save and add another keeps the stage, source and owner |
-| Upload resumes | Up to 50 PDF or DOCX files, 10 MB each, read three at a time. Each row shows the name and email found; a resume without an email, or already in the job, cannot be added. No owner, as in the design |
-| Import from spreadsheet | Upload a CSV or Excel file (`read_spreadsheet`, at most 500 rows; a template to download), match each column to a field (suggested from the header), then review: ready, duplicates (`check_duplicates`), missing email. The template has every column the import reads (name, email, phone, country, current title and company, resume link, source, notes) and two example rows; Country and Source must match the site's records, or that row fails with the reason |
-| Add from talent pool | `get_talent_pool`: past applicants of other jobs who were rejected or put on hold (from the latest 200 applications, one per email), silver medalists among them (rejected for a Rejection Reason marked Talent pool; their row says "Kept for later: <reason>"), and pending Employee Referrals with no application yet. `add_from_pool` adds a past applicant as a new application with their details and resume, linked to the old one (`custom_nh_previous_application`), and a referral as the application of that Employee Referral with the referrer as Source Name |
-| Copy application link | The job's post on the careers site |
-| Ask the team for referrals | For an open job with a careers site and referral parameter, users with write on Job Opening. Departments (every active employee in them), "Also send to" employees outside them, and a message. `send_referral_request` emails each active Employee (their user, else company or personal email) the message and their own referral link, the post with `?<referral_parameter>=<Employee ID>`, so the careers site credits them. Someone asked about the job in the last day is skipped. At most 500 people. A comment on the job records it |
+```mermaid
+flowchart LR
+  A[Add a candidate] --> PR[parse_resume]
+  U[Upload resumes] --> PR
+  I[Import spreadsheet] --> RS[read_spreadsheet] --> CD[check_duplicates]
+  PR --> AC[add_candidates]
+  CD --> AC
+  T[Talent pool] --> TP[get_talent_pool] --> AP[add_from_pool]
+  AC --> JA[(Job Applicant)]
+  AP --> JA
+  JA --> H[doc_events.job_applicant: Stage Log, Interview, stage emails]
+```
 
-Without a job (the Candidates page with no job picked), the add dialogs ask for an open job, and the talent pool, links and referrals are left out.
+- `GET get_add_context(job)`: the job's title, open state, stages and careers post.
+- `POST parse_resume`: read a resume and fill the fields, with its skills and flags.
+- `POST read_spreadsheet`, `POST check_duplicates`: spreadsheet import, at most 500 rows.
+- `POST add_candidates(job, rows, stage, source, owner, send_emails)`: add rows. The page sends at most 25 rows per call.
+- `GET get_talent_pool`, `POST add_from_pool`: past applicants and pending referrals. Search matches the start of the name or email.
+- `GET count_referral_recipients`, `POST send_referral_request`: email employees their referral link, at most 500 people.
 
-## Hiring team
+## Rules
 
-Required skills, the full-width card under Stages and time limits on the Hiring plan tab: the job's `custom_nh_required_skills` as chips (`required_skills` from `get_job`), or a note that candidates are not matched on skills without them. For users who may edit the job, Edit skills opens `EditSkillsDialog`, as Edit stages opens its own: the chips with Add a skill (`SkillListPicker`), "Use <designation>'s skills" to start again from the designation (`get_designation_skills`), and Save through `update_job` (only the skills), so the job's validation runs and its candidates are matched again; then `refreshAll`. In the job form (Details tab) they are chips with Add a skill (`components/jobs/SkillListPicker.vue`); picking a designation fills them with its skills (`get_designation_skills`) when the job has none or still has the old designation's skills, and otherwise asks first (Keep skills or Replace).
-
-`HiringTeamCard`, the third card of the Hiring plan tab (one row with the two details cards on wide screens, above Stages and time limits), read only (no Add member, access menu or approval timeline): `jobs.get_job_team(name)` lists the hiring managers (`custom_nh_hiring_managers`, "Hiring manager", All rounds unless they are also on a stage's team), then each address of the stages' Teams once ("Panel"), with the User or Employee behind it (a gray avatar for neither), the designation (the name and the designation truncate with the full text as their tooltip; the rounds take at most 35% of the row), the rounds whose Team lists them, and "N pending": interviews of the job, undecided and due, on their panel without their submitted feedback. The team is on permission level 1; a user who cannot read it gets an empty list. People are changed in Edit job.
+- `get_job` checks read on the Job Opening.
+- Stages and stage teams are on permission level 1. A user who cannot read that level does not see them; one who cannot write it cannot edit them.
+- A stage time limit must be a whole number of days, 1 or more. `update_job` and `update_job_stage` refuse any other value.
+- A job that is not open takes no new candidates. `add_candidates` and `validate_applicant` in `next_hire.utils.pipeline` refuse them.
+- A row whose email is already in the job is skipped. A failed row is reported; the others still go in.
+- The job title is plain text. Tags are dropped on save (`next_hire.doc_events.job_opening.before_insert` and `validate`).
+- Delete uses `frappe.client.delete`. A job with candidates is kept.
+- Every save calls `refreshAll`.

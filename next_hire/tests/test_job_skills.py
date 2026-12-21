@@ -6,9 +6,10 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from next_hire import resume, setup
+from next_hire import install
 from next_hire.api import calendar, candidate, candidates, home
-from next_hire.constants import (
+from next_hire.utils import resume
+from next_hire.utils.constants import (
 	DESIGNATION_SKILL,
 	INTERVIEW,
 	INTERVIEW_UNDECIDED,
@@ -16,9 +17,9 @@ from next_hire.constants import (
 	JOB_OPENING_STAGE,
 	REQUIRED_SKILLS_FIELD,
 )
-from next_hire.matching import designation_skills, job_skills, skill_match
-from next_hire.pipeline import fill_required_skills
-from next_hire.settings import closed_statuses
+from next_hire.utils.matching import designation_skills, job_skills, skill_match
+from next_hire.utils.pipeline import fill_required_skills
+from next_hire.utils.settings import closed_statuses
 
 
 def _job_with_designation_skills() -> tuple[str, str] | None:
@@ -35,7 +36,7 @@ class TestRequiredSkills(IntegrationTestCase):
 	def test_a_new_job_starts_with_its_designations_skills(self):
 		doc = frappe.new_doc(JOB_OPENING)
 		doc.designation = "Any"
-		with patch("next_hire.matching.designation_skills", return_value=["Python", "SQL"]):
+		with patch("next_hire.utils.matching.designation_skills", return_value=["Python", "SQL"]):
 			fill_required_skills(doc)
 		self.assertEqual([row.skill for row in doc.get(REQUIRED_SKILLS_FIELD)], ["Python", "SQL"])
 
@@ -43,7 +44,7 @@ class TestRequiredSkills(IntegrationTestCase):
 		doc = frappe.new_doc(JOB_OPENING)
 		doc.designation = "Any"
 		doc.set(REQUIRED_SKILLS_FIELD, [{"skill": "Go"}])
-		with patch("next_hire.matching.designation_skills", return_value=["Python"]):
+		with patch("next_hire.utils.matching.designation_skills", return_value=["Python"]):
 			fill_required_skills(doc)
 		self.assertEqual([row.skill for row in doc.get(REQUIRED_SKILLS_FIELD)], ["Go"])
 
@@ -63,14 +64,14 @@ class TestRequiredSkills(IntegrationTestCase):
 	def test_untouched_skills_follow_a_new_designation(self):
 		doc = self._changed_designation(["Python"])
 		skills = {"Old": ["Python"], "New": ["Java", "Spring"]}
-		with patch("next_hire.matching.designation_skills", side_effect=skills.get):
+		with patch("next_hire.utils.matching.designation_skills", side_effect=skills.get):
 			fill_required_skills(doc)
 		self.assertEqual([row.skill for row in doc.get(REQUIRED_SKILLS_FIELD)], ["Java", "Spring"])
 
 	def test_skills_hr_changed_are_kept_on_a_new_designation(self):
 		doc = self._changed_designation(["Python", "Docker"])
 		skills = {"Old": ["Python"], "New": ["Java"]}
-		with patch("next_hire.matching.designation_skills", side_effect=skills.get):
+		with patch("next_hire.utils.matching.designation_skills", side_effect=skills.get):
 			fill_required_skills(doc)
 		self.assertEqual([row.skill for row in doc.get(REQUIRED_SKILLS_FIELD)], ["Python", "Docker"])
 
@@ -83,10 +84,10 @@ class TestRequiredSkills(IntegrationTestCase):
 			DESIGNATION_SKILL,
 			{"parent": job, "parenttype": JOB_OPENING, "parentfield": REQUIRED_SKILLS_FIELD},
 		)
-		setup.fill_required_skills()
+		install.fill_required_skills()
 		self.assertEqual(job_skills(job), designation_skills(designation))
 		# Run again, it adds nothing: the job has skills now.
-		setup.fill_required_skills()
+		install.fill_required_skills()
 		self.assertEqual(job_skills(job), designation_skills(designation))
 
 
@@ -94,9 +95,9 @@ class TestSkillMatch(IntegrationTestCase):
 	def test_a_candidate_is_matched_on_the_jobs_skills(self):
 		applicant = frappe._dict(name="x", job_title="J", designation="D")
 		with (
-			patch("next_hire.matching.job_skills", return_value=["Python", "Go"]),
-			patch("next_hire.matching.designation_skills", return_value=["Java"]),
-			patch("next_hire.resume.applicant_skills", return_value=["python"]),
+			patch("next_hire.utils.matching.job_skills", return_value=["Python", "Go"]),
+			patch("next_hire.utils.matching.designation_skills", return_value=["Java"]),
+			patch("next_hire.utils.resume.applicant_skills", return_value=["python"]),
 		):
 			result = skill_match(applicant)
 		self.assertEqual(result["score"], 50)
@@ -105,16 +106,16 @@ class TestSkillMatch(IntegrationTestCase):
 	def test_a_job_without_skills_gives_no_score(self):
 		applicant = frappe._dict(name="x", job_title="J", designation="D")
 		with (
-			patch("next_hire.matching.job_skills", return_value=[]),
-			patch("next_hire.matching.designation_skills", return_value=["Java"]),
+			patch("next_hire.utils.matching.job_skills", return_value=[]),
+			patch("next_hire.utils.matching.designation_skills", return_value=["Java"]),
 		):
 			self.assertIsNone(skill_match(applicant))
 
 	def test_a_candidate_without_a_job_is_matched_on_their_designation(self):
 		applicant = frappe._dict(name="x", job_title=None, designation="D")
 		with (
-			patch("next_hire.matching.designation_skills", return_value=["Java"]),
-			patch("next_hire.resume.applicant_skills", return_value=["Java"]),
+			patch("next_hire.utils.matching.designation_skills", return_value=["Java"]),
+			patch("next_hire.utils.resume.applicant_skills", return_value=["Java"]),
 		):
 			self.assertEqual(skill_match(applicant)["score"], 100)
 
@@ -126,13 +127,13 @@ class TestRematch(IntegrationTestCase):
 		try:
 			with (
 				patch(
-					"next_hire.resume.frappe.get_all",
+					"next_hire.utils.resume.frappe.get_all",
 					return_value=[
 						frappe._dict(name="A", creation="2026-01-02"),
 						frappe._dict(name="B", creation="2026-01-01"),
 					],
 				),
-				patch("next_hire.resume.process_applicant") as process,
+				patch("next_hire.utils.resume.process_applicant") as process,
 			):
 				resume.rematch_job("NH Test Job", revision="older")
 				process.assert_not_called()
@@ -143,8 +144,8 @@ class TestRematch(IntegrationTestCase):
 
 	def test_an_active_only_run_leaves_out_accepted_and_rejected_candidates(self):
 		with (
-			patch("next_hire.resume.frappe.get_all", return_value=[]) as get_all,
-			patch("next_hire.resume.process_applicant"),
+			patch("next_hire.utils.resume.frappe.get_all", return_value=[]) as get_all,
+			patch("next_hire.utils.resume.process_applicant"),
 		):
 			resume.rematch_job("NH Test Job", active_only=True)
 		self.assertEqual(
@@ -154,8 +155,8 @@ class TestRematch(IntegrationTestCase):
 
 	def test_install_scores_only_the_active_candidates_of_open_jobs(self):
 		with (
-			patch("next_hire.resume.frappe.get_all", return_value=["Open Job"]) as get_all,
-			patch("next_hire.resume.enqueue_rematch") as enqueue,
+			patch("next_hire.utils.resume.frappe.get_all", return_value=["Open Job"]) as get_all,
+			patch("next_hire.utils.resume.enqueue_rematch") as enqueue,
 		):
 			resume.enqueue_rematch_active()
 		self.assertEqual(get_all.call_args.kwargs["filters"], {"status": "Open"})

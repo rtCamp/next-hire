@@ -7,8 +7,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import now_datetime
 
-from next_hire import email
-from next_hire.constants import EMAIL_ACCOUNT, EMAIL_TEMPLATE, JOB_APPLICANT, NEXT_HIRE_SETTINGS
+from next_hire.utils import email
+from next_hire.utils.constants import EMAIL_ACCOUNT, EMAIL_TEMPLATE, JOB_APPLICANT, NEXT_HIRE_SETTINGS
 
 ACCOUNT = "nh-test-outgoing"
 ADDRESS = "nh-test-outgoing@example.com"
@@ -75,7 +75,7 @@ class TestEmail(IntegrationTestCase):
 
 	def test_send_template_falls_back_to_the_settings_account(self):
 		self.set_account(ACCOUNT)
-		with patch("next_hire.email.frappe.sendmail") as sendmail:
+		with patch("next_hire.utils.email.frappe.sendmail") as sendmail:
 			email.send_template(
 				TEMPLATE,
 				[self.applicant.email_id],
@@ -90,8 +90,8 @@ class TestEmail(IntegrationTestCase):
 		self.set_account(ACCOUNT)
 		options = {"sender": "Team <team@example.com>"}
 		with (
-			patch("next_hire.email.template_options", return_value=options),
-			patch("next_hire.email.frappe.sendmail") as sendmail,
+			patch("next_hire.utils.email.template_options", return_value=options),
+			patch("next_hire.utils.email.frappe.sendmail") as sendmail,
 		):
 			email.send_template(
 				TEMPLATE,
@@ -110,7 +110,7 @@ class TestEmail(IntegrationTestCase):
 		self.assertEqual(email.preferred_sender(accounts), f"{ACCOUNT} <{ADDRESS}>")
 		self.set_account(None)
 		# Without the setting, the user's own account, else the site's default, else none.
-		with patch("next_hire.email.frappe.db.get_value", return_value=ADDRESS):
+		with patch("next_hire.utils.email.frappe.db.get_value", return_value=ADDRESS):
 			self.assertEqual(email.preferred_sender(accounts), f"{ACCOUNT} <{ADDRESS}>")
 		self.assertNotEqual(email.preferred_sender([]), f"{ACCOUNT} <{ADDRESS}>")
 

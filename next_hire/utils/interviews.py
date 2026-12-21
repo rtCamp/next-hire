@@ -1,0 +1,93 @@
+"""Cancel an interview, from the Calendar or when its candidate is rejected.
+
+A rejected candidate's open interviews (Pending or Under Review) are cancelled with the
+rejection reason, so they leave the counts and the feedback reminders. Feedback already
+submitted stays. The panel of an interview still to come gets an email. Only Rejected
+does this: other closed statuses leave the interviews open.
+"""
+
+import frappe
+from frappe import _
+from frappe.utils import escape_html, formatdate, now_datetime
+
+from next_hire.utils import clock_time, interview_ended
+from next_hire.utils.constants import (
+	EVENT,
+	INTERVIEW,
+	INTERVIEW_CANCELLED,
+	INTERVIEW_UNDECIDED,
+	JOB_APPLICANT_REJECTED,
+	USER,
+)
+from next_hire.utils.email import can_send_email, default_sender
+from next_hire.utils.integrations.invite_replies import interview_event
+
+
+def cancel(doc, reason: str) -> None:
+	"""Set the interview Cancelled through a save, so its permission check and other apps'
+	hooks run, as for any change HR makes on the Calendar."""
+	doc.status = INTERVIEW_CANCELLED
+	doc.save()
+	_close(doc, reason)
+
+
+def cancel_on_rejection(doc, method=None) -> None:
+	"""Job Applicant `on_update`: when the status becomes Rejected, cancel the candidate's
+	open interviews. It runs for whoever rejects (Desk, the board or the Reject dialog),
+	so it does not need write on Interview: the rejection is the permitted change.
+
+	Only the status is written (`db_set`): a save would run the Interview's own checks
+	and other apps' save hooks, and one of them failing (a designation changed since the
+	interview was made) must not stop the rejection."""
+	if doc.status != JOB_APPLICANT_REJECTED or not doc.has_value_changed("status"):
+		return
+	names = frappe.get_all(
+		INTERVIEW,
+		filters={"job_applicant": doc.name, "docstatus": 0, "status": ["in", INTERVIEW_UNDECIDED]},
+		pluck="name",
+	)
+	if not names:
+		return
+	reason = doc.get("custom_nh_rejection_reason")
+	reason = _("Candidate rejected ({0})").format(reason) if reason else _("Candidate rejected")
+	now = now_datetime()
+	can_email = can_send_email()
+	for name in names:
+		interview = frappe.get_doc(INTERVIEW, name)
+		interview.db_set("status", INTERVIEW_CANCELLED)
+		_close(interview, reason)
+		if can_email and interview.scheduled_on and not interview_ended(interview, now):
+			_email_panel(interview, doc.applicant_name)
+
+
+def _close(doc, reason: str) -> None:
+	"""Note the reason and cancel the calendar Event, which Google passes on to an
+	invite it sent."""
+	doc.add_comment("Info", _("Cancelled. Reason: {0}").format(reason))
+	if name := interview_event(doc.name):
+		frappe.delete_doc(EVENT, name, ignore_permissions=True)
+
+
+def _email_panel(doc, applicant_name: str) -> None:
+	"""Tell the panel the interview will not happen. The reason stays on the interview."""
+	users = [row.interviewer for row in doc.interview_details if row.interviewer]
+	recipients = [
+		email
+		for email in frappe.get_all(USER, filters={"name": ["in", users or [""]]}, pluck="email")
+		if email
+	]
+	if not recipients:
+		return
+	when = formatdate(doc.scheduled_on)
+	if doc.from_time and doc.to_time:
+		when += f", {clock_time(doc.from_time)}-{clock_time(doc.to_time)}"
+	frappe.sendmail(
+		recipients=recipients,
+		sender=default_sender(),
+		subject=_("Interview cancelled: {0}").format(doc.interview_type),
+		message=_(
+			"The {0} interview with {1} on {2} is cancelled. The candidate is no longer in the hiring process."
+		).format(escape_html(doc.interview_type), escape_html(applicant_name or doc.job_applicant), when),
+		reference_doctype=INTERVIEW,
+		reference_name=doc.name,
+	)

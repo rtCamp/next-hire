@@ -21,7 +21,6 @@ import FunnelPanel from "./FunnelPanel.vue";
 import IntegrationsPanel from "./IntegrationsPanel.vue";
 import ScoringPanel from "./ScoringPanel.vue";
 import ProfilePanel from "./ProfilePanel.vue";
-import NotificationsPanel from "./NotificationsPanel.vue";
 import { DocType } from "../../constants";
 import { canRead } from "../../data/boot";
 import { useSettings } from "../../data/settings";
@@ -58,7 +57,6 @@ const phoneTabs = computed(() => {
 	};
 	return [
 		{ label: "Profile", value: "profile", icon: "lucide-user" },
-		{ label: "Notifications", value: "notifications", icon: "lucide-bell" },
 		{ label: "General", value: "general", icon: "lucide-settings-2" },
 		{ label: "Jobs", value: "jobs", icon: "lucide-briefcase" },
 		{ label: "Interviews", value: "interviews", icon: "lucide-calendar" },
@@ -91,12 +89,6 @@ const phoneTabs = computed(() => {
 						<span class="lucide-user size-4 text-ink-gray-6" aria-hidden="true" />
 					</template>
 					Profile
-				</SettingsNavItem>
-				<SettingsNavItem value="notifications">
-					<template #prefix>
-						<span class="lucide-bell size-4 text-ink-gray-6" aria-hidden="true" />
-					</template>
-					Notifications
 				</SettingsNavItem>
 			</SettingsNavGroup>
 			<SettingsNavGroup label="Workspace">
@@ -205,9 +197,6 @@ const phoneTabs = computed(() => {
 			</SettingsPanel>
 			<SettingsPanel value="profile">
 				<ProfilePanel />
-			</SettingsPanel>
-			<SettingsPanel value="notifications">
-				<NotificationsPanel />
 			</SettingsPanel>
 		</SettingsContent>
 	</SettingsDialog>

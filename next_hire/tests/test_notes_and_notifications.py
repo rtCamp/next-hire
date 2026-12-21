@@ -7,7 +7,7 @@ from frappe.tests import IntegrationTestCase
 
 from next_hire.api import candidate, notifications
 from next_hire.api.candidate import journey_steps
-from next_hire.constants import (
+from next_hire.utils.constants import (
 	COMMENT,
 	JOB_APPLICANT,
 	JOB_OPENING,
@@ -15,7 +15,7 @@ from next_hire.constants import (
 	NOTIFICATION_MENTION,
 	USER,
 )
-from next_hire.notifications import set_page_link
+from next_hire.utils.notifications import set_page_link
 
 WRITER = "nh-notes-writer@example.com"
 TAGGED = "nh-notes-tagged@example.com"

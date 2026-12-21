@@ -23,7 +23,7 @@ from frappe import _
 from frappe.integrations.google_oauth import GoogleOAuth
 from frappe.utils import get_url, now_datetime
 
-from next_hire.constants import APP_ROUTE, GOOGLE_CALENDAR, USER
+from next_hire.utils.constants import APP_ROUTE, GOOGLE_CALENDAR, USER
 
 GOOGLE_SETTINGS = "Google Settings"
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"

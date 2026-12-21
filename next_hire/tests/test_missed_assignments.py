@@ -7,8 +7,9 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, now_datetime
 
-from next_hire import pipeline
-from next_hire.constants import JOB_APPLICANT
+from next_hire.tasks import assignments
+from next_hire.utils import pipeline
+from next_hire.utils.constants import JOB_APPLICANT
 
 REASON = "Missed the deadline"
 
@@ -16,14 +17,16 @@ REASON = "Missed the deadline"
 class TestMissedAssignments(IntegrationTestCase):
 	def run_job(self, settings: dict, names: list[str], reason_exists=True, template="Rejection"):
 		with (
-			patch("next_hire.pipeline.get_settings", return_value=frappe._dict(settings)),
-			patch("next_hire.pipeline.frappe.db.exists", return_value=reason_exists),
-			patch("next_hire.pipeline.frappe.get_all", return_value=names) as get_all,
-			patch("next_hire.pipeline.frappe.db.commit"),
-			patch("next_hire.api.candidates._rejection_template", return_value=template),
-			patch("next_hire.api.candidates.reject", return_value={"failed": [], "changed": names}) as reject,
+			patch("next_hire.tasks.assignments.get_settings", return_value=frappe._dict(settings)),
+			patch("next_hire.tasks.assignments.frappe.db.exists", return_value=reason_exists),
+			patch("next_hire.tasks.assignments.frappe.get_all", return_value=names) as get_all,
+			patch("next_hire.tasks.assignments.frappe.db.commit"),
+			patch("next_hire.tasks.assignments._rejection_template", return_value=template),
+			patch(
+				"next_hire.tasks.assignments.reject", return_value={"failed": [], "changed": names}
+			) as reject,
 		):
-			pipeline.reject_missed_assignments()
+			assignments.reject_missed_assignments()
 		return get_all, reject
 
 	def test_candidates_past_the_deadline_are_rejected_with_the_reason(self):
@@ -80,7 +83,7 @@ class TestDefaultRejectionReason(IntegrationTestCase):
 
 	def set_default(self, doc, default="Global"):
 		settings = frappe._dict(default_rejection_reason=default)
-		with patch("next_hire.pipeline.get_settings", return_value=settings):
+		with patch("next_hire.utils.pipeline.get_settings", return_value=settings):
 			pipeline.set_default_rejection_reason(doc)
 		return doc.custom_nh_rejection_reason
 
@@ -119,13 +122,13 @@ class TestMissedAssignmentQuery(IntegrationTestCase):
 		)
 		settings = {"assignment_stage": self.STAGE, "assignment_missed_reason": REASON}
 		with (
-			patch("next_hire.pipeline.get_settings", return_value=frappe._dict(settings)),
-			patch("next_hire.pipeline.frappe.db.exists", return_value=True),
-			patch("next_hire.pipeline.frappe.db.commit"),
-			patch("next_hire.api.candidates._rejection_template", return_value=None),
-			patch("next_hire.api.candidates.reject", return_value={"failed": []}) as reject,
+			patch("next_hire.tasks.assignments.get_settings", return_value=frappe._dict(settings)),
+			patch("next_hire.tasks.assignments.frappe.db.exists", return_value=True),
+			patch("next_hire.tasks.assignments.frappe.db.commit"),
+			patch("next_hire.tasks.assignments._rejection_template", return_value=None),
+			patch("next_hire.tasks.assignments.reject", return_value={"failed": []}) as reject,
 		):
-			pipeline.reject_missed_assignments()
+			assignments.reject_missed_assignments()
 		return any(self.applicant in call.args[0] for call in reject.call_args_list)
 
 	def test_past_the_deadline_without_links_is_late(self):

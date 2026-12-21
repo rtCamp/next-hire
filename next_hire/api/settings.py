@@ -10,14 +10,14 @@ import frappe
 from frappe import _
 from frappe.utils import cint, get_time
 
-from next_hire.constants import (
+from next_hire.next_hire.doctype.recruitment_funnel.recruitment_funnel import funnel_steps
+from next_hire.utils import applicant_status_options, count, page_size
+from next_hire.utils.constants import (
 	HR_SETTINGS,
 	INTERVIEW_STAGE,
 	NEXT_HIRE_SETTINGS,
 	RECRUITMENT_FUNNEL,
 )
-from next_hire.next_hire.doctype.recruitment_funnel.recruitment_funnel import funnel_steps
-from next_hire.utils import applicant_status_options, count, page_size
 
 # Next Hire Settings fields the dialog edits.
 SETTINGS_FIELDS = (

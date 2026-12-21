@@ -20,6 +20,7 @@ import { DocType } from "../../../constants";
 import { boot } from "../../../data/boot";
 import { showError } from "../../../data/notify";
 import { daysAgo, parseDate, shortDate, timeLabel } from "../../../data/format";
+import { stripTags } from "../../../data/html";
 import { useQueryState } from "../../../data/query";
 import {
 	ACTIVITY_CATEGORIES,
@@ -147,7 +148,9 @@ const confirmingDelete = ref<string | null>(null);
 const deleting = ref<string | null>(null);
 
 function isBlank(html: string): boolean {
-	return !html.replace(/<[^>]*>|&nbsp;/g, "").trim();
+	return !stripTags(html)
+		.replace(/&nbsp;/g, "")
+		.trim();
 }
 
 async function addNote() {

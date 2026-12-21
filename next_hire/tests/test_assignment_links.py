@@ -4,7 +4,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from next_hire.pipeline import is_assignment_link, validate_assignment_links
+from next_hire.utils.pipeline import is_assignment_link, validate_assignment_links
 
 
 class TestAssignmentLinks(IntegrationTestCase):

@@ -7,7 +7,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase, set_user
 
-from next_hire.constants import APP_DOCTYPES, GUEST, INTERVIEW, LOGIN_ROUTE, REDIRECT_STATUS, USER
+from next_hire.utils.constants import APP_DOCTYPES, GUEST, INTERVIEW, LOGIN_ROUTE, REDIRECT_STATUS, USER
 from next_hire.www.next_hire import get_boot, get_context, get_context_for_dev, has_app_access
 
 

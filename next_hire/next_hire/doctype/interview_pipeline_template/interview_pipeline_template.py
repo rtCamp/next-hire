@@ -4,8 +4,8 @@
 import frappe
 from frappe.model.document import Document
 
-from next_hire.constants import INTERVIEW_PIPELINE_TEMPLATE, JOB_OPENING_STAGE
-from next_hire.pipeline import STAGE_COLUMNS, validate_stage_rows
+from next_hire.utils.constants import INTERVIEW_PIPELINE_TEMPLATE, JOB_OPENING_STAGE
+from next_hire.utils.pipeline import STAGE_COLUMNS, validate_stage_rows
 
 
 class InterviewPipelineTemplate(Document):

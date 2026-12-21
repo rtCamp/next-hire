@@ -4,7 +4,8 @@ from frappe.sessions import get_csrf_token
 from frappe.utils import get_system_timezone
 
 from next_hire.api.layouts import default_layouts
-from next_hire.constants import (
+from next_hire.utils import exportable_doctypes, is_hr_staff
+from next_hire.utils.constants import (
 	APP_DOCTYPES,
 	ENTRY_DOCTYPES,
 	GUEST,
@@ -13,8 +14,7 @@ from next_hire.constants import (
 	SYSTEM_USER,
 	USER,
 )
-from next_hire.integrations import frappe_appointment
-from next_hire.utils import exportable_doctypes, is_hr_staff
+from next_hire.utils.integrations import frappe_appointment
 
 no_cache = 1
 
@@ -32,9 +32,8 @@ def get_context(context):
 	return context
 
 
-# The Vite dev server serves the page without Frappe, so it fetches the boot
-# data here instead.
-# GET, because the dev page has no CSRF token until this call returns.
+# Vite serves without Frappe, so fetch boot data here.
+# Use GET since no CSRF token exists yet.
 @frappe.whitelist(methods=["GET"], allow_guest=True)
 def get_context_for_dev() -> dict:
 	if not frappe.conf.developer_mode:

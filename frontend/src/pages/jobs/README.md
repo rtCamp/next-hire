@@ -1,45 +1,41 @@
 # Jobs page
 
-What this page shows, the endpoints it calls and how its numbers are calculated. Rules that apply to every page are in [docs/architecture.md](../../../../docs/architecture.md) and [docs/frontend.md](../../../../docs/frontend.md).
+Route `/jobs`. A paged list of Job Openings with their candidate numbers. Rules for every page are in [docs/architecture.md](../../../../docs/architecture.md) and [docs/frontend.md](../../../../docs/frontend.md).
 
-## API
+## What it shows
 
-`next_hire/api/jobs.py`. The read endpoints check read permission on Job Opening. The candidate numbers of a row are `null` when the user cannot read Job Applicant, Interview or Job Offer.
+- Header: the job totals, then search, department and designation pickers, the status menu (All, Open, Closed), Filter, Sort, Columns and Export.
+- Columns: Job Title, Status, Priority, Openings, Applicant status, New, Days open, Hiring team, Last activity.
+- A row opens the Job page (`/jobs/:name`).
+- Bulk bar (`components/SelectionBar.vue`): Open, Close (with Undo) and Delete.
+- Saved layouts (`components/LayoutMenu.vue`, `next_hire/api/layouts.py`) store the filters, sort and columns.
 
-A job's state is the stock Job Opening status: `open` or `closed`.
+All filters, sort and columns stay in the URL ([docs/frontend.md](../../../../docs/frontend.md#page-state-in-the-url)).
 
-The subtitle has two parts. `get_summary` reads Job Opening only and loads at once: the jobs per state and the openings of open jobs. `get_candidate_totals` counts the applicants of all open jobs (filled and active), so the page asks for it after the jobs list has loaded, and shows a skeleton bar until then.
+## Endpoints
 
-`set_state(names, state)` (POST) opens or closes up to 100 jobs. It saves each job as a document, so write permission, validation and hooks apply per job. It returns the jobs changed and, for the others, the error.
+All in `next_hire.api.jobs`.
 
-| Number | Calculation |
-|---|---|
-| Openings | `vacancies` |
-| Filled | Applicants of the job with status Accepted |
-| Applicant status | Applicants per status, for every status except the Closed statuses of Next Hire Settings, in the order of the status options. A status that a site adds gets its own segment |
-| New | Applicants of the job created within the New window: `fresh_days` working days (Monday to Friday) of Next Hire Settings. With 1, Friday's applicants stay new until Monday |
-| Hiring team | the hiring managers (`custom_nh_hiring_managers`, role manager), then the addresses in each stage's `team` (`custom_nh_stages`, in stage order), each once (role panel), with their User name and image. An address without a User shows as the address. The stage teams are on permission level 1 and are left out for a user who cannot read it. Read for the jobs on the page only |
-| Priority | `custom_nh_priority`, a badge per level (Urgent red, High amber, Medium blue, Low gray); — when empty |
-| Days open | From the date the job last opened (`custom_nh_opened_on`: set when the job is created and each time it is set back to Open; filled after migrate from the Version rows, else the posted date) to today. For a closed job, to `closed_on`, or to the last change when `closed_on` is empty |
-| Last activity | The later of the job's last change and its newest application |
-| Application, Interview, Offer (Home) | Applicants, applicants with an interview that is not cancelled, offers that are not cancelled (Job Offer → Job Applicant → Job Opening) |
+- `GET get_jobs(state, search, department, designation, conditions, sort, order, limit, offset)`: one page of jobs with `has_more` and no total.
+- `GET get_jobs_count`: the count for the same filters, after the rows load.
+- `GET get_summary`: jobs per state and openings of open jobs. Reads Job Opening only.
+- `GET get_candidate_totals`: filled and active applicants of open jobs. Loads after the list.
+- `POST set_state(names, state)`: opens or closes up to 100 jobs.
 
-`get_jobs` sorts and pages in SQL by `sort` (days_open, newest, title, openings, priority, last_updated; the page and the API default to last_updated, newest change first, like the Candidates list) in `order` (asc, desc). Priority sorts by rank (Urgent highest) and returns at most 100 jobs per request. The sort keys are the values shown in each row: days open counts from the opened date (else the posted date, else the created date), and last_updated sorts by Last activity, the later of the job's `modified` and its newest application. The newest application counts only for a user who can read Job Applicant, as in the column; the sort does not apply that user's permissions on Job Applicant, so a user limited to some applicants can see a job placed by an application they cannot see. `department` and `designation` take one value or a JSON list (the multi-select quick filters). Every sort ends on `name`, so pages never repeat or skip a job. It returns `has_more` and no total; `get_jobs_count` counts the same filters after the rows load (see [performance.md](../../../../docs/performance.md#counts-come-after-the-rows)). Candidate numbers are read only for the jobs on the page, in grouped queries.
+## Calculations
 
-## Frontend
+- Openings: `vacancies`.
+- Filled: applicants with status Accepted.
+- Applicant status: applicants per status, except the Closed statuses of Next Hire Settings.
+- New: applicants created within `fresh_days` working days (Next Hire Settings).
+- Days open: from `custom_nh_opened_on` (set each time the job opens) to today, or to `closed_on` for a closed job.
+- Last activity: the later of the job's last change and its newest application.
+- Hiring team: the hiring managers, then each stage's team members, each once.
 
-- Header: the totals on the left (the page title is the breadcrumb only); Refresh, search, the department picker (5 departments, the rest by search), the status menu (frappe-ui `Combobox`: All jobs, Open, Closed with their dot, `?state=`), Filter and Sort on the right. The status legend is above the table.
-- Filter menu: search and department as rows, then every visible field Desk's filter offers on Job Opening (hidden fields are left out) ([docs/frontend.md](../../../../docs/frontend.md#filters)). Its rows go to `get_jobs` and `get_jobs_count` as `conditions` and stay in the URL (`?filters=`).
-- Columns: a checkbox, Job Title, Status, Priority, Openings, Applicant status, New, Days open, Hiring team, Last activity, actions. Their minimum widths add up to 62rem, so with the gaps and padding the table fits a 1160px box (a 1440px screen with the sidebar open) and the actions column stays on screen. Hiring team (as on the board) is an avatar stack of up to 3, then "+N": the hiring manager, then the people of the job's stages. Each avatar's tooltip and the cell's `aria-label` name the person and the role (manager or panel). The job title shows its full text in a tooltip, as a link of its own to the job, above the row link.
-- Users with write or delete on Job Opening get a checkbox on each row and select-all in the header (`DataTable` `selectable`). With rows checked, a floating bar at the bottom center (`components/SelectionBar.vue`, like Frappe CRM's ListSelectBanner) shows the count, a "…" menu with Close and Open (the toast has Undo, which puts the changed jobs back; a job already in that state is not counted), Select all (the loaded rows) and clear. With delete on Job Opening the menu also has Delete. Delete (users with delete on Job Opening) opens `components/DeleteDialog.vue`, which says what goes and what is kept and asks first. One record goes through `frappe.client.delete`, so a refusal names what still links to it; several through Desk's `delete_items` in batches of 10 (`deleteRecords` in `data/records.ts`), and the ones kept stay selected with a toast naming them. Both check each record's permission and run its hooks. A job with candidates or a staffing plan row is kept. A new search, filter, status or sort clears the selection. The selection is not in the URL. Days open is amber from 30 days and red from 60.
-- Hovering or focusing a status bar (pointer cursor) opens a frappe-ui `HoverCard`: the job name, the active count, one stacked bar, then each status that has candidates with its color, count and share. Statuses with none are listed in one line at the bottom. The bar's `aria-label` lists the same counts, because touch screens and screen readers may not open the card.
-- Create job (users with create on Job Opening) opens the job form (see [docs/architecture.md](../../../../docs/architecture.md#job-form)). A new job opens its Job page.
-- A click anywhere on a row opens the Job page (`/jobs/:name`), on the job type badge, the status bar and the hiring team avatars too (they sit above the row's link for their hover cards, so they open it on click; Ctrl or Cmd opens a new tab). Its "…" menu has View candidates (`/candidates?job=`) and Open in Desk.
-- Statuses stay statuses on this page. Stages show on the Candidate page.
-- Layouts (`components/LayoutMenu.vue`, `data/layouts.ts`, `next_hire/api/layouts.py`): the layout menu in the top bar, after the breadcrumb (as Frappe CRM's views), lists Standard (the page without a layout), the user's own layouts and the layouts shared with everyone. A layout saves the status menu, the search, the departments, the designations, the Filter menu rows and the sort (`state`, `q`, `department`, `designation`, `filters`, `sort`, `order`) and the table's columns (`?columns=`, the keys shown in order) with their widths. Picking one puts its values in the URL with `?layout=<name>`, and the menu shows its name; Back returns to the one before. Without a layout, Save layout shows at the top right (`components/LayoutSaveButtons.vue`) as soon as the page has a filter, search, sort or column change. When the page differs from the open layout, Discard and Save changes show at the top right (Save as new layout for a shared layout the user may not change). The menu also has Save as new layout, Make default view and Remove from default view (the user's default per page, a Frappe user default; opening the page with no query applies it, `openWithDefault` in the route's `beforeEnter`), Rename or share, and Delete. Each layout keeps its own column widths in this browser (`<storage key>:<layout>`). A user changes, shares and deletes only their own layouts; HR Manager and System Manager any layout (List Layout role permissions, Only If Creator). Share with everyone is Frappe's own sharing (DocShare `everyone`): every user can read the layout, not change it.
-- Columns (`components/ColumnsMenu.vue`, an icon button after Sort, with the number of hidden columns when some are hidden): shows, hides and orders the list's columns (Job Title always shows), with Reset to default. The choice is in the URL (`?columns=`) and in a saved layout.
-- The row menu column ("…") is not in Columns and always shows last.
-- Export (icon after Columns, with Export permission on Job Opening) opens the Export dialog of the Candidates page, with Job Opening fields.
+## Rules
 
-- Sort works like Desk (`components/SortControl.vue`): a button flips the direction, a menu picks the field, with the Desk labels. The URL keeps `sort`, and `order` only when the user flipped it (`data/sort.ts`). Days Open keeps open jobs first in both directions.
-- The title follows the status menu: All jobs, Open jobs or Closed jobs. The toolbar has two multi-selects beside search: All departments and All designations (`?department=`, `?designation=`, JSON lists); the Filter menu lists Department with every other field.
+- Read endpoints check read on Job Opening. Candidate numbers are `null` when the user cannot read Job Applicant, Interview or Job Offer.
+- Stage teams are on permission level 1 and are left out for users who cannot read that level.
+- `set_state` saves each job as a document, so write permission, validation and hooks apply per job.
+- Candidate numbers are read only for the jobs on the page, in grouped queries. Every sort ends on `name`, so pages never repeat a job. See [docs/performance.md](../../../../docs/performance.md).
+- Delete keeps a job that has candidates or a staffing plan row.

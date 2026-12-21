@@ -26,7 +26,7 @@ const open = defineModel<boolean>("open", { default: false });
 type Field = "status" | "custom_nh_stage";
 const field = ref<Field>("custom_nh_stage");
 const value = ref<string | null>(null);
-const sendEmails = ref(false);
+const sendEmails = ref(true);
 const fieldOptions = [
 	{ label: "Stage", value: "custom_nh_stage" },
 	{ label: "Status", value: "status" },
@@ -50,10 +50,15 @@ watch(open, (isOpen) => {
 	if (!isOpen) return;
 	field.value = "custom_nh_stage";
 	value.value = null;
-	sendEmails.value = false;
+	sendEmails.value = true;
 	load();
 });
 watch(field, () => (value.value = null));
+const stageHasEmail = computed(
+	() =>
+		field.value === "custom_nh_stage" &&
+		(options.value?.stages.find((row) => row.stage === value.value)?.has_email ?? false)
+);
 
 const valueOptions = computed(() => {
 	const data = options.value;
@@ -83,7 +88,7 @@ async function apply() {
 				names: props.names,
 				field: field.value,
 				value: value.value,
-				send_emails: field.value === "custom_nh_stage" && sendEmails.value ? 1 : 0,
+				send_emails: sendEmails.value && stageHasEmail.value ? 1 : 0,
 			}
 		);
 		if (result.changed.length)
@@ -130,11 +135,23 @@ async function apply() {
 					"
 				/>
 			</SettingsField>
-			<Checkbox
+			<label
 				v-if="field === 'custom_nh_stage'"
-				v-model="sendEmails"
-				label="Send the stage emails"
-			/>
+				class="flex items-start gap-2 text-p-base text-ink-gray-8"
+			>
+				<Checkbox
+					class="mt-0.5"
+					:model-value="sendEmails && stageHasEmail"
+					:disabled="!stageHasEmail"
+					@update:model-value="(checked) => (sendEmails = Boolean(checked))"
+				/>
+				<span class="flex flex-col">
+					<span>Send the stage emails</span>
+					<span v-if="value && !stageHasEmail" class="text-p-sm text-ink-gray-5">
+						This stage sends no emails. Set them on the job's Stages.
+					</span>
+				</span>
+			</label>
 		</div>
 		<template #actions>
 			<div class="flex justify-end gap-2">

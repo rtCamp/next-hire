@@ -7,8 +7,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from next_hire.api import filters, records
-from next_hire.constants import APPOINTMENT_GROUP, INTERVIEW_TYPE
-from next_hire.integrations import frappe_appointment
+from next_hire.utils.constants import APPOINTMENT_GROUP, INTERVIEW_TYPE
+from next_hire.utils.integrations import frappe_appointment
 
 
 class TestFrappeAppointment(IntegrationTestCase):

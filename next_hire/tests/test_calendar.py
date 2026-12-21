@@ -8,8 +8,8 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import now_datetime
 
 from next_hire.api import calendar, candidates, people
-from next_hire.constants import COMMUNICATION, EMAIL_TEMPLATE, EVENT, INTERVIEW
 from next_hire.utils import check_once_a_day
+from next_hire.utils.constants import COMMUNICATION, EMAIL_TEMPLATE, EVENT, INTERVIEW
 
 
 class TestCalendarScheduling(IntegrationTestCase):

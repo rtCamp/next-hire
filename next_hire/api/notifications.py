@@ -1,5 +1,5 @@
 """The Notifications sheet: the signed-in user's Notification Log rows of Next Hire
-(`app` = APP_NAME, set by `next_hire.notifications.set_page_link`).
+(`app` = APP_NAME, set by `next_hire.utils.notifications.set_page_link`).
 
 Rows are read with `frappe.get_list`, so Frappe's own rule applies (a user reads only
 their own notifications). Marking read writes only the
@@ -13,7 +13,8 @@ import frappe
 from frappe.utils import cint, strip_html
 
 from next_hire.api.candidate import journey_steps
-from next_hire.constants import (
+from next_hire.utils import page_size, user_info
+from next_hire.utils.constants import (
 	APP_NAME,
 	APP_ROUTE,
 	JOB_APPLICANT,
@@ -23,8 +24,7 @@ from next_hire.constants import (
 	NOTIFICATION_MENTION,
 	STAGE_LOG,
 )
-from next_hire.notifications import page_path
-from next_hire.utils import page_size, user_info
+from next_hire.utils.notifications import page_path
 
 MAX_NOTIFICATIONS = 50
 QUOTE_LENGTH = 300

@@ -8,9 +8,9 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, today
 
 from next_hire.api import analytics, candidates, jobs, records
-from next_hire.constants import INTERVIEW, JOB_OFFER, NEXT_HIRE_SETTINGS
 from next_hire.tests.test_report_fixes import open_job, without
 from next_hire.utils import check_interview_change, interview_scope
+from next_hire.utils.constants import INTERVIEW, JOB_OFFER, NEXT_HIRE_SETTINGS
 
 QUESTION_DOCTYPE = "Interview Question"
 
@@ -87,7 +87,10 @@ class TestRescoreToast(IntegrationTestCase):
 	def save(self, **values) -> bool:
 		settings = frappe.get_single(NEXT_HIRE_SETTINGS)
 		settings.update(values)
-		with patch("next_hire.resume.enqueue_rematch_open_jobs"), patch("next_hire.ai.resume_pause"):
+		with (
+			patch("next_hire.utils.resume.enqueue_rematch_open_jobs"),
+			patch("next_hire.utils.ai.resume_pause"),
+		):
 			settings.save(ignore_permissions=True)
 		return bool(settings.flags.rescored)
 

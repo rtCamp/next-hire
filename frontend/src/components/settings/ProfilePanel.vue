@@ -5,7 +5,7 @@ import UserAvatar from "../UserAvatar.vue";
 import SettingsField from "./SettingsField.vue";
 import SettingsFooter from "./SettingsFooter.vue";
 import SettingsPage from "./SettingsPage.vue";
-import { boot } from "../../data/boot";
+import { boot, setFullName } from "../../data/boot";
 import { refreshAll, useCachedCall } from "../../data/call";
 import { showError } from "../../data/notify";
 import { saveSetting } from "../../data/settings";
@@ -89,7 +89,9 @@ async function save() {
 				mobile_no: form.value.mobile_no.trim() || null,
 			},
 		});
-		if (ok) profile.reload();
+		if (!ok) return;
+		await profile.reload();
+		if (profile.data) setFullName(profile.data.full_name);
 	} finally {
 		saving.value = false;
 	}

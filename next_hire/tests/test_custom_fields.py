@@ -3,8 +3,8 @@
 
 from frappe.tests import UnitTestCase
 
-from next_hire import setup
-from next_hire.constants import (
+from next_hire import install
+from next_hire.utils.constants import (
 	EVENT,
 	HIRING_MANAGERS_FIELD,
 	INTERVIEW_FEEDBACK,
@@ -21,7 +21,7 @@ class TestCustomFields(UnitTestCase):
 	"""`custom_fields.json` repeats some values of `constants.py`: they must stay the same."""
 
 	def setUp(self):
-		self.fields = setup.custom_fields()
+		self.fields = install.custom_fields()
 
 	def field(self, doctype: str, fieldname: str) -> dict:
 		return next(field for field in self.fields[doctype] if field["fieldname"] == fieldname)
@@ -48,4 +48,4 @@ class TestCustomFields(UnitTestCase):
 				self.assertTrue(field["fieldname"].startswith("custom_nh_"), field["fieldname"])
 				self.assertEqual(field["allow_on_submit"], 1)
 		for field in self.fields[JOB_OPENING]:
-			self.assertEqual(field.get("permlevel", 0), int(field["fieldname"] in setup.PRIVATE_JOB_FIELDS))
+			self.assertEqual(field.get("permlevel", 0), int(field["fieldname"] in install.PRIVATE_JOB_FIELDS))

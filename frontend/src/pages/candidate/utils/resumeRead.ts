@@ -3,18 +3,12 @@ import { toast } from "frappe-ui";
 import { getCall, refreshAll } from "../../../data/call";
 import { showError } from "../../../data/notify";
 
-// Read resume again runs in the background (the read, then an AI answer when its
-// inputs changed). The page asks every POLL_MS whether it is done, then reloads what
-// is on screen, so the new skills and score show without a Refresh. It stops asking
-// after MAX_WAIT_MS; the server forgets the read after 10 minutes anyway.
 const POLL_MS = 4000;
 const MAX_WAIT_MS = 5 * 60 * 1000;
-const GET_READING = "next_hire.resume.get_reading";
+const GET_READING = "next_hire.api.candidate.get_resume_reading";
 
-/** Candidates whose resume is being read again, while this app waits for it. */
 export const readingResumes = reactive(new Set<string>());
 
-/** Wait for the candidate's Read resume again to finish, then reload the page's data. */
 export function waitForResume(name: string): void {
   if (readingResumes.has(name)) return;
   readingResumes.add(name);

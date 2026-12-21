@@ -8,8 +8,9 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import getdate
 
-from next_hire import interviews
-from next_hire.constants import (
+from next_hire.tests.test_feedback import make_interview, make_user
+from next_hire.utils import interviews
+from next_hire.utils.constants import (
 	INTERVIEW,
 	INTERVIEW_CANCELLED,
 	INTERVIEW_CLEARED,
@@ -17,7 +18,6 @@ from next_hire.constants import (
 	JOB_APPLICANT_HOLD,
 	JOB_APPLICANT_REJECTED,
 )
-from next_hire.tests.test_feedback import make_interview, make_user
 
 ALICE = "nh-cancel-alice@example.com"
 
@@ -49,9 +49,9 @@ class TestCancelOnRejection(IntegrationTestCase):
 
 	def run_hook(self, doc, can_email: bool = True):
 		with (
-			patch("next_hire.interviews._close") as close,
-			patch("next_hire.interviews._email_panel") as email,
-			patch("next_hire.interviews.can_send_email", return_value=can_email),
+			patch("next_hire.utils.interviews._close") as close,
+			patch("next_hire.utils.interviews._email_panel") as email,
+			patch("next_hire.utils.interviews.can_send_email", return_value=can_email),
 		):
 			interviews.cancel_on_rejection(doc)
 		return close, email

@@ -12,21 +12,24 @@ Opensource recruitment / ATS built on top of **Frappe HRMS** and **ERPNext**. Ba
 
 ```
 next_hire/
-├── next_hire/              # Frappe app (Python)
-│   ├── hooks.py            # app registration, overrides, scheduler, routes
-│   ├── config/             # desk workspace / module config
+├── next_hire/              # Frappe app (Python), rtCamp frappe-skeleton layout
+│   ├── hooks.py            # app registration; paths point into the folders below
+│   ├── install.py          # after_install, custom fields, property setters, indexes
+│   ├── migrate.py          # after_migrate
+│   ├── permissions.py      # has_permission hooks
+│   ├── query_permissions.py # permission_query_conditions hooks
+│   ├── api/                # whitelisted endpoints, one file per area
+│   ├── doc_events/         # one file per doctype, functions named after the event
+│   ├── tasks/              # scheduled jobs
+│   ├── utils/              # shared logic; utils/constants.py, utils/integrations/
+│   ├── next_hire/doctype/  # Next Hire's own doctypes
 │   ├── patches/            # DB migration patches
-│   ├── public/             # static assets served by Frappe
-│   ├── templates/          # Jinja (website)
-│   └── www/                # website pages
+│   ├── public/js/          # Desk form scripts
+│   ├── www/                # the /next-hire page
+│   └── tests/              # Python integration tests
 ├── frontend/               # Vue 3 SPA (frappe-ui, Vite, TS)
-│   ├── src/
-│   │   ├── main.ts
-│   │   ├── router.ts       # web history base '/next-hire'
-│   │   ├── pages/          # route components
-│   │   └── App.vue
-│   └── vite.config.ts
-├── docs/                   # architecture, access control, frontend, setup — read first
+│   └── src/                # main.ts, router.ts, pages/, components/, data/
+├── docs/                   # architecture, access control, frontend, performance, setup — read first
 ├── .claude/skills/         # symlinks to .agents/skills (Frappe skills)
 ├── .agents/skills/         # Frappe/skills + anything else we install
 ├── skills-lock.json        # pinned skill versions
@@ -59,7 +62,7 @@ ruff check next_hire
 ruff format next_hire
 ```
 
-Pre-commit is wired up (`.pre-commit-config.yaml`): ruff, eslint, prettier, pyupgrade. Install once with `pre-commit install`.
+Pre-commit is wired up (`.pre-commit-config.yaml`): file checks, ruff, prettier and eslint. Install once with `pre-commit install`.
 
 ## 3. Skills available in this repo
 
@@ -82,6 +85,7 @@ Add a skill: `npx skills add frappe/skills --skill <name>` from the repo root.
 - **Install cleanly on bare HRMS.** The app must work on any `erpnext` + `hrms` bench.
 - **Permission-check every whitelisted API.** `@frappe.whitelist()` + `frappe.has_permission(...)` — don't bypass with raw SQL.
 - **Run tests before finishing a change.** `bench run-tests --app next_hire` and `cd frontend && yarn type-check`.
+- **Follow the skeleton layout.** Whitelisted methods only in `api/`, doc events in `doc_events/<doctype>.py`, scheduled jobs in `tasks/`, shared logic in `utils/`. See [docs/architecture.md](docs/architecture.md#backend-layout).
 - **Keep pipeline stages dynamic per Job Opening.**
 - **Attribute candidate activity to the real Website User**, not "Guest" / "Administrator".
 - **Compute derived scores**, don't let users enter both overall and per-question.
@@ -107,7 +111,7 @@ Add a skill: `npx skills add frappe/skills --skill <name>` from the repo root.
 - Python 3.14, Frappe 16, tabs for Python indentation (ruff format), double quotes.
 - Frontend: Vue 3 `<script setup>` + TS, frappe-ui components first, Tailwind for custom layout.
 - Frontend folders: `src/components/` holds only components that more than one page uses. A page with its own parts is a folder, `src/pages/<page>/index.vue`, with its `components/` and `utils/` beside it (see `src/pages/dashboard/`). Move code to the shared folders only when a second page needs it. See [docs/architecture.md](docs/architecture.md#where-frontend-code-goes).
-- Constants (doctype names, routes, fixed values) live in `next_hire/constants.py` and `frontend/src/constants.ts`. Import them; do not repeat the literal string. See [docs/architecture.md](docs/architecture.md#constants).
+- Constants (doctype names, routes, fixed values) live in `next_hire/utils/constants.py` and `frontend/src/constants.ts`. Import them; do not repeat the literal string. See [docs/architecture.md](docs/architecture.md#constants).
 - Naming: custom fields on Frappe, ERPNext or HRMS doctypes use the `custom_nh_` prefix. Next Hire's own doctypes and their fields use plain names (`Stage Log`, `stage`, `email`, `type`). See [docs/architecture.md](docs/architecture.md#naming).
 - Commit messages: Conventional-ish (`feat:`, `fix:`, `chore:`). pre-commit will stop you otherwise.
 

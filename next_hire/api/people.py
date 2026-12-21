@@ -5,8 +5,8 @@ from frappe import _
 from frappe.query_builder.functions import Coalesce
 from frappe.utils import cint
 
-from next_hire.constants import EMPLOYEE, EMPLOYEE_ACTIVE, HAS_ROLE, HIRING_ROLES, SYSTEM_USER, USER
 from next_hire.utils import designations_of
+from next_hire.utils.constants import EMPLOYEE, EMPLOYEE_ACTIVE, HAS_ROLE, HIRING_ROLES, SYSTEM_USER, USER
 
 # Users one search returns.
 SEARCH_LIMIT = 10

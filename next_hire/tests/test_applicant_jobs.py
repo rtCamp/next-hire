@@ -7,8 +7,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import CallbackManager
 
-from next_hire import applicant_jobs
-from next_hire.applicant_jobs import RESUME, STAGE_EMAILS
+from next_hire.utils import applicant_jobs
+from next_hire.utils.applicant_jobs import RESUME, STAGE_EMAILS
 
 
 def _step(name: str, calls: list, fail: list | None = None) -> MagicMock:
@@ -29,10 +29,10 @@ class TestApplicantJobs(IntegrationTestCase):
 	def setUp(self):
 		frappe.local.flags.pop(applicant_jobs.PENDING_FLAG, None)
 		patches = [
-			patch("next_hire.applicant_jobs.frappe.db.commit"),
-			patch("next_hire.applicant_jobs.frappe.db.rollback"),
-			patch("next_hire.applicant_jobs.frappe.log_error"),
-			patch("next_hire.applicant_jobs.time.sleep"),
+			patch("next_hire.utils.applicant_jobs.frappe.db.commit"),
+			patch("next_hire.utils.applicant_jobs.frappe.db.rollback"),
+			patch("next_hire.utils.applicant_jobs.frappe.log_error"),
+			patch("next_hire.utils.applicant_jobs.time.sleep"),
 		]
 		for item in patches:
 			item.start()
@@ -45,10 +45,10 @@ class TestApplicantJobs(IntegrationTestCase):
 
 		process_and_skip.__name__ = "process_applicant"
 		with (
-			patch("next_hire.pipeline.send_stage_emails", emails),
-			patch("next_hire.resume.process_applicant", process_and_skip),
-			patch("next_hire.resume.enqueue_ai") as enqueue_ai,
-			patch("next_hire.resume.done_reading", done_reading or MagicMock()),
+			patch("next_hire.utils.pipeline.send_stage_emails", emails),
+			patch("next_hire.utils.resume.process_applicant", process_and_skip),
+			patch("next_hire.utils.resume.enqueue_ai") as enqueue_ai,
+			patch("next_hire.utils.resume.done_reading", done_reading or MagicMock()),
 		):
 			applicant_jobs.run_steps("JA-TEST", steps)
 		return enqueue_ai
@@ -71,7 +71,7 @@ class TestApplicantJobs(IntegrationTestCase):
 		done.assert_not_called()
 
 	def test_the_reading_mark_round_trips(self):
-		from next_hire import resume
+		from next_hire.utils import resume
 
 		frappe.cache.set_value(resume._reading_key("JA-TEST"), "mark", expires_in_sec=60)
 		self.assertTrue(resume.is_reading("JA-TEST"))
@@ -90,7 +90,7 @@ class TestApplicantJobs(IntegrationTestCase):
 		):
 			applicant_jobs.queue("JA-TEST", RESUME, parse=True, force_ai=True, reading="mark")
 			applicant_jobs.queue("JA-TEST", RESUME, parse=False)
-		with patch("next_hire.applicant_jobs.frappe.enqueue") as enqueue:
+		with patch("next_hire.utils.applicant_jobs.frappe.enqueue") as enqueue:
 			after_commit.run()
 		self.assertEqual(
 			enqueue.call_args.kwargs["steps"],
@@ -108,7 +108,7 @@ class TestApplicantJobs(IntegrationTestCase):
 			applicant_jobs.queue("JA-TEST", RESUME, parse=True)
 			applicant_jobs.queue("JA-TEST", RESUME, parse=False)
 		self.assertEqual(len(after_commit._functions), 1)
-		with patch("next_hire.applicant_jobs.frappe.enqueue") as enqueue:
+		with patch("next_hire.utils.applicant_jobs.frappe.enqueue") as enqueue:
 			after_commit.run()
 		enqueue.assert_called_once_with(
 			applicant_jobs.run_steps,
@@ -130,9 +130,9 @@ class TestApplicantJobs(IntegrationTestCase):
 		enqueue_ai.assert_called_once_with("JA-TEST", force_ai=False, reading=None)
 
 	def test_a_forced_ai_job_is_not_merged_with_an_automatic_one(self):
-		from next_hire import resume
+		from next_hire.utils import resume
 
-		with patch("next_hire.resume.frappe.enqueue") as enqueue:
+		with patch("next_hire.utils.resume.frappe.enqueue") as enqueue:
 			resume.enqueue_ai("JA-TEST")
 			resume.enqueue_ai("JA-TEST", force_ai=True)
 		ids = [item.kwargs["job_id"] for item in enqueue.call_args_list]

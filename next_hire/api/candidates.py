@@ -17,22 +17,6 @@ from frappe.query_builder import functions as fn
 from frappe.utils import cint, flt, get_datetime, getdate, now_datetime, sbool, today
 from frappe.utils.html_utils import sanitize_html
 
-from next_hire.constants import (
-	EMAIL_TEMPLATE,
-	INTERVIEW,
-	INTERVIEW_UNDECIDED,
-	JOB_APPLICANT,
-	JOB_APPLICANT_REJECTED,
-	JOB_OFFER,
-	JOB_OFFER_AWAITING,
-	JOB_OPENING,
-	JOB_OPENING_OPEN,
-	JOB_OPENING_STAGE,
-	REJECTION_REASON,
-)
-from next_hire.email import send_template
-from next_hire.pipeline import email_context, job_stages, stage_interview
-from next_hire.settings import closed_statuses, get_settings
 from next_hire.utils import (
 	COUNT,
 	MAX_LIST_ROWS,
@@ -52,6 +36,22 @@ from next_hire.utils import (
 	renamed_job,
 	user_info,
 )
+from next_hire.utils.constants import (
+	EMAIL_TEMPLATE,
+	INTERVIEW,
+	INTERVIEW_UNDECIDED,
+	JOB_APPLICANT,
+	JOB_APPLICANT_REJECTED,
+	JOB_OFFER,
+	JOB_OFFER_AWAITING,
+	JOB_OPENING,
+	JOB_OPENING_OPEN,
+	JOB_OPENING_STAGE,
+	REJECTION_REASON,
+)
+from next_hire.utils.email import send_template
+from next_hire.utils.pipeline import email_context, job_stages, stage_interview
+from next_hire.utils.settings import closed_statuses, get_settings
 
 # Sort keys and the column each one sorts by. The direction comes from `order`.
 SORTS = {
@@ -562,8 +562,8 @@ def _next_steps(applicant_names: list[str]) -> dict[str, dict]:
 @frappe.whitelist(methods=["POST"])
 def get_bulk_options(names: str | list) -> dict:
 	"""What the bulk dialogs offer for the checked candidates: the stages of their jobs,
-	in pipeline order, each with how many of them can move there and its Interview
-	Type, and the status options."""
+	in pipeline order, each with how many of them can move there, its Interview Type
+	and whether it sends stage emails, and the status options."""
 	names = _bulk_names(names)
 	frappe.has_permission(JOB_APPLICANT, "write", throw=True)
 	jobs = frappe.get_list(
@@ -577,7 +577,7 @@ def get_bulk_options(names: str | list) -> dict:
 	stages: dict[str, dict] = {}
 	for row in frappe.get_all(
 		JOB_OPENING_STAGE,
-		fields=["parent", "stage", "interview_type"],
+		fields=["parent", "stage", "interview_type", "candidate_email_template", "team_email_template"],
 		filters={
 			"parent": ["in", list(per_job)],
 			"parenttype": JOB_OPENING,
@@ -585,8 +585,11 @@ def get_bulk_options(names: str | list) -> dict:
 		},
 		order_by="idx asc",
 	):
-		entry = stages.setdefault(row.stage, {"stage": row.stage, "candidates": 0, "interview_types": []})
+		entry = stages.setdefault(
+			row.stage, {"stage": row.stage, "candidates": 0, "interview_types": [], "has_email": False}
+		)
 		entry["candidates"] += per_job.get(row.parent, 0)
+		entry["has_email"] |= bool(row.candidate_email_template or row.team_email_template)
 		if row.interview_type and row.interview_type not in entry["interview_types"]:
 			entry["interview_types"].append(row.interview_type)
 	return {"stages": list(stages.values()), "statuses": applicant_status_options(), "total": len(names)}
@@ -882,8 +885,8 @@ def get_top_matches(job: str | None = None, limit: int = TOP_MATCHES) -> dict:
 	they have, their AI assessment's reason, and the day they were last scored. Without `job`,
 	the open job with the newest AI assessment. `total` is the job's active candidates with a
 	score. Off (`enabled` false) and empty while scoring with AI is off."""
-	from next_hire.ai import PROVIDER as AI_PROVIDER
-	from next_hire.ai import ai_settings
+	from next_hire.utils.ai import PROVIDER as AI_PROVIDER
+	from next_hire.utils.ai import ai_settings
 
 	check_read(JOB_APPLICANT)
 	if not ai_settings():

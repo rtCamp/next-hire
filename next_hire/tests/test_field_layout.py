@@ -7,9 +7,9 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from next_hire.api import candidate, field_layout
-from next_hire.constants import CANDIDATE_FIELD_LAYOUT, COMMUNICATION, JOB_APPLICANT
-from next_hire.field_layout import DEFAULT_SECTIONS, editable_in, panel_sections
 from next_hire.tests.test_list_layouts import make_user
+from next_hire.utils.constants import CANDIDATE_FIELD_LAYOUT, COMMUNICATION, JOB_APPLICANT
+from next_hire.utils.field_layout import DEFAULT_SECTIONS, editable_in, panel_sections
 
 OWNER = "nh-field-layout-owner@example.com"
 OTHER = "nh-field-layout-other@example.com"

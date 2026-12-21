@@ -4,6 +4,7 @@ import { Button, call, Dialog, Select, Spinner, TextInput, toast } from "frappe-
 import { DocType, EMAIL_TEMPLATE } from "../constants";
 import { getCall, useCachedCall } from "../data/call";
 import { parseDate } from "../data/format";
+import { escapeHtml, stripTags } from "../data/html";
 import { showError } from "../data/notify";
 import type { EmailReply, FullEmail } from "../pages/candidate/utils/api";
 import DialogBody from "./DialogBody.vue";
@@ -127,22 +128,19 @@ function fillReplyAddresses() {
 	}
 	showCc.value = cc.value.length > 0;
 }
-
-/** HTML as text with line breaks kept, as Desk quotes an email inside a blockquote. */
 function htmlToLines(html: string): string {
-	const text = html
-		.replace(/<br\s*\/?>/gi, "\n")
-		.replace(/<\/(p|div|li|h[1-6]|blockquote|tr)>/gi, "\n")
-		.replace(/<[^>]+>/g, "")
+	const text = stripTags(
+		html.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|h[1-6]|blockquote|tr)>/gi, "\n")
+	)
 		.replace(/&nbsp;/g, " ")
 		.replace(/\n{3,}/g, "\n\n")
 		.trim();
 	return text
 		.split("\n")
-		.map((line) => line.trim())
+		.map((line) => line.trim().replace(/</g, "&lt;").replace(/>/g, "&gt;"))
 		.join("<br>");
 }
-/** "5th November 2026, 07:13 PM": the date Desk writes in a quoted reply. */
+
 function deskDateTime(date: Date): string {
 	const day = date.getDate();
 	const suffix =
@@ -164,9 +162,8 @@ function buildQuote(email: FullEmail): string {
 	let text = htmlToLines(email.message);
 	if (text.length > QUOTE_LIMIT) text = text.slice(0, QUOTE_LIMIT) + "<br>Message clipped";
 	const when = deskDateTime(parseDate(email.on));
-	// A stage email the system sent has no sender: then the line names only the date.
 	const who = email.sender_email || email.sender;
-	const line = who ? `On ${when}, ${who} wrote:` : `On ${when}:`;
+	const line = who ? `On ${when}, ${escapeHtml(who)} wrote:` : `On ${when}:`;
 	return `<p></p>${SEPARATOR}<p>${line}</p><blockquote>${text}</blockquote>`;
 }
 /** The message without the quoted email: what the user wrote. */
@@ -246,11 +243,7 @@ watch(template, async (name) => {
 	}
 });
 
-const ownText = computed(() =>
-	ownPart(body.value)
-		.replace(/<[^>]*>/g, "")
-		.trim()
-);
+const ownText = computed(() => stripTags(ownPart(body.value)).trim());
 // Send waits for the From accounts: without them the email would leave from the
 // user's own address instead of the account Next Hire Settings names.
 const ready = computed(() =>

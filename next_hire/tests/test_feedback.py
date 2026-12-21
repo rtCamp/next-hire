@@ -9,9 +9,10 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import now_datetime
 
-from next_hire import feedback
 from next_hire.api import candidate
-from next_hire.constants import (
+from next_hire.tasks import reminders
+from next_hire.utils import feedback, feedback_reminders
+from next_hire.utils.constants import (
 	APP_ROUTE,
 	COMMUNICATION,
 	HR_SETTINGS,
@@ -22,7 +23,6 @@ from next_hire.constants import (
 	JOB_APPLICANT,
 	USER,
 )
-from next_hire.utils import feedback_reminders
 
 TEMPLATE = "nh-test-feedback-reminder"
 # A fixed "now", so an interview's end is always on the same day as the run.
@@ -179,11 +179,11 @@ class TestFeedbackReminders(IntegrationTestCase):
 		frappe.db.set_single_value(HR_SETTINGS, "feedback_reminder_notification_template", TEMPLATE)
 		frappe.db.set_single_value(HR_SETTINGS, "send_interview_feedback_reminder", 1)
 		with (
-			patch("next_hire.feedback.now_datetime", return_value=NOW),
-			patch("next_hire.feedback.send_template", side_effect=send),
-			patch("next_hire.feedback.frappe.log_error"),
+			patch("next_hire.tasks.reminders.now_datetime", return_value=NOW),
+			patch("next_hire.tasks.reminders.send_template", side_effect=send),
+			patch("next_hire.tasks.reminders.frappe.log_error"),
 		):
-			feedback.send_feedback_reminders()
+			reminders.send_feedback_reminders()
 		logged = lambda name: frappe.db.exists(  # noqa: E731
 			COMMUNICATION, {"reference_name": name, "email_template": TEMPLATE}
 		)
@@ -195,15 +195,15 @@ class TestFeedbackReminders(IntegrationTestCase):
 		interview = make_interview(NOW.date(), "10:00:00", [ALICE])
 		frappe.db.set_single_value(HR_SETTINGS, "feedback_reminder_notification_template", TEMPLATE)
 		with (
-			patch("next_hire.feedback.now_datetime", return_value=NOW),
-			patch("next_hire.feedback.send_template") as send,
+			patch("next_hire.tasks.reminders.now_datetime", return_value=NOW),
+			patch("next_hire.tasks.reminders.send_template") as send,
 		):
 			frappe.db.set_single_value(HR_SETTINGS, "send_interview_feedback_reminder", 0)
-			feedback.send_feedback_reminders()
+			reminders.send_feedback_reminders()
 			send.assert_not_called()
 
 			frappe.db.set_single_value(HR_SETTINGS, "send_interview_feedback_reminder", 1)
-			feedback.send_feedback_reminders()
+			reminders.send_feedback_reminders()
 		sent = {call.args[4]: call.args[1] for call in send.call_args_list}
 		self.assertEqual(sent[interview], [ALICE])
 
@@ -218,7 +218,7 @@ class TestFeedbackAlerts(IntegrationTestCase):
 		)
 
 	def alerts(self, feedback_name: str) -> list[dict]:
-		with patch("next_hire.feedback.frappe.sendmail") as sendmail:
+		with patch("next_hire.utils.feedback.frappe.sendmail") as sendmail:
 			feedback.send_feedback_alerts(feedback_name)
 		return [call.kwargs for call in sendmail.call_args_list]
 
@@ -273,7 +273,7 @@ class TestFeedbackAlerts(IntegrationTestCase):
 
 	def test_an_edited_feedback_is_not_queued(self):
 		doc = frappe._dict(amended_from="nh-earlier", name="nh-edit")
-		with patch("next_hire.feedback.frappe.enqueue") as enqueue:
+		with patch("next_hire.utils.feedback.frappe.enqueue") as enqueue:
 			feedback.on_feedback_submit(doc)
 		enqueue.assert_not_called()
 

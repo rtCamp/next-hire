@@ -27,7 +27,18 @@ from frappe.utils.caching import redis_cache
 
 from next_hire.api.dashboard import _source_key
 from next_hire.api.jobs import hiring_managers
-from next_hire.constants import (
+from next_hire.next_hire.doctype.recruitment_funnel.recruitment_funnel import funnel_steps
+from next_hire.utils import (
+	COUNT,
+	SUBMITTED,
+	Period,
+	as_list,
+	opened_on,
+	overdue_criterion,
+	requires_read,
+	user_info,
+)
+from next_hire.utils.constants import (
 	DOCSTATUS_SUBMITTED,
 	EMPLOYEE,
 	HIRING_MANAGERS_FIELD,
@@ -47,19 +58,8 @@ from next_hire.constants import (
 	TIME_TO_FILL_TARGET_DAYS,
 	TIME_TO_HIRE_TARGET_DAYS,
 )
-from next_hire.next_hire.doctype.recruitment_funnel.recruitment_funnel import funnel_steps
-from next_hire.pipeline import ordered_stages
-from next_hire.settings import closed_statuses
-from next_hire.utils import (
-	COUNT,
-	SUBMITTED,
-	Period,
-	as_list,
-	opened_on,
-	overdue_criterion,
-	requires_read,
-	user_info,
-)
+from next_hire.utils.pipeline import ordered_stages
+from next_hire.utils.settings import closed_statuses
 
 CACHE_SECONDS = 10 * 60
 # Names per `in` filter, so a large cohort stays a reasonable query.

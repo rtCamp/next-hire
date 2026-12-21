@@ -4,8 +4,8 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from next_hire import offer
-from next_hire.constants import JOB_APPLICANT, JOB_OFFER, JOB_OFFER_AWAITING, JOB_OPENING
+from next_hire.utils import offer
+from next_hire.utils.constants import JOB_APPLICANT, JOB_OFFER, JOB_OFFER_AWAITING, JOB_OPENING
 
 
 class TestJobOffer(IntegrationTestCase):

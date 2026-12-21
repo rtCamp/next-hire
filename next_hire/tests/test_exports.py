@@ -12,9 +12,10 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, now_datetime
 from frappe.utils.xlsxutils import read_xlsx_file_from_attached_file
 
-from next_hire import export_fields
 from next_hire.api import exports, notifications
-from next_hire.constants import APP_NAME, FILE, JOB_OPENING, NOTIFICATION_LOG
+from next_hire.tasks.exports import delete_old_exports
+from next_hire.utils import export_fields
+from next_hire.utils.constants import APP_NAME, FILE, JOB_OPENING, NOTIFICATION_LOG
 
 SEARCH = "NH Export Test"
 TITLE_FIELDS = ["title", "job_type", "department", "location", "employment_type", "state"]
@@ -132,7 +133,7 @@ class TestExports(IntegrationTestCase):
 			(NOTIFICATION_LOG, failed.name),
 		):
 			frappe.db.set_value(doctype, name, "creation", three_hours_ago, update_modified=False)
-		exports.delete_old_exports()
+		delete_old_exports()
 		self.assertFalse(frappe.db.exists(FILE, file.name))
 		self.assertEqual(exports.get_export(answer["id"])["status"], exports.MISSING)
 		self.assertFalse(frappe.db.exists(NOTIFICATION_LOG, notice.name))

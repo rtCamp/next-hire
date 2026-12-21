@@ -4,9 +4,9 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from next_hire.constants import JOB_APPLICANT, JOB_OPENING, JOB_OPENING_STAGE
-from next_hire.pipeline import validate_removed_stages
-from next_hire.settings import closed_statuses
+from next_hire.utils.constants import JOB_APPLICANT, JOB_OPENING, JOB_OPENING_STAGE
+from next_hire.utils.pipeline import validate_removed_stages
+from next_hire.utils.settings import closed_statuses
 
 
 def without_stage(name: str, stage: str):

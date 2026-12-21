@@ -9,9 +9,9 @@ from frappe.tests import IntegrationTestCase, set_user
 from frappe.utils import now_datetime, today
 
 from next_hire.api import dashboard as api
-from next_hire.constants import EMPLOYEE, JOB_APPLICANT, JOB_APPLICANT_OPEN, JOB_OFFER, JOB_OPENING
 from next_hire.tests.test_boot import make_user
 from next_hire.utils import MAX_PERIOD_DAYS, Period, buckets
+from next_hire.utils.constants import EMPLOYEE, JOB_APPLICANT, JOB_APPLICANT_OPEN, JOB_OFFER, JOB_OPENING
 
 ENDPOINTS = (
 	"get_summary",

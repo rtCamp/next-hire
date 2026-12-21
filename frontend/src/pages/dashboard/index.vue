@@ -96,16 +96,20 @@ const updated = computed(() => {
 
 		<KpiTiles :summary="summary" :compare-label="selected.compare" :period="period" />
 
-		<div class="grid grid-cols-[repeat(auto-fit,minmax(min(19rem,100%),1fr))] gap-4">
-			<ApplicationsCard :period="period" :compare-label="selected.compare" />
-			<FunnelCard v-if="show.funnel" :period="period" />
-			<ApplicantSourcesCard :period="period" :period-label="selected.period" />
+		<div
+			class="grid grid-cols-[repeat(auto-fit,minmax(min(19rem,100%),1fr))] gap-4 [&>*]:h-96"
+		>
+			<ApplicationsCard scroll :period="period" :compare-label="selected.compare" />
+			<FunnelCard v-if="show.funnel" scroll :period="period" />
+			<ApplicantSourcesCard scroll :period="period" :period-label="selected.period" />
 		</div>
 
-		<div class="grid grid-cols-[repeat(auto-fit,minmax(min(19rem,100%),1fr))] gap-4">
-			<HiresByDepartmentCard v-if="show.hires" :period="period" />
-			<HireSourcesCard v-if="show.hireSources" :period="period" />
-			<HiringPlanCard v-if="show.hires" :period="period" />
+		<div
+			class="grid grid-cols-[repeat(auto-fit,minmax(min(19rem,100%),1fr))] gap-4 [&>*]:h-96"
+		>
+			<HiresByDepartmentCard v-if="show.hires" scroll :period="period" />
+			<HireSourcesCard v-if="show.hireSources" scroll :period="period" />
+			<HiringPlanCard v-if="show.hires" scroll :period="period" />
 		</div>
 
 		<TimeToHireCard

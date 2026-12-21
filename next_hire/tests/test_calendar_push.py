@@ -7,9 +7,9 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from next_hire.api import calendar
-from next_hire.constants import EVENT, GOOGLE_CALENDAR
-from next_hire.integrations import calendar_push
 from next_hire.tests.test_invite_replies import candidate, make_event
+from next_hire.utils.constants import EVENT, GOOGLE_CALENDAR
+from next_hire.utils.integrations import calendar_push
 
 
 def pulled(event_name: str, **changes):

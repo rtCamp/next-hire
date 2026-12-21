@@ -354,10 +354,11 @@ function downloadResume() {
 
 const canDeleteCandidate = canDelete(DocType.JOB_APPLICANT);
 const deleteOpen = ref(false);
-function deleted() {
+async function deleted() {
 	forgetCandidateLists();
+	// Leave first, or the refresh asks for the deleted candidate.
+	await router.push({ name: "Candidates" });
 	refreshAll();
-	router.push({ name: "Candidates" });
 }
 
 const headerActions = computed(() => {

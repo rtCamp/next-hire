@@ -4,15 +4,13 @@ offers for the doctype (see the Desk-style filters in `next_hire/utils.py`)."""
 import frappe
 
 from next_hire.api.records import form_doctypes
-from next_hire.constants import JOB_APPLICANT, JOB_OPENING
 from next_hire.utils import check_read, filter_fields
+from next_hire.utils.constants import JOB_APPLICANT, JOB_OPENING
 
 
 @frappe.whitelist(methods=["GET"])
 def get_filter_meta(doctype: str) -> dict:
 	"""`fields`: the Filter menu's fields, each with its operators."""
-	# The list pages: Jobs, Candidates, and every page of records (Setup, Booking,
-	# Staffing plans).
 	if doctype not in (JOB_OPENING, JOB_APPLICANT, *form_doctypes()):
 		frappe.throw(frappe._("{0} has no list page").format(doctype), frappe.PermissionError)
 	check_read(doctype)

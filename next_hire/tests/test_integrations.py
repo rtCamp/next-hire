@@ -7,7 +7,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from next_hire.api import integrations
-from next_hire.constants import GOOGLE_CALENDAR
+from next_hire.utils.constants import GOOGLE_CALENDAR
 
 
 class TestGoogleIntegration(IntegrationTestCase):

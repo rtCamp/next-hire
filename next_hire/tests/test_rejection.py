@@ -7,7 +7,12 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from next_hire.api import candidates
-from next_hire.constants import EMAIL_TEMPLATE, JOB_APPLICANT_REJECTED, NEXT_HIRE_SETTINGS, REJECTION_REASON
+from next_hire.utils.constants import (
+	EMAIL_TEMPLATE,
+	JOB_APPLICANT_REJECTED,
+	NEXT_HIRE_SETTINGS,
+	REJECTION_REASON,
+)
 
 
 class TestRejection(IntegrationTestCase):

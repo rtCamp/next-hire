@@ -1,5 +1,5 @@
-from next_hire.resume import enqueue_rematch_active
-from next_hire.setup import fill_required_skills
+from next_hire.install import fill_required_skills
+from next_hire.utils.resume import enqueue_rematch_active
 
 
 def execute():
