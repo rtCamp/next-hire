@@ -221,19 +221,34 @@ def get_record_form(doctype: str, name: str | None = None, defaults: str | dict 
 		if field["fieldtype"] in TABLE_TYPES:
 			columns = field["columns"]
 			values[fieldname] = [
-				{column["fieldname"]: _form_value(column, row.get(column["fieldname"])) for column in columns}
+				{
+					"name": row.name,
+					**{
+						column["fieldname"]: _form_value(column, row.get(column["fieldname"]))
+						for column in columns
+					},
+				}
 				for row in doc.get(fieldname)
 			]
 		else:
 			values[fieldname] = _form_value(field, doc.get(fieldname))
 	draft = not name or doc.docstatus == 0
+	editable_after_submit = doc.docstatus == DOCSTATUS_SUBMITTED and any(
+		not field["read_only"]
+		for field in fields
+		if field.get("fieldname") and field["fieldtype"] not in NO_VALUE_TYPES
+	)
 	return {
 		"name": doc.name if name else None,
 		"fields": fields,
 		"values": values,
 		"needs_name": not name and (meta.autoname or "").lower() == "prompt",
+		"hide_empty_read_only": bool(
+			frappe.db.get_single_value("System Settings", "hide_empty_read_only_fields")
+		),
 		# A submitted or cancelled record is read only, as in Desk.
-		"can_write": draft and (bool(doc.has_permission("write")) if name else True),
+		"can_write": (draft or editable_after_submit)
+		and (bool(doc.has_permission("write")) if name else True),
 		"can_delete": bool(name and draft and doc.has_permission("delete")),
 		"docstatus": doc.docstatus if name else 0,
 		"is_submittable": bool(meta.is_submittable),
@@ -261,6 +276,31 @@ def _apply_defaults(doc, fields: list[dict], defaults: dict) -> None:
 			doc.set(fieldname, [{column: row.get(column) for column in columns} for row in rows])
 		else:
 			doc.set(fieldname, value)
+
+
+def _table_rows(doc, fieldname: str, rows: list[dict], columns: list[str]) -> list:
+	"""The table's rows from the form: a row it had keeps its hidden and read-only cells
+	(the CTC break-up's summary flag), with only the editable cells taken from the form.
+	Rows are numbered in the form's order; a row sent twice is kept once."""
+	existing = {row.name: row for row in doc.get(fieldname)}
+	seen = set()
+	result = []
+	for row in rows:
+		name = row.get("name") if isinstance(row.get("name"), str) else None
+		if name and name in seen:
+			continue
+		seen.add(name)
+		cells = {column: row.get(column) for column in columns}
+		kept = existing.get(name) if name else None
+		if kept:
+			kept.update(cells)
+		result.append(kept or cells)
+	for position, row in enumerate(result, start=1):
+		if isinstance(row, dict):
+			row["idx"] = position
+		else:
+			row.idx = position
+	return result
 
 
 @frappe.whitelist(methods=["POST"])
@@ -292,10 +332,10 @@ def save_record(
 			columns = [column["fieldname"] for column in field["columns"] if not column["read_only"]]
 			rows = [row for row in (value or []) if any(row.get(column) for column in columns)]
 			_check_required_cells(field, rows)
-			doc.set(fieldname, [{column: row.get(column) for column in columns} for row in rows])
+			doc.set(fieldname, _table_rows(doc, fieldname, rows, columns))
 		else:
 			doc.set(fieldname, value)
-	if doctype in BEFORE_SAVE:
+	if doctype in BEFORE_SAVE and doc.docstatus == 0:
 		BEFORE_SAVE[doctype](doc)
 	if name:
 		doc.save()
@@ -331,6 +371,17 @@ def _staffing_counts(doc) -> None:
 		)
 		row.current_count = cint(counts.get("employee_count")) if counts else 0
 		row.current_openings = cint(counts.get("job_openings")) if counts else 0
+
+
+FORM_HIDDEN_FIELDS = {
+	JOB_OFFER: (
+		"custom_nh_approval_status",
+		"custom_nh_approval_step",
+		"custom_nh_approval_tab",
+		"custom_nh_approval_chain",
+		"custom_nh_approval_log",
+	)
+}
 
 
 # Read-only values a doctype's Desk form fills on the client, filled here before a save.
@@ -382,12 +433,21 @@ def _form_fields(meta, doc) -> list[dict]:
 	seen = set()
 	for df in meta.fields:
 		# A Button runs Desk form code, which Next Hire does not have.
-		if df.hidden or df.fieldtype in ("Column Break", "Button") or df.fieldname in seen:
+		if (
+			df.hidden
+			or df.fieldtype in ("Column Break", "Button")
+			or df.fieldname in seen
+			or df.fieldname in FORM_HIDDEN_FIELDS.get(meta.name, ())
+		):
 			continue
 		seen.add(df.fieldname)
 		if df.fieldtype in GROUP_TYPES:
-			# A group starts at its break; drop the previous one if nothing followed it.
-			if fields and fields[-1]["fieldtype"] in GROUP_TYPES:
+			# A group starts at its break; drop the previous one if nothing followed it, but keep a tab that opens with a section: the offer form steps by tab.
+			if (
+				fields
+				and fields[-1]["fieldtype"] in GROUP_TYPES
+				and not (fields[-1]["fieldtype"] == "Tab Break" and df.fieldtype == "Section Break")
+			):
 				fields.pop()
 			if df.label:
 				fields.append({"fieldtype": df.fieldtype, "label": _(df.label)})
@@ -409,7 +469,7 @@ def _form_fields(meta, doc) -> list[dict]:
 			child_meta = frappe.get_meta(df.options)
 			stock_only = df.options in STOCK_ONLY_TABLES
 			field["columns"] = [
-				_field(child, None)
+				_column(child, doc)
 				for child in child_meta.fields
 				if not child.hidden
 				and child.fieldtype not in NO_VALUE_TYPES
@@ -421,8 +481,24 @@ def _form_fields(meta, doc) -> list[dict]:
 	return fields
 
 
+def _column(df, doc) -> dict:
+	"""A child table's column. On a submitted record, as Desk: only a column allowed on
+	submit stays editable, even in a table that is."""
+	column = _field(df, None)
+	if doc is not None and doc.docstatus == DOCSTATUS_SUBMITTED and not df.allow_on_submit:
+		column["read_only"] = True
+	return column
+
+
 def _field(df, doc) -> dict:
 	read_only = bool(df.read_only)
+	# As Desk: a submitted record keeps only its "allow on submit" fields editable.
+	if (
+		doc is not None
+		and doc.docstatus
+		and not (doc.docstatus == DOCSTATUS_SUBMITTED and df.allow_on_submit)
+	):
+		read_only = True
 	if doc is not None and not read_only:
 		read_only = not doc.has_permlevel_access_to(df.fieldname, df, permission_type="write")
 	# The field a saved record is named after (an Interview Question's text) cannot change:
@@ -449,5 +525,6 @@ def _field(df, doc) -> dict:
 		"fetch_if_empty": bool(df.fetch_if_empty),
 		# Desk's grid shows a child table's `in_list_view` columns, `columns` wide (1 to 10).
 		"in_list_view": bool(df.in_list_view),
+		"is_custom_field": bool(df.get("is_custom_field")),
 		"columns_width": cint(df.columns) or None,
 	}

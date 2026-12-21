@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { Button } from "frappe-ui";
+import { shortDate } from "../../data/format";
 import LinkCombobox from "../LinkCombobox.vue";
 import RecordField from "./RecordField.vue";
 import { fetchFrom, WIDE_TYPES, type RecordField as Field } from "../../data/records";
@@ -32,12 +33,14 @@ function unitsOf(column: Column) {
 	return column.columns_width || TEXT_UNITS[column.fieldtype] || 2;
 }
 
-/** The columns in the grid: the `in_list_view` ones, or the first ones when none is. */
+/** The columns in the grid: every `in_list_view` one, as Desk shows them all, or the
+ * first ones that fit when none is marked. */
 const gridColumns = computed(() => {
 	const marked = columns.value.filter((column) => column.in_list_view);
+	if (marked.length) return marked;
 	const shown: Column[] = [];
 	let units = 0;
-	for (const column of marked.length ? marked : columns.value) {
+	for (const column of columns.value) {
 		units += unitsOf(column);
 		if (units > GRID_UNITS && shown.length) break;
 		shown.push(column);
@@ -46,7 +49,7 @@ const gridColumns = computed(() => {
 });
 const gridTemplate = computed(() => {
 	const tracks = gridColumns.value.map((column) => `minmax(0,${unitsOf(column)}fr)`);
-	return `1.5rem ${tracks.join(" ")} auto`;
+	return `1.5rem ${tracks.join(" ")} ${props.disabled && !hasMore.value ? "" : "3.5rem"}`.trim();
 });
 
 const isNumber = (column: Column) => NUMBER_TYPES.includes(column.fieldtype);
@@ -72,11 +75,27 @@ function toggle(index: number) {
 }
 
 function addRow() {
+	const index = list.value.length;
 	rows.value = [
 		...list.value,
 		Object.fromEntries(columns.value.map((column) => [column.fieldname, null])),
 	];
+	open.value = index;
 }
+
+function display(column: Column, value: unknown): string {
+	if (value === null || value === undefined || value === "") return "";
+	if (column.fieldtype === "Check") return value ? "Yes" : "No";
+	if (column.fieldtype === "Int") return Number(value).toLocaleString();
+	if (isNumber(column))
+		return Number(value).toLocaleString(undefined, {
+			minimumFractionDigits: 2,
+			maximumFractionDigits: 2,
+		});
+	if (column.fieldtype === "Date") return shortDate(String(value));
+	return String(value);
+}
+const canOpen = computed(() => !props.disabled || hasMore.value);
 function removeRow(index: number) {
 	rows.value = list.value.filter((_row, at) => at !== index);
 	if (open.value === index) open.value = null;
@@ -131,12 +150,12 @@ async function fillFetched(index: number, fieldname: string, next: unknown) {
 		v-else
 		role="table"
 		:aria-label="field.label"
-		class="flex min-w-0 flex-col"
+		class="flex min-w-0 flex-col overflow-hidden rounded-4 border border-outline-gray-2"
 		:style="{ '--nh-grid': gridTemplate }"
 	>
 		<div
 			role="row"
-			class="grid items-center gap-2 border-b border-outline-gray-1 py-1.5 text-sm text-ink-gray-5 max-sm:hidden sm:[grid-template-columns:var(--nh-grid)]"
+			class="grid items-center gap-3 bg-surface-gray-2 px-3 py-2 text-sm text-ink-gray-6 max-sm:hidden sm:[grid-template-columns:var(--nh-grid)]"
 		>
 			<span role="columnheader" class="text-right">#</span>
 			<span
@@ -148,15 +167,27 @@ async function fillFetched(index: number, fieldname: string, next: unknown) {
 				:title="column.label"
 			>
 				{{ column.label }}
-				<span v-if="column.reqd" class="text-ink-red-5" aria-hidden="true">*</span>
+				<span v-if="column.reqd && !disabled" class="text-ink-red-5" aria-hidden="true"
+					>*</span
+				>
 			</span>
-			<span class="w-14" aria-hidden="true" />
+			<span v-if="canOpen" aria-hidden="true" />
 		</div>
-		<p v-if="!list.length" class="py-4 text-center text-sm text-ink-gray-5">No rows yet.</p>
+		<p v-if="!list.length" class="px-3 py-4 text-center text-sm text-ink-gray-5">
+			No rows yet.
+		</p>
 		<template v-for="(row, index) in list" :key="index">
 			<div
 				role="row"
-				class="grid items-center gap-2 border-b border-outline-gray-1 py-2 max-sm:grid-cols-1 sm:[grid-template-columns:var(--nh-grid)]"
+				class="grid items-center gap-3 border-t border-outline-gray-1 px-3 py-2 text-base text-ink-gray-8 max-sm:grid-cols-1 sm:[grid-template-columns:var(--nh-grid)]"
+				:class="[
+					canOpen ? 'cursor-pointer hover:bg-surface-gray-1' : '',
+					open === index ? 'bg-surface-gray-1' : '',
+				]"
+				:tabindex="canOpen ? 0 : undefined"
+				:aria-expanded="canOpen ? open === index : undefined"
+				@click="canOpen && toggle(index)"
+				@keydown.enter.self="canOpen && toggle(index)"
 			>
 				<span
 					role="cell"
@@ -168,40 +199,36 @@ async function fillFetched(index: number, fieldname: string, next: unknown) {
 					v-for="column in gridColumns"
 					:key="column.fieldname"
 					role="cell"
-					class="min-w-0"
+					class="min-h-5 min-w-0 truncate"
+					:class="isNumber(column) ? 'text-right tabular-nums' : ''"
+					:title="display(column, row[column.fieldname!])"
 				>
-					<!-- A read-only column is the same control, disabled, as everywhere in the app. -->
-					<RecordField
-						:model-value="row[column.fieldname!]"
-						:field="column"
-						:required="column.reqd"
-						:disabled="disabled || Boolean(column.read_only)"
-						bare
-						@update:model-value="(next) => setCell(index, column.fieldname!, next)"
-					/>
+					{{ display(column, row[column.fieldname!]) }}
 				</span>
-				<span class="flex w-14 justify-end">
-					<Button
-						v-if="hasMore"
-						variant="ghost"
-						:icon="open === index ? 'lucide-chevron-up' : 'lucide-chevron-down'"
-						:aria-label="`Edit row ${index + 1}`"
-						:aria-expanded="open === index"
-						@click="toggle(index)"
+				<span v-if="canOpen" class="flex items-center justify-end gap-0.5">
+					<span
+						:class="open === index ? 'lucide-chevron-up' : 'lucide-chevron-down'"
+						class="size-4 text-ink-gray-5"
+						aria-hidden="true"
 					/>
 					<Button
 						v-if="!disabled"
 						variant="ghost"
+						size="sm"
 						icon="lucide-x"
 						:aria-label="`Remove row ${index + 1}`"
-						@click="removeRow(index)"
+						@click.stop="removeRow(index)"
 					/>
 				</span>
 			</div>
-			<div v-if="open === index" role="row" class="border-b border-outline-gray-1 py-3">
+			<div
+				v-if="open === index"
+				role="row"
+				class="border-t border-outline-gray-1 bg-surface-base p-3"
+			>
 				<div
 					role="cell"
-					class="grid grid-cols-1 gap-x-4 gap-y-3 rounded-4 border border-outline-gray-1 p-3 sm:grid-cols-2"
+					class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2"
 					:aria-label="`Row ${index + 1}`"
 				>
 					<div
@@ -221,7 +248,7 @@ async function fillFetched(index: number, fieldname: string, next: unknown) {
 				</div>
 			</div>
 		</template>
-		<div v-if="!disabled" class="pt-2">
+		<div v-if="!disabled" class="border-t border-outline-gray-1 px-1.5 py-1.5">
 			<Button variant="ghost" icon-left="lucide-plus" label="Add row" @click="addRow" />
 		</div>
 	</div>

@@ -11,12 +11,10 @@ export const SAVE_RECORD = API + "save_record";
 export const SUBMIT_RECORD = API + "submit_record";
 export const CANCEL_RECORD = API + "cancel_record";
 
-/** A field of a record form, as Desk shows it. Section and Tab Breaks start a titled group. */
 export type RecordField = {
   fieldname?: string;
   label: string;
   fieldtype: string;
-  /** A Select's choices; a Link's or a table's doctype; an HTML field's markup. */
   options?: string | string[] | null;
   reqd?: boolean;
   read_only?: boolean;
@@ -24,15 +22,12 @@ export type RecordField = {
   depends_on?: string | null;
   mandatory_depends_on?: string | null;
   read_only_depends_on?: string | null;
-  /** The fields of each row, for a table. */
   columns?: RecordField[];
-  /** "link_field.target": filled from the linked record when the link changes, as in Desk. */
   fetch_from?: string | null;
-  /** Fill it only while it is empty. */
   fetch_if_empty?: boolean;
-  /** A child table column Desk shows in the grid. */
   in_list_view?: boolean;
-  /** Desk's `columns`: the grid width of a child table column, 1 to 10. */
+  is_custom_field?: boolean;
+  parent?: string;
   columns_width?: number | null;
 };
 
@@ -42,11 +37,10 @@ export type RecordForm = {
   name: string | null;
   fields: RecordField[];
   values: RecordValues;
-  /** A new record whose doctype asks for its name (Email Template). */
   needs_name: boolean;
+  hide_empty_read_only: boolean;
   can_write: boolean;
   can_delete: boolean;
-  /** 0 draft, 1 submitted, 2 cancelled. */
   docstatus: number;
   is_submittable: boolean;
   can_submit: boolean;
@@ -64,12 +58,9 @@ export const RECORD_STATES: Record<
   cancelled: { label: "Cancelled", theme: "red" },
 };
 
-/** Field types that start a titled group of fields. */
 export const GROUP_TYPES = ["Section Break", "Tab Break"];
-/** Field types that are a table of rows. */
 export const TABLE_TYPES = ["Table", "Table MultiSelect"];
 
-/** The form of a record, or of a new one when `name` is null. Loads while `ready`. */
 export function useRecordForm(
   doctype: () => string,
   name: () => string | null,
@@ -125,7 +116,6 @@ export function isSet(value: unknown): boolean {
   return value !== null && value !== undefined && value !== "" && value !== 0;
 }
 
-/** Fields that take the whole width of a record form: text areas, editors, tables and help. */
 export const WIDE_TYPES = [
   "Small Text",
   "Text",
@@ -242,9 +232,10 @@ export function useRecordEditor(form: { data: RecordForm | null | undefined }) {
       snapshot(values.value) !== saved.value || Boolean(newName.value.trim())
   );
 
-  // Desk hides a read-only field without a value (Amended From on a new record).
+  // Desk hides a read-only field without a value when System Settings says so.
   function visible(field: RecordField) {
     if (
+      form.data?.hide_empty_read_only &&
       field.read_only &&
       !TABLE_TYPES.includes(field.fieldtype) &&
       field.fieldtype !== "HTML" &&
@@ -269,14 +260,17 @@ export function useRecordEditor(form: { data: RecordForm | null | undefined }) {
     );
   }
 
-  /** The form's fields in Desk's groups: a group starts at each Section or Tab Break. */
   const groups = computed(() => {
-    const result: { label: string | null; fields: RecordField[] }[] = [
-      { label: null, fields: [] },
-    ];
+    const result: {
+      label: string | null;
+      tab: string | null;
+      fields: RecordField[];
+    }[] = [{ label: null, tab: null, fields: [] }];
+    let tab: string | null = null;
     for (const field of form.data?.fields ?? []) {
+      if (field.fieldtype === "Tab Break") tab = field.label;
       if (GROUP_TYPES.includes(field.fieldtype))
-        result.push({ label: field.label, fields: [] });
+        result.push({ label: field.label, tab, fields: [] });
       else result[result.length - 1].fields.push(field);
     }
     return result
@@ -287,7 +281,9 @@ export function useRecordEditor(form: { data: RecordForm | null | undefined }) {
   const missing = computed(() => {
     const fields = groups.value.flatMap((group) => group.fields);
     return [
-      ...fields.filter((field) => required(field) && !hasValue(field)),
+      ...fields.filter(
+        (field) => required(field) && !locked(field) && !hasValue(field)
+      ),
       ...fields.flatMap((field) => missingCells(field)),
     ];
   });
@@ -297,11 +293,6 @@ export function useRecordEditor(form: { data: RecordForm | null | undefined }) {
       ? !isEmptyHtml(value)
       : isSet(value);
   }
-  /**
-   * The required cells left empty in a table's rows, as "Start Time (row 1)". A row with
-   * nothing in it is dropped on save, so only rows with a value are checked. Desk's own
-   * validation would refuse them, or the doctype's code fails on them.
-   */
   function missingCells(field: RecordField): RecordField[] {
     if (!TABLE_TYPES.includes(field.fieldtype) || locked(field)) return [];
     const rows =
@@ -316,6 +307,7 @@ export function useRecordEditor(form: { data: RecordForm | null | undefined }) {
             .map((column) => ({
               ...column,
               label: `${column.label} (row ${index + 1})`,
+              parent: field.fieldname,
             }))
         : []
     );
@@ -343,12 +335,15 @@ export function useRecordEditor(form: { data: RecordForm | null | undefined }) {
   };
 }
 
-/**
- * Desk's fetch: when Link field `changed` of a form or table row gets `value`, the
- * fields whose `fetch_from` is "changed.target" take the target of the linked record
- * (an empty link empties them). Returns the values to set; `current` holds the row's
- * or form's values, for `fetch_if_empty`. The server fills them again on save.
- */
+/** The missing field (or table cell) is one of these fields. */
+export function isMissingIn(fields: RecordField[], missing: RecordField) {
+  return fields.some(
+    (field) =>
+      field === missing ||
+      (missing.parent !== undefined && field.fieldname === missing.parent)
+  );
+}
+
 export async function fetchFrom(
   fields: RecordField[],
   changed: string,
@@ -391,15 +386,8 @@ export async function fetchFrom(
 }
 
 const DELETE_ITEMS = "frappe.desk.reportview.delete_items";
-// Desk runs a bigger batch in the background without telling the page when it ends,
-// so the page sends batches Desk answers at once.
 const DELETE_BATCH = 10;
 
-/**
- * Deletes records through Desk's own `delete_items`, which checks each record's
- * permission and runs its hooks. Returns the ones it could not delete (still linked to
- * other records, or submitted).
- */
 export async function deleteRecords(
   doctype: string,
   names: string[]
