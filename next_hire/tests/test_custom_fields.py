@@ -8,6 +8,7 @@ from next_hire.utils.constants import (
 	EVENT,
 	HIRING_MANAGERS_FIELD,
 	INTERVIEW_FEEDBACK,
+	JOB_OFFER,
 	JOB_OPENING,
 	JOB_TYPE_DEFAULT,
 	JOB_TYPES,
@@ -18,7 +19,7 @@ from next_hire.utils.constants import (
 
 
 class TestCustomFields(UnitTestCase):
-	"""`custom_fields.json` repeats some values of `constants.py`: they must stay the same."""
+	"""`custom_fields.json` repeats some values of `utils/constants.py`: they must stay the same."""
 
 	def setUp(self):
 		self.fields = install.custom_fields()
@@ -43,9 +44,9 @@ class TestCustomFields(UnitTestCase):
 		self.field(JOB_OPENING, REQUIRED_SKILLS_FIELD)
 
 	def test_rules(self):
-		for fields in self.fields.values():
+		for doctype, fields in self.fields.items():
 			for field in fields:
 				self.assertTrue(field["fieldname"].startswith("custom_nh_"), field["fieldname"])
-				self.assertEqual(field["allow_on_submit"], 1)
+				self.assertEqual(field["allow_on_submit"], int(doctype != JOB_OFFER))
 		for field in self.fields[JOB_OPENING]:
 			self.assertEqual(field.get("permlevel", 0), int(field["fieldname"] in install.PRIVATE_JOB_FIELDS))

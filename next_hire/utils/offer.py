@@ -13,16 +13,20 @@ from frappe.utils import get_link_to_form, today
 
 from next_hire.utils.constants import (
 	COMPANY,
+	DOCSTATUS_SUBMITTED,
+	HOLIDAY_LIST,
 	JOB_APPLICANT,
 	JOB_OFFER,
-	JOB_OFFER_AWAITING,
 	JOB_OFFER_CANCELLED,
+	JOB_OFFER_DRAFT,
 	JOB_OFFER_REJECTED,
 	JOB_OFFER_TERM,
 	JOB_OFFER_TERM_TEMPLATE,
 	JOB_OPENING,
+	LEAVE_POLICY,
 	TERMS_AND_CONDITIONS,
 )
+from next_hire.utils.settings import get_settings
 
 # An offer in one of these states is over: the candidate can get another one.
 CLOSED_OFFER_STATUSES = (JOB_OFFER_REJECTED, JOB_OFFER_CANCELLED)
@@ -86,7 +90,7 @@ def offer_exists_message(offer: frappe._dict, applicant: str) -> str:
 
 def offer_defaults(applicant: str) -> dict:
 	"""What a new Job Offer to the candidate starts with: the candidate, their designation,
-	the job's company and today, awaiting the candidate's response; then what the last
+	the job's company and today, as a draft; then what the last
 	submitted offer of that company and designation used (else of the company): its
 	term template and rows, terms and conditions, letter head and print heading. Without
 	one, the company's letter head and the only template or HR terms the site has."""
@@ -102,9 +106,26 @@ def offer_defaults(applicant: str) -> dict:
 		"designation": fields.designation,
 		"company": company,
 		"offer_date": today(),
-		"status": JOB_OFFER_AWAITING,
+		"status": JOB_OFFER_DRAFT,
 	}
+	letter = get_settings().offer_letter_print_format
+	if letter:
+		offer["offer_letter_print_format"] = letter
+	# Desk's form leaves a field empty for a user who cannot read its doctype. The holiday
+	# list is the company's own, else the newest; the leave policy the newest submitted one.
+	if frappe.has_permission(HOLIDAY_LIST, "read"):
+		own = company and frappe.db.get_value(COMPANY, company, "default_holiday_list")
+		if holiday_list := own or _latest(HOLIDAY_LIST, {}):
+			offer["holiday_list"] = holiday_list
+	if frappe.has_permission(LEAVE_POLICY, "read"):
+		if leave_policy := _latest(LEAVE_POLICY, {"docstatus": DOCSTATUS_SUBMITTED}):
+			offer["leave_policy"] = leave_policy
 	return {**offer, **_offer_paperwork(offer)}
+
+
+def _latest(doctype: str, filters: dict) -> str | None:
+	latest = frappe.get_list(doctype, filters=filters, pluck="name", order_by="creation desc", limit=1)
+	return latest[0] if latest else None
 
 
 def _offer_paperwork(offer: dict) -> dict:

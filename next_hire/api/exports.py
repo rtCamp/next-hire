@@ -1,4 +1,4 @@
-"""Export of the Candidates and Jobs lists as Excel or CSV, from the Export dialog.
+"""Export of the Candidates, Jobs and Offers lists as Excel or CSV, from the Export dialog.
 
 The file has the list's filters and sort, and the fields the user picked. A short list
 is written in the request. A long one is written by a background job into a private
@@ -22,6 +22,8 @@ from frappe.utils.xlsxutils import make_xlsx
 from next_hire.api.candidates import _list_filters, _search_filters, candidate_page
 from next_hire.api.jobs import _filters as job_list_filters
 from next_hire.api.jobs import job_page
+from next_hire.api.offers import _list_filters as offer_list_filters
+from next_hire.api.offers import offer_page
 from next_hire.utils import check_export, check_read, list_count
 from next_hire.utils.constants import (
 	APP_NAME,
@@ -29,11 +31,19 @@ from next_hire.utils.constants import (
 	EXPORT_FOLDER,
 	FILE,
 	JOB_APPLICANT,
+	JOB_OFFER,
 	JOB_OPENING,
 	NOTIFICATION_ALERT,
 	NOTIFICATION_LOG,
 )
-from next_hire.utils.export_fields import RECORD_PREFIX, Field, candidate_fields, job_fields, record_fields
+from next_hire.utils.export_fields import (
+	RECORD_PREFIX,
+	Field,
+	candidate_fields,
+	job_fields,
+	offer_fields,
+	record_fields,
+)
 from next_hire.utils.integrations.frappe_appointment import without_default_port
 
 INLINE_ROWS = 200
@@ -88,6 +98,17 @@ def _job_filters(p: dict) -> tuple[list, None]:
 	return filters, None
 
 
+def _offer_filters(p: dict) -> tuple[list, list | None]:
+	return offer_list_filters(
+		p.get("column"),
+		p.get("search"),
+		p.get("department"),
+		p.get("designation"),
+		p.get("approval_status"),
+		p.get("conditions"),
+	)
+
+
 LISTS = {
 	"candidates": ExportList(
 		doctype=JOB_APPLICANT,
@@ -106,6 +127,24 @@ LISTS = {
 		page=job_page,
 		page_fields=job_fields,
 		filename=lambda p: f"jobs-{today()}",
+	),
+	"offers": ExportList(
+		doctype=JOB_OFFER,
+		title="Offers",
+		params=(
+			"column",
+			"search",
+			"department",
+			"designation",
+			"approval_status",
+			"conditions",
+			"sort",
+			"order",
+		),
+		filters=_offer_filters,
+		page=offer_page,
+		page_fields=offer_fields,
+		filename=lambda p: f"offers-{today()}",
 	),
 }
 
@@ -401,4 +440,6 @@ def _notify(subject: str, page: str | None) -> None:
 
 
 def _list_label(list_name: str) -> str:
-	return _("the Candidates list") if list_name == "candidates" else _("the Jobs list")
+	return {"candidates": _("the Candidates list"), "offers": _("the Offers list")}.get(
+		list_name, _("the Jobs list")
+	)

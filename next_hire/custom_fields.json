@@ -387,5 +387,53 @@
 			"no_copy": 1,
 			"description": "What the candidate answered on the application form, in order, as a list of question and answer. Only the questions not saved to a Job Applicant field (Application Form Field, applicant_field)."
 		}
+	],
+	"Job Offer": [
+		{
+			"fieldname": "custom_nh_approval_status",
+			"fieldtype": "Select",
+			"label": "Approval Status",
+			"options": "\nWaiting\nSent back\nApproved",
+			"insert_after": "status",
+			"read_only": 1,
+			"no_copy": 1,
+			"in_standard_filter": 1,
+			"description": "Where the offer is in its approval process"
+		},
+		{
+			"fieldname": "custom_nh_approval_step",
+			"fieldtype": "Int",
+			"label": "Approval Step",
+			"insert_after": "custom_nh_approval_status",
+			"read_only": 1,
+			"no_copy": 1,
+			"depends_on": "eval:doc.custom_nh_approval_status == 'Waiting'",
+			"description": "The step of the chain that has to approve next, counted from 1."
+		},
+		{
+			"fieldname": "custom_nh_approval_tab",
+			"fieldtype": "Tab Break",
+			"label": "Approval",
+			"insert_after": "amended_from"
+		},
+		{
+			"fieldname": "custom_nh_approval_chain",
+			"fieldtype": "JSON",
+			"label": "Approval Chain",
+			"insert_after": "custom_nh_approval_tab",
+			"read_only": 1,
+			"no_copy": 1,
+			"hidden": 1,
+			"description": "The chain's steps when approval was asked, so a later change in Next Hire Settings does not change this offer's steps."
+		},
+		{
+			"fieldname": "custom_nh_approval_log",
+			"fieldtype": "Table",
+			"label": "Approval Log",
+			"options": "Offer Approval Log",
+			"insert_after": "custom_nh_approval_chain",
+			"read_only": 1,
+			"no_copy": 1
+		}
 	]
 }

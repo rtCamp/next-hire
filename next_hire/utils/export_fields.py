@@ -78,6 +78,18 @@ def job_fields() -> list[Field]:
 	]
 
 
+def offer_fields() -> list[Field]:
+	return [
+		Field("candidate", "Candidate", "candidate", lambda row: row["applicant_name"]),
+		Field("designation", "Designation", "candidate", lambda row: row["designation"]),
+		Field("status", "Status", "status", lambda row: row["status"]),
+		Field("approval", "Approval", "status", lambda row: row["approval_status"]),
+		Field("ctc", "CTC", "ctc", lambda row: row["ctc"]),
+		Field("joining", "Joining", "joining", lambda row: row["date_of_joining"]),
+		Field("owner", "Owner", "owner", lambda row: row["owner"]["full_name"]),
+	]
+
+
 def record_fields(doctype: str, skip_labels: set[str]) -> list[Field]:
 	"""The doctype's fields the user may read, in form order. A field the page already
 	has under the same label is skipped."""
