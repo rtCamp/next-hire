@@ -37,6 +37,7 @@ The frontend reads it through `src/data/boot.ts`: `canRead`, `canWrite`, `canCre
 - A user without an HR role is a panel member. Home shows them only the interviews they are on and the feedback they owe.
 - Field permission levels apply. The Candidate page sends expected salary only to users who can read its level, and email and phone only to users with the email permission on the applicant.
 - Stage Log and Status Log follow their Job Applicant: a user reads a log only when they can read its applicant (`permissions.py`, `query_permissions.py`). They are deleted with the applicant.
+- `/offers` needs read on Job Offer. An offer's page opens for users who can read it, or who approve it.
 - Job Opening is not an entry doctype, because many sites give it Guest read for a job board.
 - Job Applicant's `source_name` ignores user permissions, so HR can open candidates referred by any employee.
 
