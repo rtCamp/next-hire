@@ -168,6 +168,7 @@ doc_events = {
 		"validate": "next_hire.doc_events.job_offer.validate",
 		"before_submit": "next_hire.doc_events.job_offer.before_submit",
 		"on_update": "next_hire.doc_events.job_offer.on_update",
+		"before_cancel": "next_hire.doc_events.job_offer.before_cancel",
 		"on_cancel": "next_hire.doc_events.job_offer.on_cancel",
 		"on_discard": "next_hire.doc_events.job_offer.on_discard",
 		"on_trash": "next_hire.doc_events.job_offer.on_trash",
