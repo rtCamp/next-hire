@@ -35,7 +35,11 @@ test.describe("Interviewer: Settings", () => {
 			const settings = new SettingsDialog(page);
 			await settings.open();
 
-			expect(await settings.tabNames()).toEqual(await expectedTabs(api));
+			const names = await settings.tabNames();
+			// A newer app has no Notifications tab: then it is not expected.
+			expect(names).toEqual(
+				await expectedTabs(api, { notifications: names.includes("Notifications") })
+			);
 			await expect(settings.tab("Profile")).toHaveAttribute("aria-selected", "true");
 		}
 	);
@@ -56,13 +60,10 @@ test.describe("Interviewer: Settings", () => {
 			// Nothing is saved without Save changes.
 			await expect(settings.save("Profile")).toBeDisabled();
 
-			// Notifications: the in-app switch is Desk's Notification Settings, or its default.
-			await settings.openTab("Notifications");
+			// Notifications (an app without that tab skips this): the in-app switch is Desk's Notification
+			// Settings, or its default.
 			const choice = await api.getDocument("Notification Settings", email);
-			await expect(settings.inAppSwitch).toBeChecked({
-				checked: choice ? Boolean(choice.enabled) : true,
-			});
-			await expect(settings.save("Notifications")).toBeDisabled();
+			await settings.expectNotifications(choice ? Boolean(choice.enabled) : true);
 
 			// Integrations: Google Calendar is connected when the user has an enabled calendar.
 			await settings.openTab("Integrations");

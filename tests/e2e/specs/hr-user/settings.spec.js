@@ -33,9 +33,12 @@ test.describe("HR User: Settings", () => {
 			const funnelRights = await deskRights(api, "Recruitment Funnel", ["write"]);
 
 			// General: the values are Desk's, and a field is on only where Desk lets the role write.
-			expect(await shownGeneral(settings)).toEqual(expectedGeneral(desk));
+			const expected = expectedGeneral(desk);
+			expect(await shownGeneral(settings, expected)).toEqual(expected);
 			await expect(settings.newFor).toBeEnabled({ enabled: settingsRights.write });
+			await settings.openTab("Offers");
 			await expect(settings.offerExpiry).toBeEnabled({ enabled: settingsRights.write });
+			await settings.openTab("Interviews");
 			await expect(settings.dayStarts).toBeEnabled({ enabled: settingsRights.write });
 
 			// Hiring stages: Add stage and the delete buttons follow Desk.

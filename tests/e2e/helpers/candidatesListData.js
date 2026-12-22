@@ -130,14 +130,19 @@ export async function listScope(api) {
 	};
 }
 
-/** The header of the list as Desk counts it: open roles, active and rejected candidates of open jobs. */
+/**
+ * The header of the list as Desk counts it: open roles, active and rejected candidates of open jobs.
+ * `total` is every candidate of the open jobs, whatever the status: the list shows them all by default,
+ * so the footer counts them.
+ */
 export async function deskHeader(api) {
 	const scope = await listScope(api);
-	const [active, rejected] = await Promise.all([
+	const [active, rejected, total] = await Promise.all([
 		deskCount(api, "Job Applicant", scope.active),
 		deskCount(api, "Job Applicant", [...scope.filters, ["status", "=", "Rejected"]]),
+		deskCount(api, "Job Applicant", scope.filters),
 	]);
-	return { roles: scope.jobs.length, active, rejected };
+	return { roles: scope.jobs.length, active, rejected, total };
 }
 
 const SHORT = { month: "short", day: "numeric" };

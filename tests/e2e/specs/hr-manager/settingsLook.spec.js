@@ -84,7 +84,7 @@ test.describe("HR Manager: Settings, dark mode and keyboard", () => {
 		// The down arrow moves along the tab list.
 		await settings.tab("General").focus();
 		await page.keyboard.press("ArrowDown");
-		await expect(settings.tab("Hiring stages")).toBeFocused();
+		await expect(settings.tab("Jobs")).toBeFocused();
 		await page.keyboard.press("ArrowUp");
 		await expect(settings.tab("General")).toBeFocused();
 

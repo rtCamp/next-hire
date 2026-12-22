@@ -27,8 +27,8 @@ export async function headerEqualsDesk({ list, api }) {
 	await poll(() =>
 		stable(
 			async () => {
-				const desk = await deskHeader(api);
-				return { scope: true, ...desk, footer: footerFor(desk.active) };
+				const { total, ...desk } = await deskHeader(api);
+				return { scope: true, ...desk, footer: footerFor(total) };
 			},
 			async () => {
 				const header = await list.reloadedHeader();

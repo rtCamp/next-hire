@@ -52,8 +52,10 @@ homeDescribe("HR User: Home access", (home) => {
 		);
 		// The values show but cannot be changed: the controls of the General tab are disabled.
 		await expect(dialog.getByRole("spinbutton", { name: /^New for/ })).toBeDisabled();
-		await expect(dialog.getByRole("spinbutton", { name: /^Offer expiry/ })).toBeDisabled();
 		await expect(dialog.getByRole("button", { name: /^Closed statuses/ })).toBeDisabled();
+		// Offers has its own tab now.
+		await dialog.getByRole("tab", { name: "Offers" }).click();
+		await expect(dialog.getByRole("spinbutton", { name: /^Offer expiry/ })).toBeDisabled();
 		await expect(
 			dialog.getByRole("button", { name: /^Offer reminder template/ })
 		).toBeDisabled();

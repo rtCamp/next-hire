@@ -50,7 +50,8 @@ export class SettingsDialog {
 		await expect(this.loading).toHaveCount(0);
 	}
 
-	// General panel fields, by the label a person reads.
+	// Panel fields, by the label a person reads. Next Hire Settings is split over the General, Jobs,
+	// Interviews and Offers tabs; a field is found only while its tab is open (openTab).
 	get newFor() {
 		return this.panel("General").getByRole("spinbutton", {
 			name: /^New for \(working days\)/,
@@ -58,19 +59,19 @@ export class SettingsDialog {
 	}
 
 	get offerExpiry() {
-		return this.panel("General").getByRole("spinbutton", { name: /^Offer expiry \(days\)/ });
+		return this.panel("Offers").getByRole("spinbutton", { name: /^Offer expiry \(days\)/ });
 	}
 
 	get dayStarts() {
-		return this.panel("General").getByRole("combobox", { name: /^Day starts/ });
+		return this.panel("Interviews").getByRole("combobox", { name: /^Day starts/ });
 	}
 
 	get dayEnds() {
-		return this.panel("General").getByRole("combobox", { name: /^Day ends/ });
+		return this.panel("Interviews").getByRole("combobox", { name: /^Day ends/ });
 	}
 
 	get slotInterval() {
-		return this.panel("General").getByRole("combobox", { name: /^Start times every/ });
+		return this.panel("Interviews").getByRole("combobox", { name: /^Start times every/ });
 	}
 
 	get stageEmails() {
@@ -127,6 +128,14 @@ export class SettingsDialog {
 		return this.panel("Notifications").getByRole("switch", { name: "In-app notifications" });
 	}
 
+	/** The Notifications tab shows the in-app switch as `checked` and nothing to save. An app without that tab passes. */
+	async expectNotifications(checked) {
+		if (!(await this.tabNames()).includes("Notifications")) return;
+		await this.openTab("Notifications");
+		await expect(this.inAppSwitch).toBeChecked({ checked });
+		await expect(this.save("Notifications")).toBeDisabled();
+	}
+
 	/** Saves the open panel and waits for the answer. `method` is the end of the API method name. */
 	async saveAndWait(panelName, method) {
 		const answered = this.page.waitForResponse((response) => response.url().includes(method));
@@ -166,6 +175,8 @@ export class SettingsDialog {
 		await panel.getByRole("textbox", { name: `Name of step ${count + 1}` }).fill(name);
 		await panel.getByRole("button", { name: "Pick its stages" }).click();
 		for (const stage of stages) {
+			// Type the name, so the stage shows however many stages the site has.
+			await this.page.keyboard.type(stage);
 			await this.page.getByRole("option", { name: stage, exact: true }).click();
 		}
 		await this.page.keyboard.press("Escape");

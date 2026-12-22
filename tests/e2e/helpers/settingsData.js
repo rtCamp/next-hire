@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-/** The Next Hire Settings fields the General tab edits (SETTINGS_FIELDS in api/settings.py). */
+/** The Next Hire Settings fields the General, Jobs, Interviews and Offers tabs edit (SETTINGS_FIELDS in api/settings.py). */
 export const SETTINGS_FIELDS = [
 	"fresh_days",
 	"offer_expiry_days",
@@ -50,7 +50,7 @@ export const deskSettings = async (api) => ({
 	}),
 });
 
-// What an empty link or time shows in the General tab.
+// What an empty link or time shows in the Settings tabs.
 const EMPTY_TEXT = [
 	"Not set",
 	"No template",
@@ -87,39 +87,66 @@ export const expectedGeneral = ({ settings, hr }) => ({
 	feedback_reminder: hr ? Boolean(hr.send_interview_feedback_reminder) : null,
 });
 
-/** The General tab as it shows now, in the same shape as `expectedGeneral`. */
-export const shownGeneral = async (settings) => {
-	const panel = settings.panel("General");
-	const link = async (name) =>
+/**
+ * What the Settings tabs show now (General, Jobs, Interviews, Offers), in the same shape as
+ * `expectedGeneral`. It opens each tab in turn and ends on General. An app that no longer has the
+ * "Hiring manager role" field has nothing to show for it, so `expected` stands in for that one value.
+ */
+export const shownGeneral = async (settings, expected) => {
+	const link = async (panel, name) =>
 		noPlaceholder(await panel.getByRole("button", { name }).first().innerText());
-	const closed = await panel.getByRole("button", { name: /^Closed statuses/ }).innerText();
-	return {
+	const optionalSwitch = async (panel, name) => {
+		const toggle = panel.getByRole("switch", { name });
+		return (await toggle.count()) ? await toggle.isChecked() : null;
+	};
+
+	await settings.openTab("General");
+	const general = settings.panel("General");
+	const closed = await general.getByRole("button", { name: /^Closed statuses/ }).innerText();
+	const shown = {
 		fresh_days: await settings.newFor.inputValue(),
 		stage_email_mode: await settings.stageEmails.innerText(),
 		closed: Number(closed.match(/^(\d+) selected$/)?.[1] ?? 0),
-		offer_expiry_days: await settings.offerExpiry.inputValue(),
-		offer_reminder_template: await link(/^Offer reminder template/),
-		email_account: await link(/^Outgoing email account/),
-		default_rejection_reason: await link(/^Default rejection reason/),
+		email_account: await link(general, /^Outgoing email account/),
+		default_rejection_reason: await link(general, /^Default rejection reason/),
+	};
+
+	await settings.openTab("Jobs");
+	const jobs = settings.panel("Jobs");
+	const hasHiringRole = await jobs.getByRole("button", { name: /^Hiring manager role/ }).count();
+	Object.assign(shown, {
+		hiring_manager_role: hasHiringRole
+			? await link(jobs, /^Hiring manager role/)
+			: expected.hiring_manager_role,
+		default_pipeline_template: await link(jobs, /^Default pipeline template/),
+		assignment_stage: await link(jobs, /^Assignment stage/),
+		careers_site_url: await jobs
+			.getByRole("textbox", { name: /^Careers site URL/ })
+			.inputValue(),
+	});
+
+	await settings.openTab("Interviews");
+	const interviews = settings.panel("Interviews");
+	Object.assign(shown, {
 		interview_day_start: await settings.dayStarts.inputValue(),
 		interview_day_end: await settings.dayEnds.inputValue(),
 		slot_interval: await settings.slotInterval.innerText(),
-		hiring_manager_role: await link(/^Hiring manager role/),
-		default_pipeline_template: await link(/^Default pipeline template/),
-		assignment_stage: await link(/^Assignment stage/),
-		careers_site_url: await panel
-			.getByRole("textbox", { name: /^Careers site URL/ })
-			.inputValue(),
-		feedback_alerts: await panel.getByRole("switch", { name: "Feedback alerts" }).isChecked(),
-		interview_reminder: (await panel
-			.getByRole("switch", { name: "Interview reminder" })
-			.count())
-			? await panel.getByRole("switch", { name: "Interview reminder" }).isChecked()
-			: null,
-		feedback_reminder: (await panel.getByRole("switch", { name: "Feedback reminder" }).count())
-			? await panel.getByRole("switch", { name: "Feedback reminder" }).isChecked()
-			: null,
-	};
+		feedback_alerts: await interviews
+			.getByRole("switch", { name: "Feedback alerts" })
+			.isChecked(),
+		interview_reminder: await optionalSwitch(interviews, "Interview reminder"),
+		feedback_reminder: await optionalSwitch(interviews, "Feedback reminder"),
+	});
+
+	await settings.openTab("Offers");
+	const offers = settings.panel("Offers");
+	Object.assign(shown, {
+		offer_expiry_days: await settings.offerExpiry.inputValue(),
+		offer_reminder_template: await link(offers, /^Offer reminder template/),
+	});
+
+	await settings.openTab("General");
+	return shown;
 };
 
 /**
@@ -134,7 +161,8 @@ export const restoreSettings = async (api, original) => {
 };
 
 /** The tabs the dialog should list for a role, from what Desk lets it read (the order of AppSettings.vue). */
-export const expectedTabs = async (api) => {
+/** The tabs a role sees. `notifications` is false on an app that no longer has a Notifications tab. */
+export const expectedTabs = async (api, { notifications = true } = {}) => {
 	const reads = async (doctype) => {
 		const result = await api.callApi("/api/method/frappe.client.has_permission", {
 			params: { doctype, docname: "", perm_type: "read" },
@@ -146,8 +174,8 @@ export const expectedTabs = async (api) => {
 	const funnel = workspace && (await reads("Recruitment Funnel"));
 	return [
 		"Profile",
-		"Notifications",
-		...(workspace ? ["General"] : []),
+		...(notifications ? ["Notifications"] : []),
+		...(workspace ? ["General", "Jobs", "Interviews", "Offers"] : []),
 		...(stages ? ["Hiring stages"] : []),
 		...(funnel ? ["Recruitment funnel"] : []),
 		...(workspace ? ["Match scoring"] : []),

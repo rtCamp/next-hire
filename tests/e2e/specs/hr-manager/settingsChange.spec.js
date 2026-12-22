@@ -68,7 +68,7 @@ test.describe("HR Manager: Settings, changes that are put back", () => {
 		}
 	});
 
-	test("SET-10: General: Offer expiry empty, 1 and back to the original", async ({
+	test("SET-10: Offers: Offer expiry empty, 1 and back to the original", async ({
 		page,
 		api,
 		hiring,
@@ -77,21 +77,22 @@ test.describe("HR Manager: Settings, changes that are put back", () => {
 		const applicant = await hiring.createApplicant({ job: await hiring.createJob() });
 		const offer = await hiring.createOffer({ applicant, day: OLD_OFFER_DAY });
 		const { settings } = await openSettings(page);
+		await settings.openTab("Offers");
 
 		try {
 			// Empty: offers do not expire.
 			await settings.offerExpiry.fill("");
-			await settings.saveAndWait("General", SAVE);
+			await settings.saveAndWait("Offers", SAVE);
 			expect((await readSettings(api, ["offer_expiry_days"])).offer_expiry_days).toBeNull();
 			await expect.poll(() => offerExpiresIn(api, offer)).toBeNull();
 
 			// 1 day after the offer date, which was 300 days ago: 299 days over.
 			await settings.offerExpiry.fill("1");
-			await settings.saveAndWait("General", SAVE);
+			await settings.saveAndWait("Offers", SAVE);
 			await expect.poll(() => offerExpiresIn(api, offer)).toBe(OLD_OFFER_DAY + 1);
 
 			await settings.offerExpiry.fill(String(original.offer_expiry_days ?? ""));
-			await settings.saveAndWait("General", SAVE);
+			await settings.saveAndWait("Offers", SAVE);
 			expect(await readSettings(api, ["offer_expiry_days"])).toEqual(original);
 		} finally {
 			await restoreSettings(api, original);
@@ -133,13 +134,20 @@ test.describe("HR Manager: Settings, changes that are put back", () => {
 		const { settings } = await openSettings(page);
 
 		try {
+			// Each tab saves its own fields.
 			await settings.newFor.fill("3");
-			await settings.offerExpiry.fill("30");
 			await settings.saveAndWait("General", SAVE);
-			expect((await readSettings(api)).fresh_days).toBe(3);
+			await settings.openTab("Offers");
+			await settings.offerExpiry.fill("30");
+			await settings.saveAndWait("Offers", SAVE);
+			const changed = await readSettings(api);
+			expect(changed.fresh_days).toBe(3);
+			expect(changed.offer_expiry_days).toBe(30);
 
-			await settings.newFor.fill(String(original.fresh_days ?? ""));
 			await settings.offerExpiry.fill(String(original.offer_expiry_days ?? ""));
+			await settings.saveAndWait("Offers", SAVE);
+			await settings.openTab("General");
+			await settings.newFor.fill(String(original.fresh_days ?? ""));
 			await settings.saveAndWait("General", SAVE);
 			expect(await readSettings(api)).toEqual(original);
 			expect(await stageRowsOfDesk(api)).toEqual(stages);

@@ -30,7 +30,8 @@ What it sets up, and why:
 - Settings: New window 1 working day, offer expiry 7 days, a job offer reminder template and the
   default Rejection Reason E2E Reason, whose Email Template is E2E Rejection (Next Hire Settings
   and Rejection Reason), the stock HRMS feedback reminder template with the
-  hourly feedback reminder off, and the stock interview reminder on (HR Settings).
+  hourly feedback reminder off, and the stock interview reminder on (HR Settings). The Recruitment
+  Funnel gets a step for each stage after the first, as the QA site has steps and a new one has none.
 
 - Masters: the fixed records the suite reads (helpers/masters.js): branch, department, skills and
   questions, the designation, interview types, stages, the pipeline template, rejection reasons,
@@ -136,6 +137,10 @@ PEOPLE = (
 PERMISSIONS = (
 	# Stock gives the Interviewer none: the Candidates pages and the candidate link in Home need it.
 	("Job Applicant", "Interviewer", ("read", "write")),
+	# The QA site lets every user read a Job Opening and a Department (a Guest row, which a signed-in user
+	# also holds). Home shows the job of an interview to an Interviewer, so the rows are the same here.
+	("Job Opening", "Guest", ("read",)),
+	("Department", "Guest", ("read",)),
 	("Job Applicant", "HR User", ("delete",)),
 	("Skill", "Interviewer", ("read", "write", "create", "select")),
 	("Staffing Plan", "Interviewer", ("read", "write", "select")),
@@ -546,6 +551,14 @@ def hiring_settings():
 	hiring.offer_reminder_template = OFFER_REMINDER
 	hiring.default_rejection_reason = MASTER_REJECTION
 	hiring.save()
+
+	# The Recruitment Funnel starts empty on a new site, so the Dashboard funnel shows nothing. The QA site has
+	# steps, so the suite gets one per stage after the first (a candidate starts in the first, which is Applied).
+	funnel = frappe.get_doc("Recruitment Funnel")
+	if not funnel.steps:
+		for step, stage in zip(("Screened", "Interviewed", "Offered"), MASTER_STAGES[1:], strict=True):
+			funnel.append("steps", {"step_name": step, "stages": stage})
+		funnel.save()
 
 	# The hourly feedback reminder is off, as on the QA site: it would email a panel member the minute a
 	# test interview ends and make a later Remind click fail with "already reminded today".
