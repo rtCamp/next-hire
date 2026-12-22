@@ -6,6 +6,7 @@ from datetime import date
 from unittest.mock import patch
 
 import frappe
+from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 from frappe.tests import IntegrationTestCase
 from frappe.utils import flt
 
@@ -37,10 +38,13 @@ class TestOfferApproval(IntegrationTestCase):
 	Every change rolls back with the test."""
 
 	def setUp(self):
-		# Three users per test: past Frappe's limit of 60 new users a minute.
+		# Each test makes three users, Frappe allows 60 new users an hour.
 		conf = patch.dict(frappe.local.conf, {"throttle_user_limit": 1000})
 		conf.start()
 		self.addCleanup(conf.stop)
+		mail = patch("frappe.sendmail")
+		mail.start()
+		self.addCleanup(mail.stop)
 		job = frappe.db.get_value(JOB_OPENING, {"docstatus": 0, "designation": ["is", "set"]}, "name")
 		if not job:
 			self.skipTest("No Job Opening with a designation on this site")
@@ -253,8 +257,20 @@ class TestOfferApproval(IntegrationTestCase):
 		page = api.get_offer(self.offer.name)
 		self.assertTrue(page["approval"]["can_decide"])
 		self.assertEqual([step["state"] for step in page["approval"]["steps"]], ["Waiting", "Not asked"])
-		waiting = api.get_waiting_offers()
-		self.assertIn(self.offer.name, [row["name"] for row in waiting["rows"]])
+		row = frappe.get_all(
+			JOB_OFFER,
+			filters={"name": self.offer.name},
+			fields=[
+				"name",
+				"owner",
+				"job_applicant",
+				"docstatus",
+				offer_approval.STATUS_FIELD,
+				offer_approval.STEP_FIELD,
+				offer_approval.CHAIN_FIELD,
+			],
+		)
+		self.assertIn(self.offer.name, offer_approval.my_turns(offer_approval.with_logs(row)))
 
 	def test_working_days(self):
 		friday, monday = date(2026, 12, 11), date(2026, 12, 14)
@@ -552,7 +568,8 @@ class TestOfferApproval(IntegrationTestCase):
 		frappe.set_user(self.recruiter)
 		doc = self._reload()
 		doc.ctc = 1300000
-		doc.save(ignore_permissions=True)
+		# Frappe skips Version rows in tests, Activity reads them.
+		doc.save(ignore_permissions=True, ignore_version=False)
 		items = api.get_activity(self.offer.name)["items"]
 		changes = [item for item in items if item["kind"] == "change"]
 		self.assertTrue(changes)
@@ -696,3 +713,59 @@ class TestOfferApproval(IntegrationTestCase):
 		)
 		self.assertEqual([row.get("idx") for row in rows], [1, 2, 3])
 		self.assertEqual([row.get("value") for row in rows], ["A", "C", "D"])
+
+	def test_a_cancel_from_desk_reads_cancelled(self):
+		"""The status follows a plain cancel (Desk's Cancel), not only Next Hire's Withdraw."""
+		self._sent()
+		doc = self._reload()
+		doc.cancel()
+		doc = self._reload()
+		self.assertEqual((doc.docstatus, doc.status), (2, "Cancelled"))
+		self.assertEqual(doc.custom_nh_approval_log[-1].event, "Withdrawn")
+
+	def _hide_pay(self):
+		"""The CTC on a permission level the test users do not have (rolled back with the test)."""
+		frappe.set_user("Administrator")
+		make_property_setter(JOB_OFFER, "ctc", "permlevel", "1", "Int", validate_fields_for_doctype=False)
+		frappe.clear_cache(doctype=JOB_OFFER)
+
+		def show_pay():
+			frappe.db.delete(
+				"Property Setter", {"doc_type": JOB_OFFER, "field_name": "ctc", "property": "permlevel"}
+			)
+			frappe.clear_cache(doctype=JOB_OFFER)
+
+		self.addCleanup(show_pay)
+
+	def test_pay_is_left_out_for_a_user_who_cannot_see_it(self):
+		"""No CTC, break-up, card flag, list value or Activity change for a user without pay."""
+		frappe.set_user(self.recruiter)
+		doc = self._reload()
+		doc.ctc = 1300000
+		# Frappe skips Version rows in tests; Activity reads them.
+		doc.save(ignore_permissions=True, ignore_version=False)
+		self._hide_pay()
+		self._ask()
+		frappe.set_user(self.manager)
+		page = api.get_offer(self.offer.name)
+		self.assertFalse(page["can_see_pay"])
+		self.assertIsNone(page["offer"]["ctc"])
+		self.assertEqual(page["offer"]["ctc_breakup"], [])
+		# The letter prints the pay, so it is refused too.
+		with self.assertRaises(frappe.PermissionError):
+			api.get_offer_letter(self.offer.name)
+		changes = [item for item in api.get_activity(self.offer.name)["items"] if item["kind"] == "change"]
+		self.assertFalse(
+			any("Cost to Company" in field["label"] for change in changes for field in change["fields"])
+		)
+		frappe.set_user(self.recruiter)
+		rows = api.get_offers(search="NH Approval Test", sort="ctc", limit=100)["rows"]
+		row = next(row for row in rows if row["name"] == self.offer.name)
+		self.assertIsNone(row["ctc"])
+		self.assertIsNone(row["pay_range"])
+
+	def test_pay_shows_for_a_user_who_can_see_it(self):
+		frappe.set_user(self.recruiter)
+		page = api.get_offer(self.offer.name)
+		self.assertTrue(page["can_see_pay"])
+		self.assertEqual(page["offer"]["ctc"], 1200000)
