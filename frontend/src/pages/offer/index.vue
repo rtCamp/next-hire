@@ -68,6 +68,10 @@ const router = useRouter();
 const name = computed(() => String(route.params.name));
 const page = useCachedCall<OfferPage>(GET_OFFER, () => ({ name: name.value }));
 const tab = useQueryState<OfferTab>("tab", "overview", OFFER_TABS);
+watch(
+	() => page.data?.can_see_pay === false && tab.value === "letter",
+	(hidden) => hidden && (tab.value = "overview")
+);
 const detailsOpened = ref(false);
 watch(tab, (value) => value === "details" && (detailsOpened.value = true), { immediate: true });
 
@@ -91,7 +95,9 @@ const facts = computed(() => {
 	const o = offer.value;
 	if (!o) return [];
 	return [
-		{ label: "CTC", value: formatMoney(o.ctc, o.currency, o.number_format) },
+		...(page.data?.can_see_pay
+			? [{ label: "CTC", value: formatMoney(o.ctc, o.currency, o.number_format) }]
+			: []),
 		{ label: "Joining", value: o.date_of_joining ? shortDate(o.date_of_joining) : null },
 		{ label: "Valid till", value: o.offer_valid_till ? shortDate(o.offer_valid_till) : null },
 		{ label: "Owner", value: page.data?.owner?.full_name ?? o.owner },
@@ -337,7 +343,7 @@ async function revise() {
 
 const canSend = computed(() => {
 	const data = page.data;
-	if (!data?.can_email || !data.candidate) return false;
+	if (!data?.can_email || !data.candidate || !data.can_see_pay) return false;
 	return (
 		data.offer.docstatus === 1 &&
 		[JobOfferStatus.READY_TO_SEND, JobOfferStatus.AWAITING_RESPONSE].includes(
@@ -724,14 +730,14 @@ const verdict = computed(() => {
 				<TabList class="sticky top-0 z-20 bg-surface-base">
 					<TabTrigger value="overview" label="Overview" />
 					<TabTrigger value="details" label="Details" />
-					<TabTrigger value="letter" label="Offer letter" />
+					<TabTrigger v-if="page.data.can_see_pay" value="letter" label="Offer letter" />
 					<TabTrigger value="activity" label="Activity" />
 				</TabList>
 				<TabPanel value="overview" class="pt-4">
 					<div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
 						<div class="flex flex-col gap-4 lg:col-span-2">
 							<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-								<CompensationCard :page="page.data" />
+								<CompensationCard v-if="page.data.can_see_pay" :page="page.data" />
 								<SectionCard title="Candidate">
 									<template v-if="candidateRoute" #actions>
 										<Button
@@ -765,7 +771,7 @@ const verdict = computed(() => {
 							</div>
 						</div>
 						<div class="flex flex-col gap-4">
-							<SectionCard title="Offer letter">
+							<SectionCard v-if="page.data.can_see_pay" title="Offer letter">
 								<template #actions>
 									<Button
 										variant="ghost"
@@ -781,7 +787,7 @@ const verdict = computed(() => {
 						</div>
 					</div>
 				</TabPanel>
-				<TabPanel value="letter" class="pt-4">
+				<TabPanel v-if="page.data.can_see_pay" value="letter" class="pt-4">
 					<SectionCard title="Offer letter">
 						<template v-if="canSend" #actions>
 							<Button

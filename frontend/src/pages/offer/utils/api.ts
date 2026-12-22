@@ -121,6 +121,7 @@ export const OFFER_ACTIVITY_CATEGORIES: ActivityCategories = {
 export type OfferPage = {
   offer: OfferFields;
   owner: Person | null;
+  can_see_pay: boolean;
   candidate: {
     name: string;
     applicant_name: string;

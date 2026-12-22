@@ -6,6 +6,7 @@ from datetime import timedelta
 
 import frappe
 from frappe import _
+from frappe.model.utils.mask import mask_field_value
 from frappe.utils import cint, get_fullname, getdate, today
 
 from next_hire.utils import (
@@ -32,6 +33,7 @@ from next_hire.utils.constants import (
 	JOB_OFFER_ACCEPTED,
 	JOB_OFFER_AWAITING,
 	JOB_OFFER_CANCELLED,
+	JOB_OFFER_COMPONENT,
 	JOB_OFFER_DRAFT,
 	JOB_OFFER_READY,
 	JOB_OFFER_REJECTED,
@@ -91,6 +93,88 @@ PERSON_WAITING = "Waiting"
 PERSON_NOT_ASKED = "Not asked"
 PERSON_NOT_NEEDED = "Not needed"
 
+# Left out of Activity's field changes: the approval fields (their events show instead),
+# docstatus (the Submitted entry), amended_from (set by Revise, not edited) and the tables
+# HRMS rebuilds on every save (their leave policy and pay changes show).
+CHANGE_SKIPPED = (
+	approval.STATUS_FIELD,
+	approval.STEP_FIELD,
+	approval.CHAIN_FIELD,
+	approval.LOG_FIELD,
+	"docstatus",
+	"amended_from",
+	"leave_allocations",
+	"ctc_breakup",
+)
+
+
+HRMS_LETTER_FORMAT = "Job Offer Classic"
+
+PAY_FIELDS = ("base", "variable", "ctc", "gross")
+
+STATUS_CHOICES = [JOB_OFFER_READY, JOB_OFFER_AWAITING, JOB_OFFER_ACCEPTED, JOB_OFFER_REJECTED]
+
+CLOSED = (JOB_OFFER_ACCEPTED, JOB_OFFER_REJECTED, JOB_OFFER_CANCELLED)
+
+COLUMNS = {
+	"draft": (
+		[
+			["docstatus", "=", 0],
+			["status", "not in", (*CLOSED, JOB_OFFER_READY)],
+			[approval.STATUS_FIELD, "!=", OFFER_APPROVAL_APPROVED],
+		],
+		None,
+	),
+	"ready": (
+		[["docstatus", "<", DOCSTATUS_CANCELLED], ["status", "in", (JOB_OFFER_DRAFT, JOB_OFFER_READY)]],
+		[["status", "=", JOB_OFFER_READY], [approval.STATUS_FIELD, "=", OFFER_APPROVAL_APPROVED]],
+	),
+	"awaiting": ([["docstatus", "=", DOCSTATUS_SUBMITTED], ["status", "=", JOB_OFFER_AWAITING]], None),
+	"accepted": ([["docstatus", "<", DOCSTATUS_CANCELLED], ["status", "=", JOB_OFFER_ACCEPTED]], None),
+	"rejected": ([["docstatus", "<", DOCSTATUS_CANCELLED], ["status", "=", JOB_OFFER_REJECTED]], None),
+	"cancelled": ([], [["status", "=", JOB_OFFER_CANCELLED], ["docstatus", "=", DOCSTATUS_CANCELLED]]),
+}
+
+APPROVAL_FILTERS = {
+	"not_asked": [[approval.STATUS_FIELD, "is", "not set"]],
+	"waiting": [[approval.STATUS_FIELD, "=", OFFER_APPROVAL_WAITING]],
+	"sent_back": [[approval.STATUS_FIELD, "=", OFFER_APPROVAL_SENT_BACK]],
+	"approved": [[approval.STATUS_FIELD, "=", OFFER_APPROVAL_APPROVED]],
+}
+
+SORTS = {
+	"last_updated": "modified",
+	"offer_date": "offer_date",
+	"joining": "date_of_joining",
+	"ctc": "ctc",
+	"candidate": "applicant_name",
+}
+
+ORDERS = ("asc", "desc")
+
+LIST_FIELDS = [
+	"name",
+	"job_applicant",
+	"applicant_name",
+	"designation",
+	"department",
+	"status",
+	"docstatus",
+	"ctc",
+	"currency",
+	"offer_date",
+	"date_of_joining",
+	"owner",
+	"modified",
+	approval.STATUS_FIELD,
+	approval.STEP_FIELD,
+	approval.CHAIN_FIELD,
+]
+
+ACCEPTANCE_DAYS = 90
+
+SKIPPED_FILTER_FIELDS = (approval.CHAIN_FIELD,)
+
 
 def _get_offer(name: str):
 	doc = frappe.get_doc(JOB_OFFER, name)
@@ -104,13 +188,21 @@ def get_offer(name: str) -> dict:
 	"""Everything the Offer page shows: the offer, its candidate and job, the approval
 	chain with each step's people and decision, and the activity."""
 	doc = _get_offer(name)
-	offer = {field: doc.get(field) for field in OFFER_FIELDS}
+	masked = _masked_fields(JOB_OFFER)
+	see_pay = can_see_pay()
+	offer = {field: _value(doc.get(field), masked.get(field)) for field in OFFER_FIELDS}
+	if not see_pay:
+		offer.update(dict.fromkeys(PAY_FIELDS))
 	offer["reports_to_name"] = (
 		frappe.db.get_value(EMPLOYEE, doc.reports_to, "employee_name") if doc.reports_to else None
 	)
+	masked_rows = _masked_fields(JOB_OFFER_COMPONENT)
 	offer["ctc_breakup"] = [
-		{key: row.get(key) for key in ("fixed_components", "per_cycle", "yearly", "is_summary")}
-		for row in doc.get("ctc_breakup") or []
+		{
+			key: _value(row.get(key), masked_rows.get(key))
+			for key in ("fixed_components", "per_cycle", "yearly", "is_summary")
+		}
+		for row in (doc.get("ctc_breakup") or [] if see_pay else [])
 	]
 	offer["number_format"] = number_format(doc.currency)
 	offer["offer_terms"] = [
@@ -121,6 +213,7 @@ def get_offer(name: str) -> dict:
 	return {
 		"offer": offer,
 		"owner": user_info([doc.owner]).get(doc.owner),
+		"can_see_pay": see_pay,
 		"candidate": _candidate(doc),
 		"job": _job(doc),
 		"approval": _approval(doc) if enabled else None,
@@ -145,7 +238,7 @@ def get_offer(name: str) -> dict:
 
 
 def _candidate(doc) -> dict | None:
-	"""The Candidate card, as on the design. Interviews follow the user's own access."""
+	"""The Candidate card's facts. Interviews follow the user's own access."""
 	if not doc.job_applicant:
 		return None
 	row = frappe.db.get_value(
@@ -331,20 +424,6 @@ def get_activity(name: str, limit: int = 50, kinds: str | list | None = None) ->
 	return {"items": items, "people": user_info(item["by"] for item in items)}
 
 
-# Fields whose changes Activity shows as their own events, or that are noise.
-CHANGE_SKIPPED = (
-	approval.STATUS_FIELD,
-	approval.STEP_FIELD,
-	approval.CHAIN_FIELD,
-	approval.LOG_FIELD,
-	"docstatus",
-	"amended_from",
-	# Tables HRMS rebuilds on every save from the leave policy and the pay, which show.
-	"leave_allocations",
-	"ctc_breakup",
-)
-
-
 def _change_items(doc, limit: int) -> list[dict]:
 	"""Each save of the offer, from Desk's Version history: who changed which fields from
 	what to what, and how many rows of each table. Fields the user may not read (their
@@ -352,6 +431,8 @@ def _change_items(doc, limit: int) -> list[dict]:
 	reads the level 0 fields, as on the page."""
 	meta = frappe.get_meta(JOB_OFFER)
 	levels = {0, *meta.get_permlevel_access("read")}
+	masked = _masked_fields(JOB_OFFER)
+	see_pay = can_see_pay()
 	items = []
 	for version in frappe.get_all(
 		VERSION,
@@ -365,6 +446,8 @@ def _change_items(doc, limit: int) -> list[dict]:
 		for fieldname, old, new in data.get("changed") or []:
 			df = meta.get_field(fieldname)
 			if not df or df.hidden or fieldname in CHANGE_SKIPPED or df.permlevel not in levels:
+				continue
+			if fieldname in masked or (fieldname in PAY_FIELDS and not see_pay):
 				continue
 			old, new = _shown(df, old), _shown(df, new)
 			if old != new:
@@ -393,6 +476,25 @@ def _change_items(doc, limit: int) -> list[dict]:
 	return items
 
 
+def can_see_pay() -> bool:
+	"""The user may see the offer's pay: the CTC field's permission level, and not masked
+	by Role Permissions. Approvers read level 0, as on the page."""
+	df = frappe.get_meta(JOB_OFFER).get_field("ctc")
+	if not df:
+		return False
+	levels = {0, *frappe.get_meta(JOB_OFFER).get_permlevel_access("read")}
+	return df.permlevel in levels and "ctc" not in _masked_fields(JOB_OFFER)
+
+
+def _masked_fields(doctype: str) -> dict:
+	"""The fields the user sees masked (Role Permissions' Mask), by name, as Desk masks them."""
+	return {df.fieldname: df for df in frappe.get_meta(doctype).get_masked_fields()}
+
+
+def _value(value, masked_df=None):
+	return mask_field_value(masked_df, value) if masked_df else value
+
+
 def _shown(df, value) -> str | None:
 	"""A changed value as Desk's timeline shows it: Version keeps amounts and dates already
 	formatted, so only a check box becomes Yes or No."""
@@ -401,10 +503,6 @@ def _shown(df, value) -> str | None:
 	if df.fieldtype == "Check" and str(value) in ("0", "1"):
 		return _("Yes") if cint(value) else _("No")
 	return str(value)
-
-
-# The letter HRMS emails when an offer names no print format (Email Offer Letter in Desk).
-HRMS_LETTER_FORMAT = "Job Offer Classic"
 
 
 def letter_format(doc) -> str:
@@ -416,6 +514,15 @@ def letter_format(doc) -> str:
 	if frappe.db.exists("Print Format", HRMS_LETTER_FORMAT):
 		return HRMS_LETTER_FORMAT
 	return frappe.get_meta(JOB_OFFER).default_print_format or "Standard"
+
+
+def _letter_offer(name: str):
+	"""The offer, for its letter: the letter prints the pay, so it is only for those who
+	may see it."""
+	doc = _get_offer(name)
+	if not can_see_pay():
+		frappe.throw(_("You cannot see this offer's pay, so not its letter either"), frappe.PermissionError)
+	return doc
 
 
 def _render_letter(doc, as_pdf: bool = False):
@@ -439,7 +546,7 @@ def _render_letter(doc, as_pdf: bool = False):
 @frappe.whitelist(methods=["GET"])
 def get_offer_letter(name: str) -> dict:
 	"""The offer letter as HTML, for the preview: the offer in its print format."""
-	doc = _get_offer(name)
+	doc = _letter_offer(name)
 	try:
 		html = _render_letter(doc)
 	except frappe.PermissionError as error:
@@ -461,13 +568,10 @@ def get_offer_letter(name: str) -> dict:
 @frappe.whitelist(methods=["GET"])
 def download_offer_letter(name: str) -> None:
 	"""The offer letter as a PDF download."""
-	doc = _get_offer(name)
+	doc = _letter_offer(name)
 	frappe.local.response.filename = f"Offer letter - {doc.applicant_name or doc.name}.pdf"
 	frappe.local.response.filecontent = _render_letter(doc, as_pdf=True)
 	frappe.local.response.type = "pdf"
-
-
-STATUS_CHOICES = [JOB_OFFER_READY, JOB_OFFER_AWAITING, JOB_OFFER_ACCEPTED, JOB_OFFER_REJECTED]
 
 
 @frappe.whitelist(methods=["POST"])
@@ -511,13 +615,11 @@ def withdraw_offer(name: str, reason: str | None = None) -> dict:
 	if not _can_withdraw(doc):
 		frappe.throw(_("This offer cannot be withdrawn"), frappe.PermissionError)
 	emailed = doc.docstatus == DOCSTATUS_SUBMITTED and doc.status == JOB_OFFER_AWAITING
-	# The approval log entry is written by the Job Offer on_cancel / on_discard events.
 	doc.flags.nh_withdraw_reason = reason
 	if doc.docstatus == DOCSTATUS_SUBMITTED:
 		doc.cancel()
 	else:
 		doc.discard()
-	doc.db_set("status", JOB_OFFER_CANCELLED)
 	return {"emailed": emailed}
 
 
@@ -531,7 +633,6 @@ def revise_offer(name: str) -> str:
 	if doc.docstatus == DOCSTATUS_SUBMITTED:
 		doc.flags.nh_revising = True
 		doc.cancel()
-		doc.db_set("status", JOB_OFFER_CANCELLED)
 	revision = frappe.copy_doc(doc)
 	# copy_doc keeps the cancelled original's docstatus.
 	revision.docstatus = 0
@@ -561,9 +662,7 @@ def send_back(name: str, note: str | None = None) -> None:
 @frappe.whitelist(methods=["POST"])
 def submit_offer(name: str) -> None:
 	"""Submit the offer as Desk's Submit does. With approval on, only an approved offer."""
-	doc = frappe.get_doc(JOB_OFFER, name)
-	doc.check_permission("submit")
-	doc.submit()
+	frappe.get_doc(JOB_OFFER, name).submit()
 
 
 @frappe.whitelist(methods=["GET"])
@@ -611,62 +710,6 @@ def get_waiting_offers(limit: int = 5) -> dict:
 		)
 	mine.sort(key=lambda row: str(row["since"]))
 	return {"total": len(mine), "rows": mine[: page_size(limit, 20)]}
-
-
-# The board's columns as (filters, or_filters). An approved draft counts as Ready to Send.
-CLOSED = (JOB_OFFER_ACCEPTED, JOB_OFFER_REJECTED, JOB_OFFER_CANCELLED)
-COLUMNS = {
-	"draft": (
-		[
-			["docstatus", "=", 0],
-			["status", "not in", (*CLOSED, JOB_OFFER_READY)],
-			[approval.STATUS_FIELD, "!=", OFFER_APPROVAL_APPROVED],
-		],
-		None,
-	),
-	"ready": (
-		[["docstatus", "<", DOCSTATUS_CANCELLED], ["status", "in", (JOB_OFFER_DRAFT, JOB_OFFER_READY)]],
-		[["status", "=", JOB_OFFER_READY], [approval.STATUS_FIELD, "=", OFFER_APPROVAL_APPROVED]],
-	),
-	"awaiting": ([["docstatus", "=", DOCSTATUS_SUBMITTED], ["status", "=", JOB_OFFER_AWAITING]], None),
-	"accepted": ([["docstatus", "<", DOCSTATUS_CANCELLED], ["status", "=", JOB_OFFER_ACCEPTED]], None),
-	"rejected": ([["docstatus", "<", DOCSTATUS_CANCELLED], ["status", "=", JOB_OFFER_REJECTED]], None),
-	"cancelled": ([], [["status", "=", JOB_OFFER_CANCELLED], ["docstatus", "=", DOCSTATUS_CANCELLED]]),
-}
-APPROVAL_FILTERS = {
-	"not_asked": [[approval.STATUS_FIELD, "is", "not set"]],
-	"waiting": [[approval.STATUS_FIELD, "=", OFFER_APPROVAL_WAITING]],
-	"sent_back": [[approval.STATUS_FIELD, "=", OFFER_APPROVAL_SENT_BACK]],
-	"approved": [[approval.STATUS_FIELD, "=", OFFER_APPROVAL_APPROVED]],
-}
-SORTS = {
-	"last_updated": "modified",
-	"offer_date": "offer_date",
-	"joining": "date_of_joining",
-	"ctc": "ctc",
-	"candidate": "applicant_name",
-}
-ORDERS = ("asc", "desc")
-LIST_FIELDS = [
-	"name",
-	"job_applicant",
-	"applicant_name",
-	"designation",
-	"department",
-	"status",
-	"docstatus",
-	"ctc",
-	"currency",
-	"offer_date",
-	"date_of_joining",
-	"owner",
-	"modified",
-	approval.STATUS_FIELD,
-	approval.STEP_FIELD,
-	approval.CHAIN_FIELD,
-]
-ACCEPTANCE_DAYS = 90
-SKIPPED_FILTER_FIELDS = (approval.CHAIN_FIELD,)
 
 
 def _list_filters(
@@ -739,6 +782,8 @@ def offer_page(
 	"""One page of the list, as `get_offers` and Export read it."""
 	if sort not in SORTS or order not in ORDERS:
 		frappe.throw(_("Unknown sort"))
+	if sort == "ctc" and not can_see_pay():
+		sort = "last_updated"
 	filters, or_filters = _list_filters(column, search, department, designation, approval_status, conditions)
 	rows = frappe.get_list(
 		JOB_OFFER,
@@ -809,10 +854,10 @@ def _list_rows(rows: list) -> list[dict]:
 	enabled = approval.enabled()
 	waiting_rows = [row for row in rows if row.get(approval.STATUS_FIELD) == OFFER_APPROVAL_WAITING]
 	turns = approval.my_turns(approval.with_logs(waiting_rows)) if enabled else set()
+	see_pay = can_see_pay()
 	result = []
 	for row in rows:
 		job = jobs.get(row.job_applicant) or {}
-		# The column first, as the board's filters count it, whether approval is on or not.
 		column = _column_of(row)
 		if not enabled:
 			row[approval.STATUS_FIELD] = None
@@ -832,7 +877,7 @@ def _list_rows(rows: list) -> list[dict]:
 				"approval_status": row.get(approval.STATUS_FIELD) or None,
 				"waiting_step": steps[step - 1].get("step_name") if 1 <= step <= len(steps) else None,
 				"my_turn": waiting and row.name in turns,
-				"ctc": row.ctc,
+				"ctc": row.ctc if see_pay else None,
 				"currency": row.currency,
 				"number_format": number_format(row.currency),
 				"offer_date": row.offer_date,
@@ -840,7 +885,7 @@ def _list_rows(rows: list) -> list[dict]:
 				"modified": row.modified,
 				"owner": owners.get(row.owner) or {"user": row.owner, "full_name": row.owner, "image": None},
 				"job": job.get("job_title"),
-				"pay_range": job.get("range"),
+				"pay_range": job.get("range") if see_pay else None,
 			}
 		)
 	return result
