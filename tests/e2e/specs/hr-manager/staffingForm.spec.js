@@ -117,6 +117,10 @@ test.describe("HR Manager: Staffing plan form", () => {
 
 			await dialog.cancelPlanButton.click();
 			await dialog.cancelIt.click();
+			// The plan is opened again only after Desk has it cancelled: docstatus 2.
+			await expect
+				.poll(async () => (await api.getDocument("Staffing Plan", plan.name)).docstatus)
+				.toBe(2);
 			await staffing.openByLink(plan.name);
 			await expect(dialog.root.getByText("Cancelled", { exact: true })).toBeVisible();
 			await expect(dialog.cancelPlanButton).toHaveCount(0);

@@ -56,9 +56,8 @@ export class DashboardPage {
 
 		this.heading = page.getByRole("heading", { name: "Recruitment reports", level: 1 });
 		this.subtitle = page.getByText(/reports on one screen/);
-		this.rangeButton = page.getByRole("button", {
-			name: /^Last (30 days|90 days|12 months)$/,
-		});
+		// The button is named "Date range" and its text is the range ("Last 30 days").
+		this.rangeButton = page.getByRole("button", { name: "Date range", exact: true });
 		this.tilesGrid = page.locator("div.grid[aria-busy]").first();
 		this.busy = page.locator('[aria-busy="true"]');
 		this.pipeline = new DashboardPipeline(page, this.card("Job Pipeline"));

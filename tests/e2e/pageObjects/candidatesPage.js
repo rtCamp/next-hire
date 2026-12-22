@@ -120,8 +120,10 @@ export class CandidatesPage {
 
 	/** The names of the rows drawn, top to bottom. */
 	names() {
+		// A row has two links to the candidate: the row's own (named by aria-label) and the one in the name
+		// cell (named by its text). Only the first has an aria-label, so it counts once per row.
 		return this.rowLinks.evaluateAll((links) =>
-			links.map((link) => link.getAttribute("aria-label"))
+			links.map((link) => link.getAttribute("aria-label")).filter(Boolean)
 		);
 	}
 

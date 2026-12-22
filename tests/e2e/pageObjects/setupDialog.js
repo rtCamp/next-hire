@@ -57,11 +57,16 @@ export class SetupDialog {
 			await this.editor(/^Response/).fill("E2E body");
 		}
 		if (entity.key === "interview-type") {
-			// A new site asks for an Expected Skillset: one row is enough. The form can reload and wipe it (see
-			// submitChange), so a row is added only when the table is empty.
+			// A new site asks for an Expected Skillset: one row with a skill. The form can reload and wipe it (see
+			// submitChange), so a row is added only when the table is empty, and a skill picked only when it is not set.
 			const skills = this.root.getByRole("group", { name: /^Expected Skillset/ });
 			if (await skills.getByText("No rows yet").isVisible()) {
 				await skills.getByRole("button", { name: "Add row", exact: true }).click();
+			}
+			const skill = skills.getByRole("button", { name: "Not set", exact: true });
+			if (await skill.isVisible()) {
+				await skill.click({ timeout: 3000 });
+				await this.page.getByRole("option").first().click({ timeout: 3000 });
 			}
 		}
 		if (entity.key === "pipeline-template") {

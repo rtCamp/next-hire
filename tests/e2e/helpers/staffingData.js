@@ -22,12 +22,13 @@ const PLAN_FIELDS = [
 const STATES = ["Draft", "Submitted", "Cancelled"];
 
 /**
- * A Designation the Vacancies row picker lists. This site's Designation search hides the ones
- * whose `custom_enabled` is off, so it is set. A site without that field ignores it.
+ * A Designation the Vacancies row picker lists. The Designation search hides the ones whose `enabled`
+ * (or, on an older site, `custom_enabled`) is off, so both are set. A site without a field ignores it.
  */
 export const createDesignation = async ({ seed, api }, label = "Plan designation") => {
 	const { doc, role } = await createAsFirstAllowed(api, "Designation", {
 		designation_name: uniqueName(label),
+		enabled: 1,
 		custom_enabled: 1,
 	});
 	seed.track("Designation", doc.name, role, doc.creation);
