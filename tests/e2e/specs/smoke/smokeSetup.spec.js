@@ -26,8 +26,13 @@ const EDITS = {
 	"interview-type": {
 		id: "SM-13",
 		value: "E2E smoke edit",
-		edit: (dialog, value) => dialog.textbox(/^Description/).fill(value),
-		check: (dialog, value) => expect(dialog.textbox(/^Description/)).toHaveValue(value),
+		// The Expected Skillset rows have a Description box too. The form's own comes after the tables.
+		edit: (dialog, value) =>
+			dialog
+				.textbox(/^Description/)
+				.last()
+				.fill(value),
+		check: (dialog, value) => expect(dialog.textbox(/^Description/).last()).toHaveValue(value),
 	},
 	"interview-question": {
 		id: "SM-14",
