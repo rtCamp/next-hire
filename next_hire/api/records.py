@@ -12,6 +12,7 @@ document, so permissions, permission levels, validation and other apps' hooks ap
 
 import frappe
 from frappe import _
+from frappe.model.utils.mask import mask_field_value
 from frappe.utils import cint
 
 from next_hire.utils import (
@@ -232,6 +233,8 @@ def get_record_form(doctype: str, name: str | None = None, defaults: str | dict 
 			]
 		else:
 			values[fieldname] = _form_value(field, doc.get(fieldname))
+	if name:
+		_mask(meta, fields, values)
 	draft = not name or doc.docstatus == 0
 	editable_after_submit = doc.docstatus == DOCSTATUS_SUBMITTED and any(
 		not field["read_only"]
@@ -243,9 +246,7 @@ def get_record_form(doctype: str, name: str | None = None, defaults: str | dict 
 		"fields": fields,
 		"values": values,
 		"needs_name": not name and (meta.autoname or "").lower() == "prompt",
-		"hide_empty_read_only": bool(
-			frappe.db.get_single_value("System Settings", "hide_empty_read_only_fields")
-		),
+		"hide_empty_read_only": bool(frappe.get_system_settings("hide_empty_read_only_fields")),
 		# A submitted or cancelled record is read only, as in Desk.
 		"can_write": (draft or editable_after_submit)
 		and (bool(doc.has_permission("write")) if name else True),
@@ -414,6 +415,29 @@ def _check_required_cells(field: dict, rows: list[dict]) -> None:
 					_("{0}: {1} is required in row {2}").format(_(field["label"]), column["label"], index),
 					frappe.MandatoryError,
 				)
+
+
+def _mask(meta, fields: list[dict], values: dict) -> None:
+	"""As in Desk, mask fields restricted by the user's Role Permissions in the record and its child tables, preventing edits"""
+	masked = {df.fieldname: df for df in meta.get_masked_fields()}
+	for field in fields:
+		fieldname = field.get("fieldname")
+		if fieldname in masked:
+			field["read_only"] = True
+			values[fieldname] = mask_field_value(masked[fieldname], values.get(fieldname))
+		if field["fieldtype"] not in TABLE_TYPES or not fieldname:
+			continue
+		child = {
+			df.fieldname: df
+			for df in frappe.get_meta(field["options"]).get_masked_fields(parenttype=meta.name)
+		}
+		for column in field.get("columns") or []:
+			if column["fieldname"] in child:
+				column["read_only"] = True
+		for row in values.get(fieldname) or []:
+			for column, df in child.items():
+				if column in row:
+					row[column] = mask_field_value(df, row[column])
 
 
 def _form_value(field: dict, value):
