@@ -56,6 +56,14 @@ export class SetupDialog {
 			await this.textbox(/^Subject \(required\)/).fill(`${name} subject`);
 			await this.editor(/^Response/).fill("E2E body");
 		}
+		if (entity.key === "interview-type") {
+			// A new site asks for an Expected Skillset: one row is enough. The form can reload and wipe it (see
+			// submitChange), so a row is added only when the table is empty.
+			const skills = this.root.getByRole("group", { name: /^Expected Skillset/ });
+			if (await skills.getByText("No rows yet").isVisible()) {
+				await skills.getByRole("button", { name: "Add row", exact: true }).click();
+			}
+		}
 		if (entity.key === "pipeline-template") {
 			await this.pickStage(stage);
 		}
@@ -93,9 +101,15 @@ export class SetupDialog {
 
 	/** Adds a stage row to a pipeline template and picks the stage by its name. */
 	async pickStage(stage) {
-		await this.root.getByRole("button", { name: "Add stage", exact: true }).click();
-		await this.root.getByRole("button", { name: "Pick a stage" }).click();
+		// This runs again when the form reloads and wipes the change (see submitChange): add a row only when none is there.
+		// The Stage picker is the button named "Stage" in the stage panel; the row on the left also says "Pick a stage".
+		const picker = this.root.getByRole("button", { name: "Stage", exact: true });
+		if (!(await picker.isVisible())) {
+			await this.root.getByRole("button", { name: "Add stage", exact: true }).click();
+		}
+		await picker.click({ timeout: 3000 });
 		await this.page.keyboard.type(stage);
-		await this.page.getByRole("option", { name: stage }).click();
+		// A short timeout, so a picker the reload closed fails fast and submitChange starts again.
+		await this.page.getByRole("option", { name: stage }).click({ timeout: 3000 });
 	}
 }
