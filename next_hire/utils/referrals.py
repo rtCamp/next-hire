@@ -1,15 +1,5 @@
-"""Employee Referral records for candidates who apply through a referral link.
-
-A referral link (Next Hire's Referral link on the job, read by the careers site) makes
-the application Source = Employee Referral with the referring employee in Source Name.
-When such a Job Applicant is created, this creates the HRMS Employee Referral for it,
-filled from the application, and links it (`employee_referral`), so the referral shows in
-HRMS's own lists and reports. HRMS then keeps the referral's status in step with the
-applicant's.
-
-The referral stays a draft: anyone can apply with any employee in the link, so HR
-confirms the employee really referred the candidate, and submits it, before the
-referral bonus counts.
+"""Creates a draft HRMS Employee Referral for a referred applicant. It stays a draft because anyone
+can put any employee in the link; HR confirms and submits it.
 """
 
 import frappe

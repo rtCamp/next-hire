@@ -166,9 +166,8 @@ def export_list(
 	file_format: str = "csv",
 	page: str | None = None,
 ) -> dict:
-	"""Returns the file of a short list (`csv`, or `content` in base64), the kept file of
-	the same export (`file_url`), or `running` with the `id` to poll `get_export` with.
-	`page` is the list's URL, which the notification of a background export opens."""
+	"""Export a list. Returns the file, or `running` with the `id` to poll `get_export`. `page` is
+	the URL the notification opens."""
 	spec = _get_list(list_name)
 	params = _parse_params(spec, params)
 	fields = _parse_fields(spec, fields)

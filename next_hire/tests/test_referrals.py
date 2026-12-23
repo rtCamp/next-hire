@@ -1,6 +1,3 @@
-# Run on a test site (the tests create applicants and referrals, rolled back after each):
-#   bench --site <test-site> run-tests --module next_hire.tests.test_referrals
-
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import today

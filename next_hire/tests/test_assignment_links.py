@@ -1,6 +1,3 @@
-# Run every test in this file:
-#   bench --site <test-site> run-tests --module next_hire.tests.test_assignment_links
-
 import frappe
 from frappe.tests import IntegrationTestCase
 

@@ -71,7 +71,6 @@ INTERVIEW_TYPE = "Interview Type"
 INTERVIEW_TYPE_PANEL = "Interviewer"
 SCHEDULER_LINK = "custom_nh_scheduler_link"
 
-# Next Hire's own doctypes.
 NEXT_HIRE_SETTINGS = "Next Hire Settings"
 INTERVIEW_STAGE = "Interview Stage"
 REJECTION_REASON = "Rejection Reason"
@@ -162,14 +161,11 @@ INTERVIEW_PENDING = "Pending"
 # An interview in these states still waits for a decision.
 INTERVIEW_UNDECIDED = (INTERVIEW_PENDING, "Under Review")
 
-# Where an interview happens, kept on its Event (`custom_nh_meeting_type`): the
-# providers frappe_appointment has (Google Meet, Zoom, Custom as Other link: Teams or
-# any other tool). HR pastes the link for each; Next Hire creates none. It is kept in
-# the Event's location.
+# Where an interview happens (Event `custom_nh_meeting_type`).
 MEETING_TYPES = ("google_meet", "zoom", "link")
 
-# frappe_appointment, the optional open-source app for candidate self-booking and Zoom
-# (`next_hire/integrations/frappe_appointment.py`). Next Hire works without it.
+# Optional app for candidate self-booking and Zoom
+# (`next_hire/utils/integrations/frappe_appointment.py`).
 FRAPPE_APPOINTMENT = "frappe_appointment"
 APPOINTMENT_GROUP = "Appointment Group"
 APPOINTMENT_SETTINGS = "Appointment Settings"
@@ -185,8 +181,8 @@ JOB_APPLICANT_OPEN = "Open"
 JOB_APPLICANT_HIRED = "Accepted"
 JOB_APPLICANT_REJECTED = "Rejected"
 JOB_APPLICANT_HOLD = "Hold"
-# Always closed statuses: HRMS sets them on hiring and on a rejected offer, so Next Hire
-# Settings shows them ticked and keeps them in `closed_statuses`.
+# HRMS sets these on hiring and on a rejected offer. Not stored in Next Hire Settings:
+# `closed_statuses()` adds them.
 ALWAYS_CLOSED_STATUSES = (JOB_APPLICANT_HIRED, JOB_APPLICANT_REJECTED)
 TODO_OPEN = "Open"
 LEAVE_APPROVED = "Approved"

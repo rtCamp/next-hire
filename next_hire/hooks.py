@@ -209,20 +209,20 @@ scheduler_events = {
 # Next Hire extension points
 # --------------------------
 
-# Functions that score how well a candidate matches their job. See next_hire/matching.py.
-# `ai_match` scores nothing until AI Match is on in Next Hire Settings (next_hire/ai.py).
+# Functions that score how well a candidate matches their job. See next_hire/utils/matching.py.
+# `ai_match` scores nothing until scoring with AI is on in Next Hire Settings (next_hire/utils/ai.py).
 next_hire_match_providers = ["next_hire.utils.matching.skill_match", "next_hire.utils.ai.ai_match"]
 
 # Functions called with (text, file_url) that read Add candidate fields from a resume:
-# return {"values": {...}, "check": [...]} or a dict of values. See next_hire/resume.py.
+# return {"values": {...}, "check": [...]} or a dict of values. See next_hire/utils/resume.py.
 # next_hire_resume_parsers = ["my_app.recruiting.parse_resume"]
 
 # Functions called with (applicant, from_stage, to_stage) after a stage change.
-# See next_hire/pipeline.py.
+# See next_hire/utils/pipeline.py.
 # next_hire_stage_changed = ["my_app.recruiting.on_stage_changed"]
 
 # Functions called with (applicant, stage_row, context) that return extra values for
-# the stage and reminder email templates. See next_hire/pipeline.py.
+# the stage and reminder email templates. See next_hire/utils/pipeline.py.
 # next_hire_email_context = ["my_app.recruiting.email_context"]
 
 # Functions called with (interview name, booking link) that return the candidate's own
@@ -231,7 +231,7 @@ next_hire_match_providers = ["next_hire.utils.matching.skill_match", "next_hire.
 # next_hire_booking_link = ["my_app.recruiting.booking_link"]
 
 # Functions called with (email_template, context) that return `sender` and
-# `send_after` for an email Next Hire sends. See next_hire/email.py.
+# `send_after` for an email Next Hire sends. See next_hire/utils/email.py.
 # next_hire_email_options = ["my_app.recruiting.email_options"]
 
 # scheduler_events = {

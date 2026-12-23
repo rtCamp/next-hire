@@ -1,6 +1,3 @@
-# Run every test in this file, on a test site (the tests create users):
-#   bench --site <test-site> run-tests --module next_hire.tests.test_pages
-
 from datetime import date, datetime, timedelta
 from unittest.mock import patch
 

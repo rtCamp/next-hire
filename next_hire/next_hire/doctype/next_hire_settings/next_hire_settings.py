@@ -18,7 +18,7 @@ from next_hire.utils.constants import (
 	SYSTEM_MANAGER,
 )
 
-# Match scoring fields whose change scores every candidate again (`on_update`).
+# Fields whose change scores the candidates of open jobs again.
 AI_MATCH_FIELDS = (
 	"ai_match",
 	"ai_provider",
@@ -67,11 +67,7 @@ class NextHireSettings(Document):
 			frappe.throw(_("Add at least one step to the offer approval chain before turning approval on"))
 
 	def validate_ai_match(self):
-		"""An OpenAI-compatible API has an http or https address, kept without a trailing
-		slash. A model (and, for Anthropic, an API key) is set while scoring with AI is on.
-		The weight is above 0 (`calculate_match` reads 0 as 1). Max Tokens is within the
-		API's limit (empty or 0 uses `ai.DEFAULT_MAX_TOKENS`). Each field sent is one that
-		may be sent (`ai.sendable_fields`)."""
+		"""A weight of 0 becomes 1: `calculate_match` reads 0 as 1."""
 		from next_hire.utils.ai import MAX_TOKENS_LIMIT, SETTINGS_FIELDS, field_list, sendable_fields
 
 		self.ai_provider = self.ai_provider or AI_PROVIDER_ANTHROPIC
@@ -119,10 +115,8 @@ class NextHireSettings(Document):
 			)
 
 	def rematch_on_ai_change(self):
-		"""Score every candidate again when scoring with AI is turned on or off, or its API,
-		model, weight or fields sent change. Cached answers make a weight change cheap; a new
-		model or new fields call the API once per candidate of an open job. Closed jobs are
-		left out: scoring with AI does not score them, so their candidates keep their match."""
+		"""Score candidates again when an AI setting changes. Closed jobs are left out: AI does not
+		score them."""
 		from next_hire.utils.ai import resume_pause
 		from next_hire.utils.resume import enqueue_rematch_open_jobs
 
@@ -135,7 +129,6 @@ class NextHireSettings(Document):
 			self.flags.rescored = True
 
 	def validate_assignment_status(self):
-		"""The assignment status is one of the site's Job Applicant statuses."""
 		self.assignment_status = (self.assignment_status or "").strip() or None
 		if not self.assignment_status:
 			return
@@ -172,7 +165,6 @@ class NextHireSettings(Document):
 		)
 
 	def validate_scheduling_hours(self):
-		"""The scheduling day ends after it starts, with room for one start time."""
 		if not (self.interview_day_start and self.interview_day_end):
 			return
 		start, end = get_time(self.interview_day_start), get_time(self.interview_day_end)
@@ -192,8 +184,6 @@ class NextHireSettings(Document):
 			)
 
 	def validate_careers_site(self):
-		"""The careers site is an http or https address, stored without a trailing slash.
-		The job path starts with a slash."""
 		url = (self.careers_site_url or "").strip().rstrip("/")
 		if url and not validate_url(url, valid_schemes=["http", "https"]):
 			frappe.throw(_("Careers Site URL must start with http:// or https://"))

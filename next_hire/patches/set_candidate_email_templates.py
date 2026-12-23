@@ -5,11 +5,9 @@ from next_hire.utils.interview_email import DEFAULT_TEMPLATES, default_template
 
 
 def execute():
-	"""The candidate's interview emails: make each default Email Template that is
-	missing, and set it in its Next Hire Settings field when that field is empty. A field
-	already set keeps its template, and an existing template keeps its text. Install runs
-	this too (`setup.after_install`), since an install marks patches done without running
-	them: without a template, a candidate gets no email about an interview HR schedules."""
+	"""Create the missing default interview Email Templates and set them where the setting is empty.
+	Install runs this too (`install.after_install`), since it marks patches done without running
+	them."""
 	for field in DEFAULT_TEMPLATES:
 		template = default_template(field)
 		if not frappe.db.exists(EMAIL_TEMPLATE, template["name"]):

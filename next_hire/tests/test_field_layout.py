@@ -1,6 +1,3 @@
-# Run on a test site (the tests create users and layouts):
-#   bench --site <test-site> run-tests --module next_hire.tests.test_field_layout
-
 import json
 
 import frappe

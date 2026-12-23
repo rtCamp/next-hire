@@ -68,10 +68,8 @@ def after_install():
 
 
 def fill_required_skills():
-	"""Required skills for jobs that have none: their designation's skills. Rows are
-	written to the child table directly, since the patch runs before the custom field
-	exists. Run once (the patch, `after_install`), not on every migrate: a job whose
-	skills HR removed would get them back."""
+	"""Give jobs without required skills their designation's. Writes child rows directly: the patch
+	runs before the custom field exists. Run once, or skills HR removed would come back."""
 	from next_hire.utils.matching import designation_skills
 
 	with_skills = set(
@@ -195,7 +193,7 @@ def custom_fields() -> dict[str, list[dict]]:
 		fields = json.load(file)
 	for doctype, doctype_fields in fields.items():
 		for field in doctype_fields:
-			# A site can make Job Opening or Job Applicant submittable. Next Hire's fields stay editable then, like the stock fields Next Hire changes.
+			# A site can make these doctypes submittable. Job Offer's fields stay locked on submit.
 			field["allow_on_submit"] = 0 if doctype == JOB_OFFER else 1
 	for field in fields[JOB_OPENING]:
 		if field["fieldname"] in PRIVATE_JOB_FIELDS:

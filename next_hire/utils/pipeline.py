@@ -1,20 +1,8 @@
 """Interview pipeline: the stages of each job and the stage of each candidate.
 
-Stages are Interview Stage records. A Job Opening lists its own stages, in order, in
-`custom_nh_stages`, each with its people in `team` (email addresses). A Job
-Applicant's `custom_nh_stage` must be one of its job's stages.
-
-When the stage changes, Next Hire:
-- sets `custom_nh_stage_since`,
-- writes a Stage Log row,
-- sends the stage's candidate and team emails after the save is committed, or asks
-  first, per Next Hire Settings (see `_stage_emails_on_change`),
-- calls every `next_hire_stage_changed` hook with (applicant, from_stage, to_stage),
-  so another app can add its own steps without changing Next Hire. It runs inside the
-  save, before the emails are sent, so a document it creates is in their context.
-
-Stage and reminder emails render with `email_context`; a `next_hire_email_context`
-hook can add values to it.
+A Job Opening lists its own stages, in order, in `custom_nh_stages`. A Job Applicant's
+`custom_nh_stage` must be one of them. Other apps extend this through the `next_hire_stage_changed`
+and `next_hire_email_context` hooks.
 """
 
 import re
@@ -79,7 +67,6 @@ STAGE_COLUMNS = (
 
 
 def job_stages(job: str | None) -> list[frappe._dict]:
-	"""The stage rows of a job, in order."""
 	if not job:
 		return []
 	return frappe.get_all(
@@ -122,11 +109,6 @@ def split_list(text: str | None, lower: bool = True) -> list[str]:
 
 
 def validate_job_opening(doc, method=None) -> None:
-	"""The title is not used by another opening of the company, the stages come from
-	the pipeline template when one is picked and the job has none, a stage is in the
-	pipeline once, each stage's Team is a list of valid email addresses, stored as
-	"a@x.com, b@x.com", the staffing plan covers the job, and the application form
-	saves answers to real fields. The required skills start as the designation's."""
 	plain_text(doc, "job_title")
 	validate_unique_title(doc)
 	set_opened_on(doc)
@@ -342,9 +324,8 @@ def validate_unique_title(doc) -> None:
 
 
 def plain_text(doc, fieldname: str) -> None:
-	"""A name or title is plain text: HTML tags typed into it are dropped, wherever it is
-	saved (Next Hire, Desk, careers' form, the API). Frappe's sanitizer keeps harmless tags
-	such as <b>, which the pages would show as text."""
+	"""Drop HTML tags from a name or title. Frappe's sanitizer keeps harmless ones such as <b>,
+	which the pages would show as text."""
 	value = doc.get(fieldname)
 	if not value or ("<" not in value and ">" not in value):
 		return
@@ -487,16 +468,12 @@ def on_applicant_update(doc, method=None) -> None:
 
 
 def create_stage_interview(doc, stage: str) -> str | None:
-	"""Create the Interview of a stage that has an Interview Type, when the candidate
-	enters it, and return its name. Runs inside the save, before the stage emails, so
-	an email can refer to it (an app adds a booking link through `next_hire_email_context`).
+	"""Create the Interview of a stage with an Interview Type and return its name. Runs before the
+	stage emails, so they can refer to it. None when an undecided or submitted one exists: HRMS
+	allows one submitted Interview per type.
 
-	The Interview is stock HRMS: the stage's type, the candidate, the job, the
-	candidate's designation and the type's interviewers as the panel. It has no date
-	yet; scheduling it sets the date and time. The date and times are optional (setup.py),
-	so later saves work too, and this insert skips the mandatory check, so a field a site
-	makes mandatory cannot stop the move. No Interview is made when the candidate already has an undecided or a
-	submitted one of that type for the job: HRMS allows one submitted Interview per type.
+	It has no date yet, and skips the mandatory check so a field a site makes mandatory cannot stop
+	the move.
 	"""
 	row = next((row for row in job_stages(doc.job_title) if row.stage == stage), None)
 	interview_type = row.interview_type if row else None
@@ -593,14 +570,8 @@ def stage_interview(name: str, stage: str, send_emails: bool):
 
 
 def _stage_emails_on_change(doc, stage: str) -> None:
-	"""Send the stage emails, or ask first, per Next Hire Settings.
-
-	The caller can decide by setting `doc.flags.send_stage_emails` to True or False
-	(the Next Hire page asks before it saves). Otherwise: the job's first stage always
-	sends, since a candidate who applies on the website enters it with nobody to ask.
-	Other stages send when the setting is Send automatically. When it is Ask before
-	sending, a Desk user gets a message with a Send emails button.
-	"""
+	"""Send the stage emails or ask first. `doc.flags.send_stage_emails` decides when set. The first
+	stage always sends, since a website applicant has nobody to ask."""
 	stages = job_stages(doc.job_title)
 	row = next((row for row in stages if row.stage == stage), None)
 	if not row or not (row.candidate_email_template or row.team_email_template):
@@ -743,7 +714,6 @@ def email_context(doc, row: frappe._dict | None) -> dict:
 		"stage": doc.get("custom_nh_stage"),
 		"interview_type": frappe.get_cached_doc("Interview Type", interview_type) if interview_type else None,
 	}
-	# Another app can add its own values, for example a booking link for the interview.
 	for method_path in frappe.get_hooks(EMAIL_CONTEXT_HOOK):
 		context.update(frappe.get_attr(method_path)(doc, row, context) or {})
 	return context

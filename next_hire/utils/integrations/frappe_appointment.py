@@ -1,22 +1,7 @@
-"""frappe_appointment: candidate self-booking and Zoom, when that app is installed.
+"""Optional frappe_appointment integration: booking pages and Zoom.
 
-Next Hire works without it. With it:
-
-- Booking pages (Appointment Group) and interviewer availability (User Appointment
-  Availability) are Setup pages (`app_doctypes`). frappe_appointment's own permissions
-  apply: Next Hire adds none. Booking pages create their own meeting links (Google Meet,
-  Zoom); Next Hire creates none.
-- Interview Type's Scheduler Link picks a booking page (`booking_page_options`).
-- A slot a candidate books sets the Interview's date and times, and its Event gets the
-  stock link to the Interview (`link_booking`), so the Calendar shows it like an
-  interview HR scheduled.
-- An interview HR schedules gets its meeting from frappe_appointment: Google Meet
-  through its `custom_meeting_provider` (its Google push adds the Meet), and Zoom
-  through its Zoom helpers with the user's Google Calendar (`create_zoom`). The Zoom
-  meeting is kept in `custom_meet_link` and `custom_meet_data` without the Zoom
-  provider: that provider makes frappe_appointment move and delete the meeting through
-  an Appointment Group, which an interview has not, so Next Hire does it
-  (`move_zoom`, `drop_zoom`).
+Zoom is kept without the Zoom provider, because that provider moves and deletes meetings through an
+Appointment Group, which an interview does not have.
 """
 
 import json
@@ -51,7 +36,6 @@ EVENT_FIELDS = (
 )
 # Rolls back a failed booking link without touching the booking itself.
 LINK_SAVEPOINT = "next_hire_link_booking"
-# Booking pages the Scheduler Link picker lists.
 MAX_BOOKING_PAGES = 200
 # The provider that makes frappe_appointment's Google push add a Meet to the Event.
 GOOGLE_MEET_PROVIDER = "Google Meet"
@@ -62,12 +46,10 @@ def installed() -> bool:
 
 
 def app_doctypes() -> tuple[str, ...]:
-	"""frappe_appointment's doctypes Next Hire shows, when it is installed."""
 	return BOOKING_DOCTYPES if installed() else ()
 
 
 def booking_page_url(group: str) -> str:
-	"""A booking page's public link."""
 	return without_default_port(get_url(f"{BOOKING_PAGE_ROUTE}{group}"))
 
 
@@ -136,7 +118,6 @@ def booking_page_options(current: str | None) -> list[str]:
 
 
 def meeting_type(provider: str | None) -> str | None:
-	"""Next Hire's meeting type for a frappe_appointment provider."""
 	return PROVIDER_TYPES.get(provider or "")
 
 
@@ -147,20 +128,12 @@ def is_booked(event) -> bool:
 
 
 def link_booking(doc, method=None) -> None:
-	"""Event hook: a booked Event that frappe_appointment's link table ties to an
-	Interview gets the stock link to it (`reference_doctype`), and the Interview gets the
-	Event's date and times, also when the candidate reschedules on the booking page.
+	"""Tie a booked Event to its Interview and copy its time. Other Events of the Interview are
+	deleted, and the candidate is emailed when HR had scheduled one.
 
-	An Interview keeps one Event: an older Event of the Interview (one HR scheduled, or
-	an earlier booking) is deleted, so its invite is cancelled and only the booked time
-	stands. When it was a time HR scheduled, the candidate is emailed that it no longer
-	applies (`interview_email.email_replaced`): they are not a guest on HR's Event, so
-	Google tells them nothing.
-
-	Booking runs as the candidate (Guest), so the Interview is saved without permission
-	checks, as careers' booking webhook did. A failure is rolled back to before this
-	hook, logged and never raised or shown: the booking must not fail because of Next
-	Hire."""
+	Runs as Guest, so the Interview is saved without permission checks. A failure is logged, never
+	raised, so the booking stands.
+	"""
 	if not is_booked(doc):
 		return
 	interview = _booked_interview(doc)
@@ -185,7 +158,6 @@ def link_booking(doc, method=None) -> None:
 
 
 def _booked_interview(event) -> str | None:
-	"""The Interview frappe_appointment's link table ties the booked Event to."""
 	return next(
 		(
 			row.reference_docname
@@ -250,10 +222,8 @@ def _set_interview_time(interview: str, event) -> None:
 
 
 def link_existing_bookings() -> int:
-	"""Link the Events booked before this integration to their Interviews. Runs after
-	each migrate. Only the stock link is set, on the newest booked Event of each Interview
-	that has no linked Event yet. The Interview's date and times are left as they are:
-	HR may have moved it after the booking. Returns how many it linked."""
+	"""Link the Events booked before this integration to their Interviews, after each migrate. The
+	Interview's times are left: HR may have moved it since. Returns how many it linked."""
 	if not installed():
 		return 0
 	rows = frappe.get_all(

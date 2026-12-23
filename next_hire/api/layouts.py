@@ -1,10 +1,6 @@
-"""Saved list layouts (List Layout) of the Candidates and Jobs pages: the page's URL
-query (filters, search, sort, view) and its table columns, saved under a name.
-
-A user creates, changes, shares and deletes their own layouts (role permissions, Only
-If Creator); HR Manager and System Manager any layout. Sharing is Frappe's "Share with
-everyone" (DocShare `everyone`), which lets every user read the layout. Each user may pick one layout per page as their default, kept as a user default; the
-app opens the page with it (boot `default_layouts`)."""
+"""Saved list layouts: a page's URL query and columns under a name. Shared ones use DocShare
+`everyone`. A user's default layout per page is a user default.
+"""
 
 import frappe
 from frappe import _

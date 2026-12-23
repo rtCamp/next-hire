@@ -1,6 +1,3 @@
-# Run on a test site:
-#   bench --site <test-site> run-tests --module next_hire.tests.test_rejection
-
 from unittest.mock import patch
 
 import frappe
@@ -59,8 +56,6 @@ class TestRejection(IntegrationTestCase):
 
 
 class TestRejectFlow(IntegrationTestCase):
-	"""Reject on a real candidate of the site. Every change rolls back with the test."""
-
 	def setUp(self):
 		self.applicant = frappe.db.get_value(
 			"Job Applicant",

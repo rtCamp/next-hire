@@ -71,11 +71,8 @@ def get_boot() -> dict:
 			**_permitted(),
 			# Interview times are in the site's time zone, whatever the browser's is.
 			"time_zone": get_system_timezone(),
-			# Optional apps Next Hire works with when they are installed.
 			"frappe_appointment": frappe_appointment.installed(),
-			# HR staff (HR_STAFF_ROLES) see every card on Home; a panel member sees their own interviews.
 			"hr_staff": is_hr_staff(),
-			# The saved layout each list page opens with for this user.
 			"default_layouts": default_layouts(),
 		}
 	)

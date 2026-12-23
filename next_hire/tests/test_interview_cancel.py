@@ -1,6 +1,3 @@
-# Run on a test site (the tests create users and records):
-#   bench --site <test-site> run-tests --module next_hire.tests.test_interview_cancel
-
 from datetime import timedelta
 from unittest.mock import patch
 

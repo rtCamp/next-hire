@@ -1,6 +1,3 @@
-# Run on a test site (the tests create a user, a user permission and applicants):
-#   bench --site <test-site> run-tests --module next_hire.tests.test_status_log
-
 import json
 from unittest import SkipTest
 

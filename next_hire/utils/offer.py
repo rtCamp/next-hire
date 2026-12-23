@@ -28,7 +28,6 @@ from next_hire.utils.constants import (
 )
 from next_hire.utils.settings import get_settings
 
-# An offer in one of these states is over: the candidate can get another one.
 CLOSED_OFFER_STATUSES = (JOB_OFFER_REJECTED, JOB_OFFER_CANCELLED)
 OFFER_FIELDS = ["name", "status", "docstatus", "offer_date", "designation", "job_applicant"]
 
@@ -69,7 +68,6 @@ def existing_offer(
 
 
 def validate_job_offer(doc, method=None) -> None:
-	"""Refuse a second open offer to the candidate for the same job and designation."""
 	if not doc.job_applicant or doc.status in CLOSED_OFFER_STATUSES:
 		return
 	other = existing_offer(doc.job_applicant, doc.designation, exclude=doc.name)
@@ -89,11 +87,7 @@ def offer_exists_message(offer: frappe._dict, applicant: str) -> str:
 
 
 def offer_defaults(applicant: str) -> dict:
-	"""What a new Job Offer to the candidate starts with: the candidate, their designation,
-	the job's company and today, as a draft; then what the last
-	submitted offer of that company and designation used (else of the company): its
-	term template and rows, terms and conditions, letter head and print heading. Without
-	one, the company's letter head and the only template or HR terms the site has."""
+	"""What a new Job Offer to the candidate starts with, awaiting their response."""
 	fields = frappe.db.get_value(
 		JOB_APPLICANT, applicant, ["applicant_name", "email_id", "designation", "job_title"], as_dict=True
 	)
@@ -129,13 +123,10 @@ def _latest(doctype: str, filters: dict) -> str | None:
 
 
 def _offer_paperwork(offer: dict) -> dict:
-	"""The term template, terms and conditions, letter head and print heading of the
-	last submitted offer for the company and designation, else of the company, else
-	the site's only ones. The template's rows fill the offer terms; without a template,
-	the last offer's term names with empty values, so no other candidate's figures
-	are copied. Only what the user may read is taken: the last offer through
-	`get_list`, the template and the terms behind their read permission. The terms
-	text is rendered against the new offer, as picking the terms in Desk does."""
+	"""The terms, letter head and print heading of the last submitted offer for the company and
+	designation, else of the company, else the site's only ones. Without a template, only the
+	last offer's term names are copied, not another candidate's figures. Takes only what the user
+	may read."""
 	company, designation = offer["company"], offer["designation"]
 	last = _last_offer(company, designation) or _last_offer(company)
 	template = select_terms = None

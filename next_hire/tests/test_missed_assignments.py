@@ -1,6 +1,3 @@
-# Run every test in this file (Reject is mocked; nothing is written):
-#   bench --site <test-site> run-tests --module next_hire.tests.test_missed_assignments
-
 from unittest.mock import MagicMock, patch
 
 import frappe
@@ -99,8 +96,7 @@ class TestDefaultRejectionReason(IntegrationTestCase):
 
 
 class TestMissedAssignmentQuery(IntegrationTestCase):
-	"""The job's query on a real applicant of the site, changed in the database and rolled
-	back with the test: who counts as late."""
+	"""The job's query: who counts as late."""
 
 	STAGE = "nh-test assignment stage"
 

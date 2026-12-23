@@ -1,10 +1,8 @@
-"""Adding candidates to a job: by hand with a resume, many resumes at once, a
-spreadsheet, the talent pool, and asking the team for referrals.
+"""Adding candidates to a job: by hand, from resumes, a spreadsheet or the talent pool, and asking
+the team for referrals.
 
-Every flow adds candidates through `add_candidates`, one stock Job Applicant each, so the
-stage, the Stage Log, the stage's Interview and the stage emails follow as for any other
-new applicant (`next_hire/pipeline.py`). The page sends rows in small batches and shows
-the progress, so no request runs long and nothing waits in a background queue.
+Every flow uses `add_candidates`, one Job Applicant each, so the stage steps of
+`next_hire/utils/pipeline.py` apply. The page sends small batches.
 """
 
 import csv
@@ -46,7 +44,6 @@ from next_hire.utils.settings import careers_job_url, get_settings
 CAMPAIGN_SOURCE = "Campaign"
 # Rows one `add_candidates` call takes. The page sends more in batches.
 MAX_BATCH = 25
-# Rows a spreadsheet may have, under its header row.
 MAX_IMPORT_ROWS = 500
 # The talent pool looks at this many of the latest past applications, then filters them.
 POOL_WINDOW = 200
@@ -102,7 +99,6 @@ def get_add_context(job: str) -> dict:
 		"open": row.status == JOB_OPENING_OPEN,
 		# The designation new candidates get unless the dialog picks another.
 		"designation": row.designation,
-		# Each stage with the email templates it sends when a candidate enters it.
 		"stages": [
 			{
 				"stage": stage.stage,
@@ -163,17 +159,9 @@ def add_candidates(
 	source_name: str | None = None,
 	campaign: str | None = None,
 ) -> dict:
-	"""Add candidates to an open job, at most MAX_BATCH per call. Each row has `email`
-	and `first_name`, `last_name` or `full_name`, and may have the ROW_FIELDS, a
-	`resume_url` (a file the user uploaded) and, from the talent pool,
-	`previous_application` or `employee_referral`.
-
-	A row whose email is already in the job is skipped. A row that fails is reported
-	with its error and the others still go in. `stage` is the job's stage to start in
-	(default its first), `owner` is assigned each new candidate, and `send_emails` sends
-	the stage's emails (its candidate and team templates). `designation` replaces the
-	job's; `source_name` is the referring Employee of an Employee Referral source and
-	`campaign` the campaign of a Campaign source (`custom_nh_utm_campaign`)."""
+	"""Add up to MAX_BATCH candidates to an open job. Rows need `email` and may have a name, the
+	ROW_FIELDS and `resume_url`. Emails already in the job are skipped; a failed row is reported
+	and the rest are saved."""
 	frappe.has_permission(JOB_APPLICANT, "create", throw=True)
 	frappe.has_permission(JOB_OPENING, "read", doc=job, throw=True)
 	rows = [frappe._dict(row) for row in _list(rows)]
@@ -258,11 +246,8 @@ def read_spreadsheet(file_url: str) -> dict:
 
 @frappe.whitelist(methods=["GET"])
 def get_talent_pool(job: str, kind: str = "all", txt: str = "", limit: int = 20) -> dict:
-	"""People to bring back for a job: past applicants of other jobs who were rejected
-	or put on hold (silver medalists: rejected for a reason marked Talent pool), and
-	employee referrals nobody has turned into an application yet. People already in the
-	job are left out. Applicants come from the latest POOL_WINDOW past applications, one
-	per email, the newest."""
+	"""Past applicants of other jobs (rejected or on hold) and unused referrals, without people
+	already in the job. Reads the latest POOL_WINDOW applications."""
 	frappe.has_permission(JOB_OPENING, "read", doc=job, throw=True)
 	frappe.has_permission(JOB_APPLICANT, "read", throw=True)
 	in_job = set(frappe.get_all(JOB_APPLICANT, filters={"job_title": job}, pluck="email_id"))
@@ -343,11 +328,8 @@ def count_referral_recipients(
 def send_referral_request(
 	job: str, message: str, departments: str | list | None = None, employees: str | list | None = None
 ) -> dict:
-	"""Email the picked teams (Departments) and people (Employees) a request for
-	referrals: the message, then each person's own referral link (the job's careers post
-	with the referral parameter set to their Employee ID), so the careers site credits
-	them. Someone asked about the job in the last day is not emailed again. Adds a
-	comment on the job."""
+	"""Email the picked departments and employees a referral request with their own link. People
+	asked in the last day are skipped. Adds a comment on the job."""
 	frappe.has_permission(JOB_OPENING, "write", doc=job, throw=True)
 	frappe.has_permission(EMPLOYEE, "read", throw=True)
 	row = frappe.db.get_value(JOB_OPENING, job, ["name", "job_title", "route", "status"], as_dict=True)

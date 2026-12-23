@@ -1,18 +1,5 @@
-"""Integrations: the user's Google Calendar, through Frappe's own Google integration.
-
-Settings, Integrations has one Connect button. It makes (or turns on) the user's Frappe
-Google Calendar record on their primary Google calendar and signs them in with Google.
-With it, an interview's Event syncs to Google, which sends the invites and adds a Meet
-link, and the user's Google events come into Frappe, so their busy times count when
-Schedule interview looks for free times.
-
-The site's Google (Frappe's Google Settings: the OAuth client of a Google Cloud project)
-is set up in Desk. Without it, Connect is not offered and the panel links to Desk.
-
-Next Hire signs users in through its own callback (`google_callback`), not Frappe's:
-Frappe's sends the user to the Desk form afterwards, and an app such as Frappe
-Appointment may already override it. The callback's address (`redirect_uri`) must be
-an authorised redirect URI of the Google OAuth client.
+"""The user's Google Calendar, through Frappe's Google integration. Uses its own callback: Frappe's
+returns the user to Desk, and another app may override it.
 """
 
 from urllib.parse import urlencode, urlsplit
@@ -196,8 +183,7 @@ def sync_google_calendar() -> None:
 
 
 def _google_refusal(name: str) -> str | None:
-	"""Google's own reason for refusing the user's calendar, such as the Calendar API being
-	off in the Cloud project. Frappe's sync keeps only the status code."""
+	"""Google's own reason for the refusal. Frappe's sync keeps only the status code."""
 	import google.oauth2.credentials
 	from frappe.integrations.doctype.google_calendar.google_calendar import SCOPES as CALENDAR_SCOPES
 	from googleapiclient.discovery import build
@@ -225,8 +211,7 @@ def _google_refusal(name: str) -> str | None:
 
 @frappe.whitelist(methods=["POST"])
 def disconnect_google_calendar() -> None:
-	"""Stop syncing the user's Google Calendar: invites stop going out from it and its
-	events stop coming in. The record stays, so connecting again needs one sign-in."""
+	"""Turn the user's Google Calendar off. The record stays, so connecting again needs one sign-in."""
 	calendar = _my_calendar()
 	if not calendar:
 		return
@@ -237,10 +222,8 @@ def disconnect_google_calendar() -> None:
 
 
 def redirect_uri(origin: str | None = None) -> str:
-	"""The address Google sends users back to. It must be an authorised redirect URI of
-	the site's Google OAuth client. It is on the site's own address, or, in developer mode,
-	on a localhost address the user works from (the Vite dev server forwards `/api` to the
-	site): Google allows plain http only for localhost."""
+	"""The OAuth redirect URI: the site's address, or a localhost origin in developer mode (Google
+	allows http only there)."""
 	return f"{_base_url(origin)}/api/method/{CALLBACK}"
 
 

@@ -1,6 +1,3 @@
-# Run on a test site:
-#   bench --site <test-site> run-tests --module next_hire.tests.test_scheduling_links
-
 import json
 from datetime import date, time
 from unittest.mock import patch

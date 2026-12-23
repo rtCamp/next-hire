@@ -1,6 +1,3 @@
-# Run every test in this file:
-#   bench --site <test-site> run-tests --module next_hire.tests.test_application_answers
-
 import json
 
 from frappe.tests import IntegrationTestCase
@@ -9,8 +6,7 @@ from next_hire.api.candidate import _answers
 
 
 class TestApplicationAnswers(IntegrationTestCase):
-	"""`get_candidate` sends the rows of `custom_nh_application_answers` that have the
-	expected shape, so a value written by hand or by an older site cannot break the page."""
+	"""A value written by hand must not break the page."""
 
 	def test_rows_in_order_with_empty_answers_kept(self):
 		value = json.dumps(

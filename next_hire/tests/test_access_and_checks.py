@@ -1,6 +1,3 @@
-# Run on a test site:
-#   bench --site <test-site> run-tests --module next_hire.tests.test_access_and_checks
-
 from unittest.mock import patch
 
 import frappe

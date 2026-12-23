@@ -36,7 +36,7 @@ bench --site <test-site> run-tests --app next_hire
 bench --site <test-site> run-tests --module next_hire.tests.test_hooks
 ```
 
-Each test file names its own command in its first lines. `test_hooks.py` checks that every hook path resolves, every module imports, doc events follow the skeleton, and whitelisted methods live in `api/` with explicit HTTP methods.
+`test_hooks.py` checks that every hook path resolves, every module imports, doc events follow the skeleton, and whitelisted methods live in `api/` with explicit HTTP methods.
 
 ## Known problems
 

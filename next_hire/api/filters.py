@@ -1,5 +1,6 @@
-"""The Filter menu of every list page: the fields and operators Desk's list view
-offers for the doctype (see the Desk-style filters in `next_hire/utils/__init__.py`)."""
+"""The Filter menu of every list page: the fields and operators Desk's list view offers for the
+doctype (see `next_hire.utils.filter_fields`).
+"""
 
 import frappe
 

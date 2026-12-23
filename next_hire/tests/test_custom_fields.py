@@ -1,6 +1,3 @@
-# Run every test in this file:
-#   bench --site <test-site> run-tests --module next_hire.tests.test_custom_fields
-
 from frappe.tests import UnitTestCase
 
 from next_hire import install

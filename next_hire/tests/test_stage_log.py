@@ -1,6 +1,3 @@
-# Run on a test site (the tests create a user, a user permission and an applicant):
-#   bench --site <test-site> run-tests --module next_hire.tests.test_stage_log
-
 import frappe
 from frappe.permissions import add_user_permission
 from frappe.tests import IntegrationTestCase, set_user

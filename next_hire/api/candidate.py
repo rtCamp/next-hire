@@ -84,7 +84,6 @@ MAX_INTERVIEWS = 50
 MAX_DOCUMENTS = 100
 MAX_ACTIVITY = 100
 MAX_OTHER_APPLICATIONS = 20
-# Status Log rows read for the status history. A candidate changes status a few times.
 MAX_STATUS_CHANGES = 200
 TEXT_LENGTH = 600
 
@@ -146,25 +145,16 @@ EDITABLE_FIELDS = (
 	"source",
 	"source_name",
 	*PROFILE_FIELDS,
-	# The Overview tab's resume menu: upload, replace or remove the file, set or clear the link.
 	"resume_attachment",
 	"resume_link",
-	# The Overview tab's Assignment card.
 	*ASSIGNMENT_FIELDS,
 )
 
 
 @frappe.whitelist(methods=["GET"])
 def get_candidate(name: str) -> dict:
-	"""The profile: applicant fields, the job, the stage journey and the latest email.
-
-	Contact details and emails go only to users who may email the candidate
-	(`can_email`); in stock HRMS those are the recruiting roles, so an interviewer who
-	can read applicants on a site does not get them. The expected salary goes only to
-	users who may read the salary fields (`can_see_salary`): the fields' permission
-	level, as Desk shows them. A site that keeps salary on level 1 and gives level 1
-	read to a role (for example "Interviewer with Salary Access") decides it there.
-	"""
+	"""The candidate's profile. Contact details need the email permission; the expected salary needs
+	read on its permission level."""
 	_check_applicant(name)
 	applicant = frappe.db.get_value(JOB_APPLICANT, name, APPLICANT_FIELDS, as_dict=True)
 	other_applications = _other_applications(name, applicant.email_id)
@@ -188,16 +178,13 @@ def get_candidate(name: str) -> dict:
 		"stage": applicant.custom_nh_stage,
 		"stage_since": applicant.custom_nh_stage_since,
 		"stages": _stages(applicant.job_title),
-		# The site's Job Applicant statuses, for Change status.
 		"statuses": applicant_status_options(),
 		"skills": applicant_skills(applicant),
 		"match": _match(applicant),
-		# What `resume_check` found in the resume or cover letter, for the Skills and match section.
 		"resume_flags": _json(applicant.custom_nh_resume_flags) or [],
 		"cover_letter": unescape(strip_html(applicant.cover_letter or "")).strip() or None,
 		"job": _job(applicant.job_title),
 		"referrer": _referrer(applicant.source_name),
-		# The recruiter who handles the candidate: their first assignment, the Owner of Candidates.
 		"assignee": user_info([assignee]).get(assignee) if assignee else None,
 		# Only the hiring team (who may edit the candidate) sees why they were rejected.
 		"rejection_reason": applicant.custom_nh_rejection_reason if can_write else None,
@@ -205,8 +192,7 @@ def get_candidate(name: str) -> dict:
 		"assignment": _assignment(applicant),
 		"previous_application": _previous_application(applicant.custom_nh_previous_application),
 		"other_applications": other_applications,
-		# The application form's answers that no Job Applicant field holds, in order.
-		# Only for users who may read the field's permission level, as with the salary.
+		# Needs the field's permission level, as the salary does.
 		"answers": _answers(applicant.custom_nh_application_answers)
 		if _can_read_fields(ANSWERS_FIELD)
 		else [],
@@ -221,17 +207,12 @@ def get_candidate(name: str) -> dict:
 		"reading": is_reading(name),
 		"can_email": can_email,
 		"can_see_salary": can_see_salary,
-		# The candidate's open Job Offer for this job and designation (View job offer), when
-		# the user may read offers, and whether they may make one (Create job offer).
 		"offer": _offer(name),
 		"can_create_offer": can_write and bool(frappe.has_permission(JOB_OFFER, "create")),
-		# How the expected salary's currency writes numbers ("#,##,###.##" for INR), as Desk does.
 		"salary_format": number_format(applicant.currency) if can_see_salary else None,
-		# The user's side panel sections (Candidate Field Layout), each field with its value.
 		"layout": layout,
-		# The fields this user may edit in the profile panel.
 		"editable": _editable_fields(name, can_email, editable_in(layout)),
-		# Ask "Send the stage emails?" when moving to a stage with email (Next Hire Settings).
+		# Whether to ask before sending stage emails.
 		"ask_stage_emails": get_settings().stage_email_mode != STAGE_EMAIL_AUTO,
 	}
 
@@ -278,7 +259,7 @@ def set_owner(name: str, user: str | None = None) -> dict | None:
 		frappe.throw(_("Pick one user"), frappe.ValidationError)
 	if user and not frappe.db.exists(USER, {"name": user, "enabled": 1, "user_type": SYSTEM_USER}):
 		frappe.throw(_("User {0} does not exist, is disabled or is not a desk user").format(user))
-	# Frappe's assign_to shares the candidate with an assignee who cannot read it so we will refuse instead.
+	# assign_to would share the candidate with a user who cannot read it.
 	if user and not frappe.has_permission(JOB_APPLICANT, "read", doc=name, user=user):
 		frappe.throw(_("{0} cannot see this candidate").format(user), frappe.PermissionError)
 	from frappe.desk.form.assign_to import add, remove
@@ -307,8 +288,7 @@ def get_interviews(name: str) -> dict:
 	interviews = _interviews(name) if frappe.has_permission(INTERVIEW, "read") else None
 	return {
 		"interviews": interviews,
-		# The candidate's round types whose evaluation form is still empty, and whether
-		# the user may set forms up (the Evaluation tab offers it).
+		# Types whose form is still empty.
 		"empty_forms": _empty_forms(
 			{row["interview_type"] for row in interviews or [] if row["interview_type"]}
 		),
@@ -457,10 +437,7 @@ def delete_note(name: str) -> None:
 
 @frappe.whitelist(methods=["GET"])
 def get_email(name: str, communication: str) -> dict:
-	"""One email of the candidate in full, for "Read more" in Activity and a reminder's
-	"Reminded" link. The same checks as the Activity list: the candidate can be read and
-	emailed, and the email is one of `_email_references`. The content is shown as HTML,
-	so it is sanitized."""
+	"""One of the candidate's emails in full, sanitized. Needs the email permission."""
 	_check_applicant(name)
 	if not _can_email(name):
 		frappe.throw(_("Not permitted to read the emails of {0}").format(name), frappe.PermissionError)
@@ -498,10 +475,8 @@ def get_email(name: str, communication: str) -> dict:
 
 @frappe.whitelist(methods=["GET"])
 def get_email_options(name: str) -> dict:
-	"""What Send email offers besides the addresses: the accounts the email can go out
-	from (every Email Account with Enable Outgoing on, as Desk's From list) and the
-	one to start with: the Outgoing Email Account of Next Hire Settings, else the
-	user's own, else the site's default. Only users who may email the candidate."""
+	"""The outgoing accounts Send email offers, and the one to start with. Needs the email
+	permission."""
 	_check_applicant(name)
 	if not _can_email(name):
 		frappe.throw(_("Not permitted to email {0}").format(name), frappe.PermissionError)
@@ -534,10 +509,8 @@ def render_email_template(name: str, template: str) -> dict:
 
 
 def _preview_context(context: dict, doc) -> dict:
-	"""The stage email context for a preview the user asked for, not one the system
-	sends: the applicant fields of a permission level the user cannot read are left
-	out, at the top level and in `job_applicant`, and the job is left out when the
-	user cannot read it. The sent email still renders whole."""
+	"""Drop what this user cannot read from the preview. The email that is sent still renders in
+	full."""
 	meta = frappe.get_meta(JOB_APPLICANT)
 	levels = meta.get_permlevel_access("read")
 	hidden = {df.fieldname for df in meta.fields if df.permlevel not in levels}
@@ -581,8 +554,7 @@ def search_email_addresses(name: str, txt: str = "", limit: int = 10) -> list[di
 				USER, txt, filters={"enabled": 1, "user_type": SYSTEM_USER}, page_length=limit
 			)
 		]
-		# One query for the found users' email, name and photo. A user's ID is the email they
-		# were created with, so send to their email now.
+		# A user's ID can be an old address: send to their current email.
 		people = {}
 		if users:
 			for row in frappe.get_all(
@@ -601,8 +573,6 @@ def search_email_addresses(name: str, txt: str = "", limit: int = 10) -> list[di
 
 
 def _stages(job: str | None) -> list[dict]:
-	"""The stages of the candidate's job, in order, with their time limits and whether
-	entering them sends an email."""
 	return [
 		{
 			"stage": row.stage,
@@ -632,9 +602,7 @@ def set_stage(name: str, stage: str, send_emails: int | str | None = None) -> di
 
 
 def _referrer(employee: str | None) -> dict | None:
-	"""The employee in Source Name (who referred the candidate, as the careers referral
-	link sets it), with their name and photo. Read without Employee permissions: the
-	candidate already links the employee, and only the name and photo are shown."""
+	"""Read without Employee permissions: only the name and photo are returned."""
 	if not employee:
 		return None
 	row = frappe.db.get_value(EMPLOYEE, employee, ["employee_name", "image"], as_dict=True) or {}
@@ -687,11 +655,7 @@ def _can_read_fields(fieldnames: tuple[str, ...]) -> bool:
 
 
 def _editable_fields(name: str, can_email: bool, extra: list[str] | tuple = ()) -> list[str]:
-	"""EDITABLE_FIELDS and `extra` (the side panel's fields) the user may change: write
-	on the candidate, and each field's permission level for write, as Desk allows.
-	Contact details only for users who see them. A Link field also needs select on the
-	doctype it links to, or its picker has nothing to offer (an Interviewer cannot read
-	Job Applicant Source in stock HRMS)."""
+	"""Fields the user may change. A Link also needs select on its doctype, or its picker is empty."""
 	if not frappe.has_permission(JOB_APPLICANT, "write", doc=name):
 		return []
 	meta = frappe.get_meta(JOB_APPLICANT)
@@ -777,10 +741,8 @@ def _previous_application(name: str | None) -> dict | None:
 
 
 def _other_applications(name: str, email: str | None) -> dict:
-	"""The other applications with the same email, newest first, the ones the user may
-	read: the same person applied again or to another job. Found when asked, so a
-	deleted application or a changed email never leaves a stale list. `more` when the
-	email has more than MAX_OTHER_APPLICATIONS."""
+	"""Other applications with the same email that the user may read, newest first. `more` when
+	there are more than MAX_OTHER_APPLICATIONS."""
 	email = (email or "").strip()
 	if not email:
 		return {"count": 0, "more": False, "rows": []}
@@ -820,15 +782,9 @@ def _other_applications(name: str, email: str | None) -> dict:
 
 
 def _status_history(applicant: frappe._dict) -> list[dict]:
-	"""Each status the candidate had, oldest first, with when and by whom it was set.
-
-	Built from the Status Log (`pipeline.log_status_change`). A candidate from before
-	Next Hire has rows only for the changes the backfill found (`patches.fill_status_log`),
-	so their first status is the one their first change started from. Without rows, the
-	history is the current status since the application.
-	"""
-	# Status Log is read without its doctype permissions, the same as the Stage Log of
-	# the journey. The applicant was checked.
+	"""Each status the candidate had, oldest first. Candidates from before Next Hire have only the
+	changes the backfill found."""
+	# Read without Status Log permissions: the applicant was checked.
 	rows = frappe.get_all(
 		STATUS_LOG,
 		fields=["from_status", "to_status", "changed_by", "changed_on"],
@@ -848,19 +804,12 @@ def _status_history(applicant: frappe._dict) -> list[dict]:
 
 
 def _journey(applicant: frappe._dict) -> list[dict]:
-	"""The candidate journey: the job's stages in order, each once, with when the
-	candidate last entered it. Empty when the job has no stages.
-
-	A stage before the current one is done, the current one is current, later ones are
-	upcoming. The date is the last Stage Log row that moved the candidate into the
-	stage, or `custom_nh_stage_since` for the current stage. A stage the candidate
-	skipped, or has not reached, has no date.
-	"""
+	"""The job's stages in order, each with when the candidate last entered it. A stage they skipped
+	or have not reached has no date."""
 	stages = [row.stage for row in job_stages(applicant.job_title)]
 	if not stages:
 		return []
-	# Stage Log is read without its doctype permissions, the same as the Version rows
-	# of the status history. The applicant was checked.
+	# Read without Stage Log permissions: the applicant was checked.
 	entered = {
 		row.to_stage: row.changed_on
 		for row in frappe.get_all(
@@ -919,7 +868,6 @@ def email_items(references: list[dict], limit: int) -> list[dict]:
 			"recipients": row.recipients,
 			"cc": row.cc,
 			"subject": row.subject,
-			# The start of the text, for the closed email's line.
 			"text": _text(row.content),
 			"name": row.name,
 			# The email as sent, sanitized: the Activity tab shows it in a sandboxed frame.
@@ -999,7 +947,6 @@ def _interview_names(name: str) -> list[str]:
 
 
 def _reminder_templates() -> dict[str, str]:
-	"""HR Settings' reminder templates, to the kind of reminder each sends."""
 	settings = frappe.db.get_value(
 		HR_SETTINGS,
 		None,
@@ -1054,7 +1001,6 @@ def _may_change_note(owner: str, deleting: bool = False) -> bool:
 
 
 def _note(name: str, deleting: bool = False):
-	"""A note on a candidate (or a job offer) the user can read, that the user may change."""
 	note = frappe.db.get_value(
 		COMMENT, name, ["name", "comment_type", "reference_doctype", "reference_name", "owner"], as_dict=True
 	)
@@ -1205,7 +1151,6 @@ def _interviews(name: str) -> list[dict]:
 			{
 				"name": row.name,
 				"title": round_of(row, rounds),
-				# The Interview Type holds the evaluation form, so its name is the form's.
 				"interview_type": row.interview_type,
 				# The round's place among the job's stages ("Round 3"), when the type is a stage's.
 				"round": stage_order.get(rounds.get((row.job_opening, row.interview_type))),
@@ -1224,14 +1169,12 @@ def _interviews(name: str) -> list[dict]:
 				# Until it ends, as the Calendar counts it; an interview without a date is still to come.
 				"upcoming": row.status in INTERVIEW_UNDECIDED
 				and not (row.scheduled_on and interview_ended(row, now)),
-				# Feedback is due once it has ended.
 				"ended": bool(row.scheduled_on) and interview_ended(row, now),
 				"can_evaluate": frappe.session.user in panel
 				and row.status in INTERVIEW_UNDECIDED
 				and bool(row.scheduled_on)
 				and row.scheduled_on <= now.date(),
 				"rating": _average_rating(feedback.get(row.name, [])),
-				# The candidate's answer to the invite (see `candidate_replies`), or None.
 				"candidate_reply": replies.get(row.name),
 				"panel": [
 					{
@@ -1260,7 +1203,6 @@ def _reminders(sent: dict | None, can_email: bool) -> dict | None:
 
 
 def _feedback(interview_names: list[str]) -> dict[str, list[dict]]:
-	"""Submitted feedback the user can read, per interview, with the skill ratings."""
 	if not interview_names:
 		return {}
 	rows = frappe.get_list(
@@ -1313,7 +1255,7 @@ def _feedback(interview_names: list[str]) -> dict[str, list[dict]]:
 	return feedback
 
 
-# Edits of one feedback followed back to the first submit. A panelist edits a few times at most.
+# Stops a broken amendment chain.
 MAX_AMENDMENTS = 20
 
 
@@ -1358,7 +1300,6 @@ def _feedback_rating(row, answers: list[dict]) -> float | None:
 
 
 def _average_rating(feedback: list[dict]) -> float | None:
-	"""An interview's score: the average of the feedback the user can see, to one decimal."""
 	ratings = [item["rating"] for item in feedback if item["rating"] is not None]
 	return round(sum(ratings) / len(ratings), 1) if ratings else None
 

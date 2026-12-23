@@ -85,12 +85,11 @@ def skill_match(applicant) -> dict | None:
 
 
 def job_skills(job: str) -> list[str]:
-	"""The required skills of a job, in order."""
 	return _skills(job, JOB_OPENING, REQUIRED_SKILLS_FIELD)
 
 
 def designation_skills(designation: str) -> list[str]:
-	"""The skills of a designation, in order: a new job's required skills start as these."""
+	"""A new job's required skills start as these."""
 	return _skills(designation, DESIGNATION, "skills")
 
 

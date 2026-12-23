@@ -1,8 +1,5 @@
-"""Home endpoints, one per card, so each card loads on its own.
-
-Each endpoint checks read permission on the doctypes its card shows, and reads through
-`frappe.get_list`, so the user's role permissions, user permissions and permission
-query conditions apply. The jobs card uses `next_hire.api.jobs.get_jobs`.
+"""Home endpoints, one per card, so each card loads on its own. Each checks read permission on the
+doctypes its card shows. The jobs card uses `api.jobs.get_jobs`.
 """
 
 import html
@@ -451,11 +448,8 @@ def get_pending_feedback(limit: int = 5, offset: int = 0) -> dict:
 
 @frappe.whitelist(methods=["GET"])
 def get_evaluations(tab: str = "all", limit: int = EVALUATION_PAGE, offset: int = 0) -> dict:
-	"""One page of the interviews that took place and wait for a decision, with how much
-	of the panel has submitted feedback. The newest first. `tab` is "all", "waiting"
-	(feedback still due) or "ready" (the whole panel is in). The tab and the page are
-	applied in the query, so only the rows of the page are read. The first page also
-	says how many there are in all (`total`)."""
+	"""One page of held interviews that wait for a decision, newest first. `tab`: all, waiting
+	(feedback due) or ready (whole panel in). `total` comes with the first page only."""
 	check_read(INTERVIEW)
 	if tab not in EVALUATION_TABS:
 		frappe.throw(_("Unknown evaluations tab: {0}").format(tab))
@@ -547,7 +541,6 @@ def get_time_off() -> dict:
 	check_read(LEAVE_APPLICATION)
 	from hrms.hr.doctype.leave_application.leave_application import get_leave_details
 
-	# The user's own Employee record.
 	employee = frappe.db.get_value(
 		EMPLOYEE, {"user_id": frappe.session.user, "status": EMPLOYEE_ACTIVE}, "name"
 	)
@@ -738,7 +731,6 @@ def _check_hr_staff() -> None:
 
 
 def _count_hires(period: Period) -> int:
-	"""Candidates who joined in the period: an Employee linked to their Job Applicant."""
 	return count(EMPLOYEE, [["job_applicant", "is", "set"], period.date_filter("date_of_joining")])
 
 

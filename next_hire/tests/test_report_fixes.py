@@ -1,6 +1,3 @@
-# Regression tests for the manual testing report fixes of 11 Nov 2026. Run on a test site:
-#   bench --site <test-site> run-tests --module next_hire.tests.test_report_fixes
-
 from unittest import SkipTest
 from unittest.mock import patch
 
@@ -36,7 +33,6 @@ def make_applicant(email: str, **values) -> frappe._dict:
 
 
 def without(ptype: str | None = None, doctype: str | None = None):
-	"""frappe.has_permission, refusing one permission type or one doctype."""
 	has_permission = frappe.has_permission
 
 	def check(target, ptype_asked="read", *args, **kwargs):
@@ -48,7 +44,6 @@ def without(ptype: str | None = None, doctype: str | None = None):
 
 
 def note_rename(job: str, old_name: str) -> None:
-	"""The Edit comment Frappe adds on a rename, with both names in bold."""
 	frappe.get_doc(
 		{
 			"doctype": COMMENT,

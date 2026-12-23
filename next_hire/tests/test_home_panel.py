@@ -1,6 +1,3 @@
-# Run on a test site:
-#   bench --site <test-site> run-tests --module next_hire.tests.test_home_panel
-
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -62,8 +59,6 @@ def _interview(name: str, days_ago: int) -> frappe._dict:
 
 
 class TestHomeViewAll(IntegrationTestCase):
-	"""The pages behind View all on Pending feedback and Evaluations."""
-
 	def _pending(self, **kwargs):
 		# Two held interviews; the older one owes feedback from two panel members.
 		interviews = [_interview("INT-OLD", 5), _interview("INT-NEW", 2)]

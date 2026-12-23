@@ -12,12 +12,8 @@ MAX_MISSED_ASSIGNMENTS = 500
 
 
 def reject_missed_assignments() -> None:
-	"""Every day at 4 AM: reject the candidates still in the assignment stage of Next Hire
-	Settings after their deadline who sent no assignment links, with its Reject missed
-	deadlines reason (else the Default Rejection Reason), as Reject does: the reason's
-	email (else the default reason's), and their open interviews cancelled. Off while
-	both reasons are empty. A job without Days to Complete gives no deadline, so its
-	candidates are never rejected here."""
+	"""Reject candidates past their assignment deadline who sent no links, as `reject` does. Off
+	while no reason is set."""
 	settings = get_settings()
 	reason = settings.get("assignment_missed_reason") or settings.get("default_rejection_reason")
 	if not settings.assignment_stage or not reason or not frappe.db.exists(REJECTION_REASON, reason):

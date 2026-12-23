@@ -1,6 +1,3 @@
-# Run on a test site:
-#   bench --site <test-site> run-tests --module next_hire.tests.test_job_offer
-
 import frappe
 from frappe.tests import IntegrationTestCase
 
@@ -9,9 +6,8 @@ from next_hire.utils.constants import JOB_APPLICANT, JOB_OFFER, JOB_OFFER_DRAFT,
 
 
 class TestJobOffer(IntegrationTestCase):
-	"""One open offer per candidate, job and designation. Every change rolls back with the
-	test. Each test gets its own email: a site app (careers) refuses a second application
-	with the email of an open one."""
+	"""An installed app may refuse a second open application with the same email, so each test uses
+	its own."""
 
 	def setUp(self):
 		job = frappe.db.get_value(JOB_OPENING, {"docstatus": 0, "designation": ["is", "set"]}, "name")

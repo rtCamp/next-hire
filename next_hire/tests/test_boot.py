@@ -1,6 +1,3 @@
-# Run every test in this file, on a test site (the tests create users and records):
-#   bench --site <test-site> run-tests --module next_hire.tests.test_boot
-
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -77,8 +74,6 @@ class TestBoot(IntegrationTestCase):
 
 
 class TestPageEntry(IntegrationTestCase):
-	"""The security gates of the /next-hire page and the dev server boot method."""
-
 	def setUp(self):
 		patcher = patch("next_hire.www.next_hire.get_csrf_token", return_value="test-token")
 		patcher.start()

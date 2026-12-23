@@ -1,6 +1,3 @@
-# Run on a test site (the tests read jobs and candidates; nothing is saved):
-#   bench --site <test-site> run-tests --module next_hire.tests.test_job_stages
-
 import frappe
 from frappe.tests import IntegrationTestCase
 

@@ -1,15 +1,6 @@
-"""Resume information: the text of the resume, the skills found in it, what the resume
-hides or says to an AI (`next_hire.utils.resume_check`), and the match score.
-
-The resume is read from the applicant's `resume_attachment`: PDF, DOCX, ODT, RTF or
-plain text (`next_hire.utils.document_text` reads ODT and RTF). A legacy binary Word file
-(.doc) cannot be read without more libraries, so a candidate's resume cannot be changed
-to one (`validate_resume_type`); ask for a PDF or DOCX instead. Skills are the Skill records whose name appears in the text as a whole word. The match
-score comes from `next_hire.utils.matching`.
-
-Parsing runs in the background after an applicant is created, or when the resume or
-the designation changes. Results are written with `db.set_value`, so they do not start
-another save.
+"""Reads a resume's text and skills and stores the match score. Results are written with
+`db.set_value`, so they do not start another save. A .doc file cannot be read without more
+libraries.
 """
 
 import io
@@ -38,7 +29,6 @@ READING_SECONDS = 10 * 60
 
 # Text kept on the applicant. A resume is a few pages; this keeps a runaway file small.
 MAX_TEXT_LENGTH = 100_000
-# Pages read from a PDF.
 MAX_PDF_PAGES = 20
 
 
@@ -87,12 +77,8 @@ REMATCH_CALLS_PER_JOB = 40
 
 
 def enqueue_rematch(job: str, active_only: bool = False) -> None:
-	"""Match a job's candidates again in the background, after the current transaction
-	commits. Each request is a new revision, remembered in the cache; a run that sees a
-	newer revision stops, since the newer run matches every candidate with the latest
-	skills. So a skills edit during a run is never lost, which a deduplicated job would
-	drop while the first run is still going. With `active_only`, Accepted and Rejected
-	candidates are left out."""
+	"""Match a job's candidates again after commit. Each request is a new revision and an older run
+	stops; a deduplicated job would drop an edit made during a run."""
 	revision = frappe.generate_hash(length=10)
 	frappe.db.after_commit.add(
 		lambda: frappe.cache.set_value(_rematch_key(job), revision, expires_in_sec=REMATCH_REVISION_SECONDS)
@@ -109,11 +95,7 @@ def enqueue_rematch(job: str, active_only: bool = False) -> None:
 
 
 def enqueue_rematch_active() -> None:
-	"""Match the active candidates (not Accepted or Rejected) of every open job, one
-	background job per job. After the required skills are filled on a new install or by
-	the patch, so the candidates HR works with get a score without a run over every
-	applicant the site ever had. The others are scored when their job, resume or
-	designation changes, or all at once with `enqueue_rematch_all`."""
+	"""Match the active candidates of every open job, without a run over every past applicant."""
 	for job in frappe.get_all(JOB_OPENING, filters={"status": JOB_OPENING_OPEN}, pluck="name"):
 		enqueue_rematch(job, active_only=True)
 
@@ -142,13 +124,9 @@ def enqueue_rematch_open_jobs() -> None:
 def rematch_job(
 	job: str, revision: str | None = None, before: str | None = None, active_only: bool = False
 ) -> None:
-	"""Match every candidate of a job again, or with `active_only` the ones not Accepted
-	or Rejected, without reading their resumes again. A
-	background job; it commits every REMATCH_BATCH candidates and after every model
-	answer, so a large job keeps its progress if it fails (a score is only recalculated,
-	so a partial run is safe), and it stops when a newer revision was asked for
-	(`enqueue_rematch`). After REMATCH_CALLS_PER_JOB model calls it hands the candidates
-	created before the last one (`before`) to a new job, so no job outlives its time limit."""
+	"""Match a job's candidates again without reading their resumes. Commits in batches and after
+	each model answer, and hands the rest (`before`) to a new job after REMATCH_CALLS_PER_JOB
+	calls."""
 	# Newest first: with a daily limit on scoring with AI, recent applicants come first.
 	filters = {"job_title": job}
 	if active_only:
@@ -192,9 +170,7 @@ def _superseded(job: str, revision: str | None) -> bool:
 
 
 def enqueue(applicant: str, parse: bool = True, force_ai: bool = False, reading: str | None = None) -> None:
-	"""Read the resume (`parse`) and match again in the applicant's job after this save,
-	after its stage emails (`applicant_jobs`). `force_ai` asks the model also for a closed
-	candidate or job. `reading` is the mark of Read resume again that the last step clears."""
+	"""Queue the read and match after this save. `force_ai` also scores a closed candidate or job."""
 	kwargs = {"reading": reading} if reading else {}
 	applicant_jobs.queue(applicant, applicant_jobs.RESUME, parse=parse, force_ai=force_ai, **kwargs)
 
@@ -241,12 +217,8 @@ def process_applicant(
 	force_ai: bool = False,
 	reading: str | None = None,
 ) -> None:
-	"""Read the resume and score the applicant. A background job passes `new_transaction`:
-	the read and the model call take seconds to minutes, while HR or another app may save
-	the applicant. Writing in a new transaction keeps their saves from failing the write
-	(MariaDB error 1020). Without `ask_ai`, scoring with AI keeps the answer it has and
-	sets `flags.next_hire_ai_skipped` when it needs a new one (`applicant_jobs`). With
-	`force_ai`, a closed candidate or job is scored with AI too."""
+	"""Read the resume and score the applicant. Writes in a new transaction, since a save during the
+	read would fail the write (MariaDB error 1020)."""
 	from next_hire.utils.matching import calculate_match
 	from next_hire.utils.resume_check import check_text, clean_text
 
@@ -281,15 +253,13 @@ def process_applicant(
 			"custom_nh_match_details": frappe.as_json(match["providers"]) if match["providers"] else None,
 		}
 	)
-	# A rematch of every candidate writes only the ones whose result changed. A parse is
-	# always written: `doc.update` above already holds its values, so they compare equal.
+	# A parse is always written: `doc.update` above already holds its values, so they compare equal.
 	if parse or any(_changed(doc.get(field), value) for field, value in values.items()):
 		if new_transaction:
 			frappe.db.commit()
 			if _inputs_changed(applicant, read):
-				# A save while this ran changed what it read: its result is stale. The save
-				# matches again; an AI answer is asked again here, since this job, still
-				# running, keeps a newer AI job from being queued under its ID.
+				# The inputs changed while this ran, so the result is stale. Ask the AI again here:
+				# this job's ID blocks a newer one.
 				if ask_ai:
 					frappe.enqueue(
 						process_applicant,
@@ -300,7 +270,6 @@ def process_applicant(
 						force_ai=force_ai,
 						reading=reading,
 					)
-				# Read resume again goes on: the job just queued clears its mark.
 				return
 		frappe.db.set_value(JOB_APPLICANT, applicant, values, update_modified=False)
 	# A run that may ask the model is the last step of Read resume again. A run without
@@ -326,7 +295,6 @@ def _match_inputs(doc) -> dict:
 
 
 def _inputs_changed(applicant: str, read: dict) -> bool:
-	"""The applicant's saved values differ from the ones a run read (`_match_inputs`)."""
 	saved = frappe.db.get_value(JOB_APPLICANT, applicant, list(read), as_dict=True) or {}
 	return any((saved.get(field) or None) != (value or None) for field, value in read.items())
 
@@ -345,7 +313,7 @@ def _changed(stored, value) -> bool:
 
 
 def resume_text(file_url: str | None) -> str:
-	"""Plain text of an attached resume. Empty when there is none or it cannot be read."""
+	"""Empty when there is none or it cannot be read."""
 	return read_resume(file_url)[0]
 
 
@@ -406,10 +374,8 @@ def file_bytes(file_url: str, content: bytes | str) -> bytes | str:
 
 
 def validate_resume_type(doc) -> None:
-	"""Job Applicant validate: refuse a legacy binary Word file (.doc) as the new resume
-	of a candidate, since its text cannot be read for the skills and the match. A new
-	applicant is let in, so an application from a careers form is never lost; its resume
-	simply has no text."""
+	"""Refuse a .doc as a candidate's new resume: its text cannot be read. A new applicant is let
+	in, so no application is lost."""
 	if doc.is_new() or not doc.has_value_changed("resume_attachment"):
 		return
 	if doc.resume_attachment and _extension(doc.resume_attachment) == "doc":
@@ -445,7 +411,7 @@ def applicant_skills(doc) -> list[str]:
 
 
 def reread(name: str) -> None:
-	"""Parse the resume and match again now. Asked by HR, so a closed candidate or job is scored with AI too."""
+	"""Asked by HR, so a closed candidate or job is scored with AI too."""
 	reading = frappe.cache.get_value(_reading_key(name)) or frappe.generate_hash(length=10)
 	frappe.cache.set_value(_reading_key(name), reading, expires_in_sec=READING_SECONDS)
 	enqueue(name, parse=True, force_ai=True, reading=reading)

@@ -1,6 +1,3 @@
-# Run on a test site:
-#   bench --site <test-site> run-tests --module next_hire.tests.test_hiring_team
-
 from unittest.mock import MagicMock, patch
 
 import frappe
@@ -12,8 +9,7 @@ from next_hire.utils.constants import JOB_OPENING_STAGE, USER
 
 class TestHiringTeam(IntegrationTestCase):
 	def test_stage_team_emails_are_matched_to_their_users(self):
-		"""Stage teams hold email addresses; each is shown as its User, whose ID need not be the
-		email. A hiring manager on a stage team is listed once; an address with no User stays."""
+		"""A User's ID need not be their email."""
 		meta = MagicMock()
 		meta.get_field.return_value = frappe._dict(permlevel=0)
 		meta.get_permlevel_access.return_value = [0]

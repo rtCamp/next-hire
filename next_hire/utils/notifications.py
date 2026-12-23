@@ -1,10 +1,5 @@
-"""In-app notifications: Frappe's Notification Log, read in Next Hire for hiring records.
-
-The sheet (`api.notifications`) shows only Next Hire's own notifications: rows whose `app`
-is Next Hire, as Helpdesk scopes its own panel. Today that is an @mention in a note on a
-hiring record, which also links to its Next Hire page, so its email and the Desk bell
-open the candidate or the job. Frappe's assignments, shares and alerts are left as Frappe
-made them. A notification Next Hire creates later sets `app` and `link` itself.
+"""In-app notifications: Notification Log rows whose `app` is Next Hire. A mention on a hiring
+record gets the app and its page link here; exports set their own.
 """
 
 from urllib.parse import quote
@@ -26,10 +21,8 @@ PAGE_PATHS = {JOB_APPLICANT: "candidates", JOB_OPENING: "jobs", JOB_OFFER: "offe
 
 
 def set_page_link(doc, method=None) -> None:
-	"""Notification Log `before_insert`: a mention on a hiring record is Next Hire's (Frappe's
-	own `before_insert` set the doctype's app, hrms, first), and a mention on a candidate or
-	a job links to its page, in place of the Desk form link Frappe sets. Other kinds stay
-	as Frappe made them."""
+	"""Runs after Frappe's own `before_insert`, which sets `app` to hrms and `link` to the Desk
+	form."""
 	if doc.type != NOTIFICATION_MENTION or doc.document_type not in HIRING_DOCTYPES:
 		return
 	doc.app = APP_NAME

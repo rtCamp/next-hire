@@ -1,6 +1,3 @@
-# Run on a test site:
-#   bench --site <test-site> run-tests --module next_hire.tests.test_calendar
-
 from datetime import date, timedelta
 
 import frappe

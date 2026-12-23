@@ -1,6 +1,3 @@
-# Run every test in this file, on a test site (it creates a user):
-#   bench --site <test-site> run-tests --module next_hire.tests.test_api_permissions
-
 import frappe
 from frappe.tests import IntegrationTestCase
 

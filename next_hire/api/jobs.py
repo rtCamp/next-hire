@@ -71,13 +71,11 @@ STATES = {
 	"open": [["status", "=", JOB_OPENING_OPEN]],
 	"closed": [["status", "=", JOB_OPENING_CLOSED]],
 }
-# The statuses a bulk action can set, by state.
 STATE_STATUS = {"open": JOB_OPENING_OPEN, "closed": JOB_OPENING_CLOSED}
 SORTS = ("days_open", "newest", "title", "openings", "priority", "last_updated")
 ORDERS = {"asc": Order.asc, "desc": Order.desc}
 # Priority sorts by rank, not by name. A job without a priority ranks lowest.
 PRIORITY_RANK = {"Low": 1, "Medium": 2, "High": 3, "Urgent": 4}
-# Jobs one bulk action can change.
 MAX_BULK_JOBS = 100
 # Job Opening fields the Filter menu leaves out. None: the menu filters every field,
 # as in Desk, next to the page's own status, search and department.
@@ -311,7 +309,6 @@ def get_job(name: str) -> dict:
 		"hiring_managers": list(hiring_managers([name]).get(name, [])),
 		"required_skills": job_skills(name),
 		"posted_on": posted_on(job),
-		# When the job last opened: its days open count from here.
 		"opened_on": opened_on(job),
 		"days_open": job.days_open,
 		"vacancies": cint(job.vacancies),
@@ -392,7 +389,6 @@ HTML_FIELDS = ("description", "custom_nh_benefits", "custom_nh_assignment_instru
 PLAIN_TEXT_TYPES = ("Data", "Small Text", "Text", "Long Text")
 STAGES_FIELD = "custom_nh_stages"
 APPLICATION_FORM = "custom_nh_application_form"
-# The columns of an application question the form edits.
 QUESTION_FIELDS = (
 	"label",
 	"fieldtype",
@@ -406,7 +402,6 @@ QUESTION_FIELDS = (
 	"read_only",
 )
 
-# Child tables the form edits, with their columns.
 TABLES = {
 	STAGES_FIELD: STAGE_COLUMNS,
 	APPLICATION_FORM: QUESTION_FIELDS,
@@ -446,16 +441,9 @@ NOT_COPIED = (
 
 @frappe.whitelist(methods=["GET"])
 def get_job_form(name: str | None = None, copy_from: str | None = None) -> dict:
-	"""The job form: the values of `name`, or of a new job (a copy of `copy_from`, or
-	the defaults), with each field's label, options and whether the user may change it.
-
-	A field is read only when the doctype makes it so (vacancies come from the Job
-	Requisition) or when the user has no write access to its permission level, as in
-	Desk. A hidden field is left out. `extra` lists other required fields of simple
-	types that a site adds, so the form can ask for them. `missing_tables` lists the
-	required tables the form cannot fill: a new job then has to copy an existing one.
-	A copy comes with every table of its source, so it misses none.
-	"""
+	"""Values and field settings of the job form, for `name`, a copy of `copy_from`, or a new job.
+	`extra` lists required fields a site adds. `missing_tables` lists required tables the form
+	cannot fill."""
 	if name:
 		name = renamed_job(name)
 		frappe.has_permission(JOB_OPENING, "write", doc=name, throw=True)
@@ -524,7 +512,6 @@ def get_job_form(name: str | None = None, copy_from: str | None = None) -> dict:
 		"missing_tables": missing_tables,
 		"applicant_fields": _applicant_fields() if APPLICATION_FORM in fields else [],
 		"company": doc.company,
-		# The managers' names and photos, for the picker's chips.
 		"hiring_managers": user_info(row.user for row in source.get(HIRING_MANAGERS_FIELD) or []),
 		# The Hiring Manager picker lists only users with this role; None lists everyone.
 		"hiring_manager_role": get_settings().hiring_manager_role or None,
@@ -581,10 +568,8 @@ def _current_name(doc) -> str:
 
 @frappe.whitelist(methods=["GET"])
 def get_job_stages(name: str) -> dict:
-	"""The job's stages for the Hiring plan: each with its columns (the job form's), and
-	the candidates in it now (active ones: not Accepted or Rejected), and how many of
-	those are past the limit. The stages are on permission level 1, so a user who
-	cannot read that level gets none. `can_edit` is write on the job at that level."""
+	"""The job's stages with their active and overdue candidates. Empty for a user who cannot read
+	permission level 1."""
 	name = renamed_job(name)
 	frappe.has_permission(JOB_OPENING, "read", doc=name, throw=True)
 	doc = frappe.get_doc(JOB_OPENING, name)
@@ -597,7 +582,6 @@ def get_job_stages(name: str) -> dict:
 			{
 				**{column: row.get(column) for column in STAGE_COLUMNS},
 				"time_limit": cint(row.time_limit) or None,
-				# Each address of the Team, with the User or Employee it belongs to.
 				"team_people": [people.get(email) or {"email": email} for email in split_emails(row.team)],
 				"candidates": counts.get(row.stage),
 				"overdue": overdue.get(row.stage),
@@ -614,12 +598,8 @@ def get_job_stages(name: str) -> dict:
 
 @frappe.whitelist(methods=["GET"])
 def get_job_team(name: str) -> list[dict]:
-	"""The job's hiring team for its Team & approval tab, read only: the hiring managers,
-	then each address of the stages' Teams, each once, with who they are (a User, an
-	Employee, or neither), their designation, their role (manager or panel), the rounds
-	they are in, and their pending feedback: interviews of this job, undecided and due,
-	where they are on the panel and have not submitted theirs. The team is on permission
-	level 1; a user who cannot read it gets none."""
+	"""The hiring managers, then the stage teams, each person once, with role, rounds and pending
+	feedback. Empty for a user who cannot read permission level 1."""
 	name = renamed_job(name)
 	frappe.has_permission(JOB_OPENING, "read", doc=name, throw=True)
 	doc = frappe.get_doc(JOB_OPENING, name)
@@ -743,9 +723,7 @@ def _time_limit(value, stage: str | None) -> int:
 
 
 def _stage_counts(job: str, rows) -> tuple[dict, dict]:
-	"""Active candidates per stage of the job, and per stage those past its time limit,
-	in two grouped queries (one condition per stage with a limit). Counts only what the user may read; None when they cannot
-	read candidates."""
+	"""Active and overdue candidates per stage, counting only what the user may read."""
 	if not frappe.has_permission(JOB_APPLICANT, "read"):
 		return {}, {}
 	filters = [["job_title", "=", job], ["status", "not in", closed_statuses()]]
@@ -1055,7 +1033,6 @@ def _filters(
 	filters = list(STATES[state]) if state else []
 	if search and search.strip():
 		filters.append(["job_title", "like", like_pattern(search.strip())])
-	# One department or designation, or a list of them (the multi-select quick filters).
 	if departments := as_list(department):
 		filters.append(["department", "in", departments])
 	if designations := as_list(designation):
@@ -1065,20 +1042,11 @@ def _filters(
 
 
 def _page(filters: list, sort: str, order, current, limit: int, offset: int) -> list[frappe._dict]:
-	"""One page of jobs, sorted and paged by the database, in `order` (Order.asc or desc).
+	"""One page of jobs, sorted by the database. The query builder is used because `get_list` cannot
+	order by an expression; it applies the same permissions.
 
-	The sort keys are `posted_on()`, `opened_on()` and `_days_open()` written in SQL, so the order
-	matches the days shown in each row. Last updated sorts by the row's Last activity: the
-	later of the job's `modified` and its newest application (`_rows`), the application
-	only for a user who can read Job Applicant. That subquery does not apply the user's
-	permissions on Job Applicant, so a user limited to some applicants may see a job
-	placed by an application they cannot see. `current` is the site's date, passed in
-	instead of CURDATE(), which is the database server's date. Every sort ends on
-	the name, so the order is total and pages never repeat or skip a job.
-
-	`frappe.get_list` cannot order by an expression, so this uses the query builder
-	from `frappe.qb.get_query(..., ignore_permissions=False)`, which adds the same
-	permission conditions as `frappe.get_list`.
+	`current` is the site's date; CURDATE() is the server's. The last-updated sort ignores Job
+	Applicant permissions, so the order can hint at a hidden application.
 	"""
 	job = frappe.qb.DocType(JOB_OPENING)
 	query = frappe.qb.get_query(

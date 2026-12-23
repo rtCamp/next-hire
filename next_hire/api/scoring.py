@@ -1,11 +1,4 @@
-"""Settings, Match scoring: scoring candidates with AI (see `next_hire/ai.py`).
-
-`get_scoring` sends the settings and the fields that may be sent, `save_scoring` saves them
-through a document save (so permissions and `NextHireSettings.validate_ai_match` apply),
-and `test_scoring` sends the API one short request before the settings are saved, for
-System Managers only: the server calls whatever address is typed, which could probe the
-site's own network. The API key is never sent to the browser.
-"""
+"""Settings, Match scoring (see `next_hire/utils/ai.py`). The API key is never sent to the browser."""
 
 import frappe
 from frappe import _
@@ -43,11 +36,9 @@ def get_scoring() -> dict:
 		"job_fields": field_list(settings.ai_job_fields),
 		"candidate_fields": field_list(settings.ai_candidate_fields),
 		"options": {"job": sendable_fields(JOB_OPENING), "candidate": sendable_fields(JOB_APPLICANT)},
-		# Model calls today and the day's limit (`ai_daily_limit`).
 		"calls_today": calls_today(),
 		"daily_limit": model_calls_limit(),
 		"can_write": bool(frappe.has_permission(NEXT_HIRE_SETTINGS, "write")),
-		# Test connection makes the server call any address: System Managers only.
 		"can_test": SYSTEM_MANAGER in frappe.get_roles(),
 	}
 

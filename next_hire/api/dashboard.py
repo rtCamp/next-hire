@@ -1,8 +1,5 @@
-"""Dashboard endpoints, one per card, so each card loads on its own.
-
-Each endpoint checks read permission on every doctype its card counts. Every
-query goes through `frappe.get_list`, so the user's role permissions, user
-permissions and permission query conditions apply: a row the user cannot read is not counted.
+"""Dashboard endpoints, one per card, so each card loads on its own. Every count applies the user's
+permissions.
 """
 
 from collections import Counter, defaultdict
@@ -133,17 +130,8 @@ def get_applicant_sources(from_date: str | None = None, to_date: str | None = No
 
 @frappe.whitelist(methods=["GET"])
 def get_hire_sources(from_date: str | None = None, to_date: str | None = None) -> dict:
-	"""Hires and applicants per source, for the share and the hire rate.
-
-	- `hires`: candidates who joined in the period, for the share of hires. See `_get_hires`.
-	- `applicants`: applications created in the period.
-	- `hired_applicants`: of those applicants, how many have joined.
-	  The hire rate is `hired_applicants / applicants`, one cohort, so it cannot pass 100%.
-
-	Each applicant counts in one source, see `_source_key`. Sources with applicants
-	and no hires are included, so the page can compare
-	a source's share of applicants with its share of hires.
-	"""
+	"""Hires and applicants per source. `hired_applicants` are the period's applicants who joined,
+	so the hire rate cannot pass 100%."""
 	check_read(JOB_APPLICANT, EMPLOYEE)
 	period = Period.from_args(from_date, to_date)
 	hires = Counter(hire.source for hire in _get_hires(period))
@@ -319,12 +307,8 @@ def get_job_pipeline(
 
 
 def _stage_funnel(period: Period, steps: list[dict]) -> list[dict]:
-	"""Applied, then each funnel step, then Joined, for the candidates who applied in the period.
-
-	A candidate reaches a step when they enter one of its stages: a Stage Log row, or
-	their current stage for candidates who have no log yet. A candidate counts in every
-	step up to the furthest one they reached, so the funnel never grows.
-	"""
+	"""Applied, each funnel step, then Joined. A candidate counts in every step up to the furthest
+	one reached, so the funnel never grows."""
 	stage_step = {}
 	for position, step in enumerate(steps):
 		for stage in step["stages"]:
@@ -486,14 +470,8 @@ def _joined_since(period: Period) -> set[str]:
 
 
 def _applications_per_day(period: Period) -> list[frappe._dict]:
-	"""Applications per day in the period, in one grouped query.
-
-	`frappe.get_list` cannot group by an expression such as DATE(creation), so this
-	uses the query builder. It starts from `frappe.qb.get_query(..., ignore_permissions=False)`,
-	which adds the same role, user permission and permission query conditions as
-	`frappe.get_list`. One scan replaces a COUNT per week or month: with user
-	permissions the database cannot use the creation index, so each COUNT was a scan.
-	"""
+	"""`frappe.get_list` cannot group by DATE(creation), so this uses `get_query`, which applies the
+	same permissions."""
 	applicant = frappe.qb.DocType(JOB_APPLICANT)
 	day = fn.Date(applicant.creation)
 	query = frappe.qb.get_query(
@@ -588,15 +566,8 @@ def _open_jobs_page(
 	offset,
 	newest_first: bool = False,
 ) -> tuple[list[frappe._dict], int]:
-	"""One page of matching open jobs, sorted by posted date (Posted On, or the created
-	date when it is empty), and the number of matching jobs.
-
-	A list query sorts by plain columns only, so the jobs are read as two groups that
-	each sort by one column: with a Posted On (by `posted_on`) and without (by
-	`creation`). The first `offset + limit` jobs overall are among the first
-	`offset + limit` of each group, so each query reads at most that many rows. The
-	two sorted lists are merged and the page is cut from the result.
-	"""
+	"""One page of open jobs by posted date, and the total. A list query cannot sort by an
+	expression, so jobs with and without Posted On are read apart and merged."""
 	start, size = max(cint(offset), 0), page_size(limit)
 	direction = "desc" if newest_first else "asc"
 	base = _open_job_filters(search, department)
@@ -648,7 +619,6 @@ def _open_job_filters(search: str | None, department: str | None) -> list:
 
 
 def _open_job_departments() -> list[str]:
-	"""Departments that have an open job, for the table filters."""
 	return sorted(
 		name
 		for name in frappe.get_list(

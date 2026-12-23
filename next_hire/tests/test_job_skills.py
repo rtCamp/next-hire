@@ -1,6 +1,3 @@
-# Run every test in this file, on a test site:
-#   bench --site <test-site> run-tests --module next_hire.tests.test_job_skills
-
 from unittest.mock import patch
 
 import frappe
@@ -23,7 +20,6 @@ from next_hire.utils.settings import closed_statuses
 
 
 def _job_with_designation_skills() -> tuple[str, str] | None:
-	"""A job whose designation has skills, and that designation."""
 	for job, designation in frappe.get_all(
 		JOB_OPENING, filters={"designation": ("is", "set")}, fields=["name", "designation"], as_list=True
 	):
@@ -49,7 +45,6 @@ class TestRequiredSkills(IntegrationTestCase):
 		self.assertEqual([row.skill for row in doc.get(REQUIRED_SKILLS_FIELD)], ["Go"])
 
 	def _changed_designation(self, skills: list[str]):
-		"""A saved job moved from designation "Old" to "New", holding `skills`."""
 		job = frappe.db.get_value(JOB_OPENING, {}, "name")
 		if not job:
 			self.skipTest("No Job Opening on this site")
