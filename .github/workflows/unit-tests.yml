@@ -185,6 +185,9 @@ jobs:
         working-directory: /home/runner/frappe-bench
         run: |
           set -o pipefail
+          # No assets are built here, but an email (a mention, for one) reads assets.json to find its CSS.
+          mkdir -p sites/assets
+          [ -f sites/assets/assets.json ] || echo '{}' > sites/assets/assets.json
           bench --site test_site run-tests --app next_hire 2>&1 | tee "$RUNNER_TEMP/tests.log"
 
       # unittest's last lines ("Ran N tests", "OK (skipped=N)") give the counts.

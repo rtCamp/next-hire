@@ -44,6 +44,8 @@ homeDescribe("HR Manager: Home search, menu, owner and permissions", (home) => {
 			await expect
 				.poll(() => new URL(page.url()).pathname)
 				.toMatch(new RegExp(`/candidates/${applicant.name}$`));
+			// The palette fades out after the route changes; opening it again before that finds the old one.
+			await expect(palette).toBeHidden();
 
 			await home().openSearch();
 			await box.fill("zzzxqq");
