@@ -27,4 +27,4 @@ jobs:
       grep: ${{ inputs.grep || '' }}
       timeout-minutes: 150
       report-name: e2e-report-full
-      retention-days: 30
+      retention-days: 7

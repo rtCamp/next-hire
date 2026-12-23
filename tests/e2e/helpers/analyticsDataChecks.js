@@ -59,7 +59,8 @@ export const expectedDates = (tz, period) => periodRange(tz, period);
  */
 export const tabStops = async (page, count = 45) => {
 	// Start in the page header, where the content begins (not at its corner, next to the sidebar's handle).
-	await pageHeader(page).click({ position: { x: 700, y: 10 } });
+	const header = pageHeader(page);
+	await header.click({ position: { x: 700, y: 10 } });
 	const stops = [];
 	for (let index = 0; index < count; index += 1) {
 		await page.keyboard.press("Tab");

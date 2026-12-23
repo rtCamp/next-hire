@@ -106,8 +106,9 @@ export const listSearchSort = async ({ page, hiring, api }) => {
 
 /** Moving a card with its Move menu, then by dragging: the card changes column and Desk holds the new status. */
 export const moveCandidate = async ({ page, hiring, api }) => {
-	// Seven moves, five by menu and two by drag: more than a minute on a slow day.
-	test.slow();
+	// Seven moves, five by menu and two by drag: more than a minute on a slow day. Three times the
+	// timeout, as test.slow() gives (that call is counted once for this whole file).
+	test.setTimeout(test.info().timeout * 3);
 	const { job, people } = await seedJobWith(hiring, 1);
 	const [person] = people;
 	const jobPage = new JobPage(page);
@@ -215,7 +216,8 @@ export const tilesFollowMove = async ({ page, hiring, api }, total) => {
 
 /** A column loads 10 cards, then 10 more with each Show more, without repeating a card. */
 export const boardPaging = async ({ page, hiring, api }) => {
-	test.slow();
+	// Three times the timeout, as test.slow() gives.
+	test.setTimeout(test.info().timeout * 3);
 	const total = 21;
 	const { job } = await seedJobWith(hiring, 0);
 	const names = [];

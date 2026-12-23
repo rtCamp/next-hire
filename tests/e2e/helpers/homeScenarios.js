@@ -144,9 +144,13 @@ export const cardsEqualDesk = (ids, role, { home, pr }) =>
 		expect((await deskTodos(ctx)).total, "ToDos").toBeGreaterThan(0);
 		expect((await deskPendingFeedback(ctx)).total, "Pending feedback").toBeGreaterThan(0);
 		expect((await deskEvaluations(ctx, "all")).total, "Evaluations").toBeGreaterThan(0);
-		if (staff) {
-			expect((await deskApplicants(ctx)).rows.length, "Applicants").toBeGreaterThan(0);
-			expect((await deskOffers(ctx)).waiting, "Offers").toBeGreaterThan(0);
+		// Only the hiring staff has these two cards.
+		const staffCards = [
+			["Applicants", async () => (await deskApplicants(ctx)).rows.length],
+			["Offers", async () => (await deskOffers(ctx)).waiting],
+		].filter(() => staff);
+		for (const [label, count] of staffCards) {
+			expect(await count(), label).toBeGreaterThan(0);
 		}
 	});
 

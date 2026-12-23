@@ -41,10 +41,12 @@ export const layoutFits = (ids, role, { staff, home }) =>
 			);
 		}
 		const overlap = (a, b) =>
-			a.left < b.right - 1 &&
-			b.left < a.right - 1 &&
-			a.top < b.bottom - 1 &&
-			b.top < a.bottom - 1;
+			[
+				a.left < b.right - 1,
+				b.left < a.right - 1,
+				a.top < b.bottom - 1,
+				b.top < a.bottom - 1,
+			].every(Boolean);
 		for (const [index, a] of cards.entries()) {
 			for (const b of cards.slice(index + 1)) {
 				expect(overlap(a, b), `${a.name} overlaps ${b.name}`).toBe(false);

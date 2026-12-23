@@ -22,4 +22,4 @@ jobs:
       grep: "@pr"
       timeout-minutes: 60
       report-name: e2e-report-pr
-      retention-days: 14
+      retention-days: 7

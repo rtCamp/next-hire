@@ -383,20 +383,19 @@ export const emptyCards = (ids, role, { home, staff }) =>
 				"No leave balances",
 				"Your user is not linked to an active employee.",
 			],
-			...(staff
-				? [
-						[
-							home().applicants,
-							"No new applicants",
-							"New applications will show here for you to review.",
-						],
-						[
-							home().offers,
-							"No offers waiting",
-							"Offers sent to candidates will show here until they reply.",
-						],
-				  ]
-				: []),
+			// Only the hiring staff has these two cards.
+			...[
+				[
+					home().applicants,
+					"No new applicants",
+					"New applications will show here for you to review.",
+				],
+				[
+					home().offers,
+					"No offers waiting",
+					"Offers sent to candidates will show here until they reply.",
+				],
+			].filter(() => staff),
 		];
 		const text = async (card, title, description) => {
 			await expect(card.getByText(title, { exact: true })).toBeVisible();
