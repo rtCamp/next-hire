@@ -16,7 +16,7 @@ import {
 	type ScoringValues,
 	type SendableField,
 } from "../../data/scoring";
-import { showError } from "../../data/notify";
+import { errorMessage, showError } from "../../data/notify";
 
 /**
  * Settings, Match scoring: a language model scores how well each candidate fits their
@@ -147,6 +147,8 @@ async function test() {
 }
 
 const saving = ref(false);
+const error = ref<string | null>(null);
+watch(form, () => (error.value = null), { deep: true });
 async function save() {
 	saving.value = true;
 	try {
@@ -159,8 +161,8 @@ async function save() {
 			rescored ? "Saved. Candidates are scored again in the background." : "Saved"
 		);
 		await state.reload();
-	} catch (error) {
-		showError(error, "Could not save Match scoring");
+	} catch (failure) {
+		error.value = errorMessage(failure) || "Could not save Match scoring";
 	} finally {
 		saving.value = false;
 	}
@@ -360,6 +362,7 @@ async function save() {
 		:changed="changed"
 		:ready="ready"
 		:saving="saving"
+		:error="error"
 		@cancel="form = valuesOf(state.data)"
 		@save="save"
 	/>

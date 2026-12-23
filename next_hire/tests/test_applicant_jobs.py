@@ -1,6 +1,3 @@
-# Run every test in this file (the steps are mocked; nothing is written):
-#   bench --site <test-site> run-tests --module next_hire.tests.test_applicant_jobs
-
 from unittest.mock import MagicMock, call, patch
 
 import frappe
@@ -12,7 +9,6 @@ from next_hire.utils.applicant_jobs import RESUME, STAGE_EMAILS
 
 
 def _step(name: str, calls: list, fail: list | None = None) -> MagicMock:
-	"""A step that records its call and raises the errors of `fail`, one per call."""
 	fail = list(fail or [])
 
 	def run(**kwargs):

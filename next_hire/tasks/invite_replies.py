@@ -12,10 +12,8 @@ UPCOMING_DAYS = 14
 
 
 def sync_upcoming() -> None:
-	"""Scheduler: the replies of every interview Event in Google, from yesterday to
-	UPCOMING_DAYS ahead. Only calendars that are enabled and signed in are read, each
-	with one Google client. A calendar or an Event that fails is logged; the rest still
-	sync."""
+	"""Read the replies of interviews from yesterday to UPCOMING_DAYS ahead. A failing calendar or
+	Event is logged and skipped."""
 	calendars = signed_in_calendars()
 	if not calendars:
 		return

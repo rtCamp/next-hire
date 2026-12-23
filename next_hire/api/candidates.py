@@ -1,10 +1,7 @@
-"""Candidates page endpoints: the list, the board columns and the stage counts.
+"""Candidates page: the list, the board columns and the counts.
 
-A candidate's stage is the Job Applicant status. The stages are the status options of
-the site, so a status that a site adds gets its own tab and board column.
-
-Without a job, the page shows the candidates of open jobs. With a job, it shows that
-job's candidates, also when the job is closed.
+The board has one column per Job Applicant status, so a status a site adds gets its own column.
+Without a job, the page shows the candidates of open jobs.
 """
 
 import math
@@ -72,9 +69,7 @@ SEARCH_LIMIT = 10
 SEARCH_RECENT = 2000
 
 RATING_STARS = 5
-# Candidates one bulk action can change. Each is saved as a document, in the request.
 MAX_BULK_CANDIDATES = 200
-# The fields the bulk edit dialog sets.
 BULK_FIELDS = ("status", "custom_nh_stage")
 
 CONDITIONS = {
@@ -82,8 +77,7 @@ CONDITIONS = {
 	"source": ("source", ("=", "!=")),
 	"applied_on": ("creation", ("between", "=", ">", "<")),
 }
-# Job Applicant fields the page filters with its own parameters, not with `conditions`:
-# the job menu (`job`). Status is in the Filter menu; without it, closed candidates are left out.
+# Filtered by the page's own job parameter.
 SKIPPED_FILTER_FIELDS = ("job_title",)
 
 FIELDS = [
@@ -232,7 +226,7 @@ def get_stages(
 	conditions: str | list | None = None,
 	all_jobs: bool = False,
 ) -> dict:
-	"""Candidates per stage, with the same filters as the list."""
+	"""Candidates per status, with the list's filters."""
 	check_read(JOB_APPLICANT)
 	counts = {
 		row.status: cint(row.count)
@@ -259,13 +253,8 @@ def get_stages(
 
 @frappe.whitelist(methods=["GET"])
 def get_job_options(search: str | None = None, selected: str | None = None, limit: int = 10) -> dict:
-	"""The job menu: at most `limit` jobs, open jobs first, each newest posted first.
-	A search by job title finds the others, open or closed. The selected job is always
-	included. `total` is the number of open jobs.
-
-	The menu shows no candidate counts: the page shows them already, and counting
-	applicants per job for every open of the menu is the most expensive part.
-	"""
+	"""The job menu: open jobs first, newest first. `selected` is always included, and `total`
+	counts the open jobs. No candidate counts: they are too slow here."""
 	check_read(JOB_APPLICANT)
 	if not frappe.has_permission(JOB_OPENING, "read"):
 		return {"total": None, "jobs": []}
@@ -321,7 +310,6 @@ def _rows(rows: list[frappe._dict]) -> list[dict]:
 			"stage_kind": kinds.get((row.job_title, row.custom_nh_stage)) if row.custom_nh_stage else None,
 			# A Percent column stores "no score" as 0: a score counts only with its details.
 			"match_score": row.custom_nh_match_score if row.custom_nh_match_details else None,
-			# Days past the stage's time limit, or None when in time or without a limit.
 			"overdue_days": _overdue_days(row, limits, now),
 			"source": row.source,
 			"applied_on": row.creation,
@@ -353,10 +341,7 @@ def _job_titles(job_names: set) -> dict[str, str]:
 def _filters(
 	job: str | None, conditions: str | list | None, search: str | None = None, all_jobs=False
 ) -> list:
-	"""The job and the Filter menu rows. Without a job, the candidates of open jobs; a
-	search, or `all_jobs` (the job menu's All jobs), looks through every job, so a
-	candidate of a closed job can be found. An old name of a renamed job finds its
-	candidates (`renamed_job`)."""
+	"""The job and Filter menu rows. Without a job, only open jobs, unless searching or `all_jobs`."""
 	if job:
 		filters = [["job_title", "=", renamed_job(job)]]
 	else:
@@ -422,7 +407,6 @@ def _list_filters(
 	search: str | None = None,
 	all_jobs=False,
 ) -> list:
-	"""The list's filters: the job, the Filter menu rows, the status and Overdue."""
 	filters = _filters(job, conditions, search, all_jobs)
 	if status:
 		filters.append(["status", "=", status])
@@ -453,10 +437,8 @@ def _time_limits(jobs) -> dict[tuple[str, str], int]:
 
 
 def _stage_kinds(jobs) -> dict[tuple[str, str], str]:
-	"""What each stage is in its job's pipeline, by (job, stage): the job's first stage
-	("first", where new candidates start), a stage with an Interview Type ("interview"),
-	or another step such as screening or an assignment ("step"). Read without
-	permissions, like the time limits: only the jobs' stage settings."""
+	""" "first", "interview" or "step", by (job, stage). Read without permissions: only stage
+	settings."""
 	jobs = [job for job in jobs if job]
 	if not jobs:
 		return {}
@@ -487,7 +469,6 @@ def _overdue_filter(job: str | None):
 	now = now_datetime()
 	applicant = frappe.qb.DocType(JOB_APPLICANT)
 	limits = _time_limits(jobs)
-	# No stage has a time limit: nobody is overdue.
 	return overdue_criterion(applicant, limits, now) if limits else applicant.name.isnull()
 
 
@@ -556,9 +537,6 @@ def _next_steps(applicant_names: list[str]) -> dict[str, dict]:
 	return steps
 
 
-# Bulk actions
-
-
 @frappe.whitelist(methods=["POST"])
 def get_bulk_options(names: str | list) -> dict:
 	"""What the bulk dialogs offer for the checked candidates: the stages of their jobs,
@@ -597,14 +575,9 @@ def get_bulk_options(names: str | list) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def bulk_update(names: str | list, field: str, value: str, send_emails: bool = False) -> dict:
-	"""Set the status or the stage of several candidates, for the bulk edit dialog.
-
-	Each candidate is saved as a document, so write permission, the stage check (the
-	stage must be in the candidate's job), the Stage Log, the stage's Interview and the
-	assignment start apply as for one move. `send_emails` sends the stage emails of a
-	stage move; `emails_skipped` counts the moves whose emails could not go because the
-	site has no outgoing Email Account. A candidate that fails is reported and the
-	others are still saved."""
+	"""Set the status or stage of several candidates, one save each. A failure is reported and the
+	others are kept. `emails_skipped` counts moves whose emails could not go because the site has
+	no outgoing Email Account."""
 	if field not in BULK_FIELDS:
 		frappe.throw(_("Bulk edit cannot set {0}").format(field))
 	if not value:
@@ -631,6 +604,9 @@ def bulk_update(names: str | list, field: str, value: str, send_emails: bool = F
 	return {"changed": changed, "failed": failed, "emails_skipped": emails_skipped}
 
 
+SCHEDULE_SAVEPOINT = "next_hire_schedule"
+
+
 @frappe.whitelist(methods=["POST"])
 def bulk_schedule(
 	names: str | list,
@@ -640,13 +616,8 @@ def bulk_schedule(
 	to_time: str,
 	send_emails: bool = True,
 ) -> dict:
-	"""Move several candidates to an interview stage and schedule its Interview, as
-	careers' Desk "Schedule Interview" did.
-
-	Entering a stage with an Interview Type creates the candidate's Interview (see
-	`pipeline.create_stage_interview`); this gives it the date and times. A candidate
-	already in the stage with an Interview of that type waiting for a decision gets
-	that one scheduled. A candidate whose job's stage has no Interview Type fails."""
+	"""Move candidates to an interview stage and schedule its Interview. One already in the stage
+	gets their undecided Interview scheduled."""
 	if not (scheduled_on and from_time and to_time):
 		frappe.throw(_("Pick the date and the times"))
 	if from_time >= to_time:
@@ -657,12 +628,14 @@ def bulk_schedule(
 	frappe.has_permission(INTERVIEW, "write", throw=True)
 	scheduled, failed = [], []
 	for name in _bulk_names(names):
+		frappe.db.savepoint(SCHEDULE_SAVEPOINT)
 		try:
 			interview = stage_interview(name, stage, bool(cint(send_emails)))
 			interview.update({"scheduled_on": scheduled_on, "from_time": from_time, "to_time": to_time})
 			interview.save()
 			scheduled.append({"candidate": name, "interview": interview.name})
 		except Exception as error:
+			frappe.db.rollback(save_point=SCHEDULE_SAVEPOINT)
 			frappe.clear_last_message()
 			failed.append({"name": name, "error": str(error) or type(error).__name__})
 	return {"scheduled": scheduled, "failed": failed}
@@ -674,14 +647,8 @@ REJECT_SAVEPOINT = "next_hire_reject"
 
 @frappe.whitelist(methods=["GET"])
 def get_rejection_options(name: str | None = None, reason: str | None = None) -> dict:
-	"""What the Reject dialog needs besides the reason picker, which searches Rejection
-	Reason itself: whether any reason exists (`has_reasons`), the reason to start with
-	(`default_reason`, Next Hire Settings' Default Rejection Reason), whether the user may email
-	candidates (`can_email`), for a `reason` the email template it sends (`template`, the
-	reason's own, else the Default Rejection Reason's), and, for one candidate
-	(`name`), the email they would get (`email`, rendered). `reason` comes back so the
-	dialog can tell which pick an answer is for. The email shows the candidate's address,
-	so it needs the email permission, as sending does."""
+	"""What the Reject dialog needs. With `name`, also the rendered email, if the user may email the
+	candidate."""
 	frappe.has_permission(JOB_APPLICANT, "write", throw=True)
 	can_email = bool(
 		frappe.has_permission(JOB_APPLICANT, "email", doc=name)
@@ -692,16 +659,21 @@ def get_rejection_options(name: str | None = None, reason: str | None = None) ->
 	result = {
 		"can_email": can_email,
 		"has_reasons": bool(frappe.get_list(REJECTION_REASON, pluck="name", limit=1)),
-		# Next Hire Settings' Default Rejection Reason, which the dialog starts with.
 		"default_reason": default if default and frappe.db.exists(REJECTION_REASON, default) else None,
 		"reason": reason,
 		"template": _rejection_template(reason) if reason else None,
 		"email": None,
+		"email_error": None,
 	}
 	if name and can_email and (template := result["template"]):
 		doc = frappe.get_doc(JOB_APPLICANT, name)
 		doc.check_permission("read")
-		email = frappe.get_doc(EMAIL_TEMPLATE, template).get_formatted_email(_rejection_context(doc))
+		try:
+			email = _render_rejection(template, _rejection_context(doc))
+		except frappe.ValidationError as error:
+			frappe.clear_last_message()
+			result["email_error"] = str(error)
+			return result
 		result["email"] = {
 			"reason": reason,
 			"to": doc.email_id,
@@ -714,15 +686,22 @@ def get_rejection_options(name: str | None = None, reason: str | None = None) ->
 	return result
 
 
+def _render_rejection(template: str, context: dict) -> dict:
+	"""The rejection email. A template that does not render throws a plain message, not its traceback."""
+	try:
+		return frappe.get_doc(EMAIL_TEMPLATE, template).get_formatted_email(context)
+	except Exception:
+		frappe.clear_last_message()
+		frappe.throw(
+			_("The email template {0} has an error. Fix it in Setup > Email Template.").format(template)
+		)
+
+
 @frappe.whitelist(methods=["POST"])
 def reject(names: str | list, reason: str, send_email: bool = False) -> dict:
-	"""Reject candidates: status Rejected, with the `reason` (only the hiring team sees
-	it). With `send_email`, each gets the reason's email template, or the Default Rejection
-	Reason's; the reason itself is not in the email unless the template adds it.
-
-	Each candidate is saved as a document, so write permission and other apps' hooks
-	apply; `flags.next_hire_rejection` tells them Next Hire handles the email. A
-	candidate that fails is reported and the others are still rejected."""
+	"""Reject candidates with a reason, and email them with `send_email`. A candidate that fails is
+	rolled back; the others are kept. `flags.next_hire_rejection` tells other apps that Next Hire
+	handles the email."""
 	frappe.has_permission(JOB_APPLICANT, "write", throw=True)
 	if not reason or not frappe.db.exists(REJECTION_REASON, reason):
 		frappe.throw(_("Pick a rejection reason"))
@@ -748,7 +727,7 @@ def reject(names: str | list, reason: str, send_email: bool = False) -> dict:
 				frappe.has_permission(JOB_APPLICANT, "email", doc=doc, throw=True)
 				context = _rejection_context(doc)
 				# Render first, so a broken template stops before anything is saved.
-				frappe.get_doc(EMAIL_TEMPLATE, template).get_formatted_email(context)
+				_render_rejection(template, context)
 			doc.status = JOB_APPLICANT_REJECTED
 			doc.custom_nh_rejection_reason = reason
 			doc.flags.next_hire_rejection = True
@@ -773,8 +752,6 @@ def _rejection_context(doc) -> dict:
 
 
 def _rejection_template(reason: str) -> str | None:
-	"""The reason's own email template, else the one of Next Hire Settings' Default
-	Rejection Reason."""
 	default = get_settings().get("default_rejection_reason")
 	return frappe.db.get_value(REJECTION_REASON, reason, "email_template") or (
 		default and frappe.db.get_value(REJECTION_REASON, default, "email_template")
@@ -793,17 +770,12 @@ def _bulk_names(names: str | list) -> list[str]:
 
 @frappe.whitelist(methods=["GET"])
 def search_candidates(txt: str = "", limit: int = SEARCH_LIMIT) -> list[dict]:
-	"""Active candidates (not Accepted or Rejected) for a picker, newest first, with their
-	email and job title: the Calendar's Schedule interview.
+	"""Active candidates for a picker. Matches the start of a name, email or ID, then inside the
+	newest SEARCH_RECENT.
 
-	A search matches the start of the name, email or ID, through their indexes. When
-	that finds too few, it also matches inside the name and email of the newest
-	SEARCH_RECENT candidates, so a surname finds recent candidates without reading
-	every row.
-
-	The email goes only to users who may email candidates, as on the Candidate page and
-	the Calendar. For the others the search does not match on it either, so a typed
-	address cannot tell whether a candidate has it."""
+	Without the email permission, the email is neither returned nor searched, so a typed address
+	cannot tell whether a candidate has it.
+	"""
 	frappe.has_permission(JOB_APPLICANT, "read", throw=True)
 	can_email = bool(frappe.has_permission(JOB_APPLICANT, "email"))
 	limit = min(max(cint(limit), 1), SEARCH_LIMIT)
@@ -854,7 +826,6 @@ def search_candidates(txt: str = "", limit: int = SEARCH_LIMIT) -> list[dict]:
 def _search_recent(
 	txt: str, filters: list, fields: list, searched: list[str], limit: int, skip: list[str]
 ) -> list:
-	"""Candidates among the newest SEARCH_RECENT with `txt` inside one of the `searched` fields."""
 	oldest = frappe.db.get_all(
 		JOB_APPLICANT, fields=["creation"], order_by="creation desc", start=SEARCH_RECENT - 1, limit=1
 	)
@@ -880,11 +851,8 @@ MAX_TOP_MATCHES = 12
 
 @frappe.whitelist(methods=["GET"])
 def get_top_matches(job: str | None = None, limit: int = TOP_MATCHES) -> dict:
-	"""The Top matches strip of the Candidates page, while scoring with AI is on: the
-	active candidates of `job` with the highest match score above 0, each with the job's skills
-	they have, their AI assessment's reason, and the day they were last scored. Without `job`,
-	the open job with the newest AI assessment. `total` is the job's active candidates with a
-	score. Off (`enabled` false) and empty while scoring with AI is off."""
+	"""The job's active candidates with the highest match scores, `total` with a score. Without
+	`job`, one is picked (`_newest_scored_job`). Empty while AI scoring is off."""
 	from next_hire.utils.ai import PROVIDER as AI_PROVIDER
 	from next_hire.utils.ai import ai_settings
 
@@ -954,7 +922,7 @@ def get_top_matches(job: str | None = None, limit: int = TOP_MATCHES) -> dict:
 
 
 def _newest_scored_job() -> str | None:
-	"""The open job the user may read whose candidate was scored most recently."""
+	"""The open job the user may read whose scored candidate was changed last."""
 	readable = frappe.get_list(
 		JOB_OPENING,
 		filters=[["status", "=", JOB_OPENING_OPEN]],

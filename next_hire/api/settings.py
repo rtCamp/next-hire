@@ -19,7 +19,6 @@ from next_hire.utils.constants import (
 	RECRUITMENT_FUNNEL,
 )
 
-# Next Hire Settings fields the dialog edits.
 SETTINGS_FIELDS = (
 	"fresh_days",
 	"offer_expiry_days",

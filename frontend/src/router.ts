@@ -5,9 +5,14 @@ import {
   type RouteLocationNormalizedLoaded,
   type RouteRecordRaw,
 } from "vue-router";
-import { APP_ROUTE, DocType, type DocTypeName } from "./constants";
+import {
+  APP_ROUTE,
+  DocType,
+  FRAPPE_APPOINTMENT,
+  type DocTypeName,
+} from "./constants";
 import { SETUP_PAGES, type SetupPage } from "./data/setup";
-import { canRead, hasAppAccess, isGuest, isLoaded } from "./data/boot";
+import { boot, canRead, hasAppAccess, isGuest, isLoaded } from "./data/boot";
 import { showErrorPage } from "./data/error";
 import { goToLogin } from "./data/session";
 import { openWithDefault } from "./data/layouts";
@@ -243,6 +248,21 @@ router.beforeEach(() => {
 
   return true;
 });
+
+router.beforeEach((to) => {
+  const app = to.meta.setup?.app;
+  if (!app || installed(app)) return true;
+  return {
+    name: "NotFound",
+    params: { path: to.path.slice(1).split("/") },
+    query: to.query,
+    hash: to.hash,
+  };
+});
+
+function installed(app: NonNullable<SetupPage["app"]>): boolean {
+  return app === FRAPPE_APPOINTMENT ? boot.frappeAppointment : true;
+}
 
 export function canOpen(route: RouteLocationNormalizedLoaded): boolean {
   const doctype = route.meta.doctype;

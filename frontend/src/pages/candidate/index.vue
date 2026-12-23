@@ -234,9 +234,28 @@ async function createOffer() {
 
 // Reject asks for the reason and the email first (`RejectDialog`).
 const rejectOpen = ref(false);
-async function changeStatus(status: string) {
+const reopening = ref<string | null>(null);
+const reopenOpen = ref(false);
+const reopenActions = computed(() => [
+	{
+		label: "Change status",
+		variant: "solid" as const,
+		onClick: ({ close }: { close: () => void }) => {
+			close();
+			if (reopening.value) changeStatus(reopening.value, true);
+		},
+	},
+]);
+
+async function changeStatus(status: string, confirmed = false) {
 	if (status === JobApplicantStatus.REJECTED) {
 		rejectOpen.value = true;
+		return;
+	}
+	const data = candidate.data;
+	if (!confirmed && data?.status === JobApplicantStatus.REJECTED && data.rejection_reason) {
+		reopening.value = status;
+		reopenOpen.value = true;
 		return;
 	}
 	savingStatus.value = status;
@@ -665,6 +684,13 @@ const interviewCount = computed(() => interviews.data?.interviews?.length ?? nul
 			candidate.data?.applicant_name ?? 'the candidate'
 		} there can email them and the stage team.`"
 		:actions="stageDialogActions"
+	/>
+
+	<Dialog
+		v-model:open="reopenOpen"
+		:title="`Change status to ${reopening}?`"
+		:message="`This removes the rejection reason (${candidate.data?.rejection_reason}).`"
+		:actions="reopenActions"
 	/>
 
 	<EmailDialog

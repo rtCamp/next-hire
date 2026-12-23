@@ -26,13 +26,7 @@ REMINDER_SAVEPOINT = "nh_feedback_reminder"
 
 
 def send_overdue_reminders() -> None:
-	"""Once a day, tell each stage's team about candidates who passed the stage's time limit.
-
-	Each candidate is reminded about once per stage: a candidate who already has this
-	reminder since entering the stage is skipped, so a team is not mailed every day for
-	the same overdue candidate. Only open jobs with a reminder template, and only
-	candidates still in the process (not Accepted or Rejected).
-	"""
+	"""Tell each stage's team about candidates past the stage's time limit, once per stage entry."""
 	jobs = frappe.get_all(
 		JOB_OPENING,
 		filters={"status": JOB_OPENING_OPEN, "custom_nh_reminder_email_template": ["is", "set"]},

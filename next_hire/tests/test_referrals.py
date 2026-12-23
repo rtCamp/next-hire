@@ -1,26 +1,15 @@
-# Run on a test site (the tests create applicants and referrals, rolled back after each):
-#   bench --site <test-site> run-tests --module next_hire.tests.test_referrals
-
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import today
 
-from next_hire.utils.constants import (
-	EMPLOYEE,
-	EMPLOYEE_ACTIVE,
-	EMPLOYEE_REFERRAL,
-	EMPLOYEE_REFERRAL_SOURCE,
-	JOB_APPLICANT,
-	JOB_OPENING,
-)
+from next_hire.tests.utils import make_employee, make_job
+from next_hire.utils.constants import EMPLOYEE_REFERRAL, EMPLOYEE_REFERRAL_SOURCE, JOB_APPLICANT, JOB_OPENING
 
 
 class TestReferralFromLink(IntegrationTestCase):
 	def setUp(self):
-		self.referrer = frappe.db.get_value(EMPLOYEE, {"status": EMPLOYEE_ACTIVE}, "name")
-		self.job = frappe.db.get_value(JOB_OPENING, {"status": "Open", "designation": ["is", "set"]}, "name")
-		if not self.referrer or not self.job:
-			self.skipTest("Needs an active Employee and an open Job Opening with a designation")
+		self.referrer = make_employee()
+		self.job = make_job()
 
 	def apply(self, email: str, source: str = EMPLOYEE_REFERRAL_SOURCE):
 		return frappe.get_doc(

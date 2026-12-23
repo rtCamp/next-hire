@@ -5,7 +5,10 @@ export const DESK_ROUTE = "/desk";
 /** frappe_appointment's own logo, served by the app when it is installed. */
 export const FRAPPE_APPOINTMENT_LOGO =
   "/assets/frappe_appointment/frappe-appointment-logo.png";
+export const FRAPPE_APPOINTMENT = "frappe_appointment";
 export const GUEST = "Guest";
+/** Maximum Currency field value (12 digits) */
+export const MAX_AMOUNT = 999_999_999_999;
 
 export const LOGO_PATH = "images/logo.svg";
 export const GOOGLE_LOGO = "/assets/frappe/icons/social/google.svg";

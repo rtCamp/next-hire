@@ -134,7 +134,6 @@ def user_sections(user: str | None = None) -> tuple[list[dict], bool]:
 
 
 def default_sections() -> list[dict]:
-	"""`DEFAULT_SECTIONS` without the fields the user may not read."""
 	return _known(DEFAULT_SECTIONS)
 
 

@@ -8,6 +8,7 @@ defineProps<{
 	info?: string;
 	/** A line under the title, for example what the numbers cover. */
 	subtitle?: string;
+	scroll?: boolean;
 }>();
 
 defineSlots<{
@@ -35,7 +36,10 @@ defineSlots<{
 				<slot name="actions" />
 			</div>
 		</header>
-		<div class="flex min-h-0 flex-1 flex-col text-base">
+		<div
+			class="flex min-h-0 flex-1 flex-col text-base"
+			:class="scroll ? 'overflow-y-auto' : ''"
+		>
 			<slot />
 		</div>
 	</ChartCard>

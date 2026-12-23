@@ -1,6 +1,3 @@
-# Run on a test site:
-#   bench --site <test-site> run-tests --module next_hire.tests.test_home_panel
-
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -10,6 +7,7 @@ from frappe.utils import getdate, today
 
 from next_hire.api import home
 from next_hire.tests.test_boot import make_user
+from next_hire.tests.utils import make_interview
 from next_hire.utils import COUNT, is_hr_staff
 from next_hire.utils.constants import INTERVIEW, JOB_APPLICANT
 
@@ -42,9 +40,7 @@ class TestHomeForPanelMembers(IntegrationTestCase):
 
 	def test_panel_member_cannot_remind(self):
 		user = make_user("nh-home-panel@example.com", ["Interviewer"])
-		interview = frappe.db.get_value(INTERVIEW, {"docstatus": 0}, "name")
-		if not interview:
-			self.skipTest("No Interview on this site")
+		interview = make_interview()
 		with set_user(user), self.assertRaises(frappe.PermissionError):
 			home.remind_feedback(interview, "someone@example.com")
 
@@ -62,8 +58,6 @@ def _interview(name: str, days_ago: int) -> frappe._dict:
 
 
 class TestHomeViewAll(IntegrationTestCase):
-	"""The pages behind View all on Pending feedback and Evaluations."""
-
 	def _pending(self, **kwargs):
 		# Two held interviews; the older one owes feedback from two panel members.
 		interviews = [_interview("INT-OLD", 5), _interview("INT-NEW", 2)]

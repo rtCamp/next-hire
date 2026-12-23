@@ -1,21 +1,5 @@
-"""Invite replies: who accepted an interview's calendar invite, read from Google.
-
-Frappe's Google Calendar sync brings an Event's time and title into Frappe, but not each
-guest's reply, and frappe_appointment does not either. Next Hire reads the replies
-(`attendees[].responseStatus`) of an interview's Event through the Google Calendar that
-synced it, and keeps them where Frappe keeps a reply: a participant's `attending`, and
-the Event's own `attending` for its owner. The Calendar, Home and the Candidate page read
-who accepted from there (`accepted_invites`, `candidate_replies`).
-
-- `sync_upcoming` runs on the scheduler for interviews from yesterday to UPCOMING_DAYS
-  ahead.
-- `sync_interview` reads one interview at once, when the user opens it; a read in the
-  last FRESH_SECONDS is reused.
-- `respond` keeps the user's own reply in Frappe and sends it to Google through the
-  user's own connected calendar.
-
-Replies are written with `db.set_value` and keep `modified`: a reply does not change the
-interview, and saving the Event would push it to Google again.
+"""Who accepted an interview's invite, read from Google. Written with `db.set_value`: saving the
+Event would push it to Google again.
 """
 
 from datetime import timedelta
@@ -60,8 +44,7 @@ def sync_interview(interview: str) -> bool:
 	try:
 		return sync_event(name)
 	except Exception:
-		# Google's sign-in raises with a message for the user: the user opened an interview
-		# and did not ask for Google, so the message is dropped and the error logged.
+		# The user did not ask for Google: drop its message.
 		frappe.clear_last_message()
 		frappe.log_error(f"Next Hire could not read the invite replies of Event {name}")
 		return False

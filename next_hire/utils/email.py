@@ -1,12 +1,5 @@
-"""Sends an Email Template and logs it on a document's timeline, and the account Next
-Hire's emails go out from.
-
-Frappe picks the Email Account that sends by the sender's address: an outgoing account
-with that address, else the site's default outgoing account, with the sender kept as
-the From header. So "the account" is a sender string, `Name <address>`, and every
-email Next Hire sends passes one: the template's (`next_hire_email_options`), else
-the Outgoing Email Account of Next Hire Settings (`default_sender`), else None, which
-Frappe fills with the site's default account.
+"""Sends email and logs it on a document's timeline. Frappe picks the Email Account by the sender's
+address, so the account is passed as a sender string, `Name <address>`.
 """
 
 from email.utils import formataddr
@@ -78,15 +71,12 @@ def preferred_sender(accounts: list[dict]) -> str | None:
 
 
 def template_sender(template_doc, context: dict) -> str | None:
-	"""The sender the template's options name (`next_hire_email_options`), as an
-	address, else None."""
 	options = template_options(template_doc, context)
 	sender = options.get("sender") or None
 	return parse_addr(sender)[1] if sender else None
 
 
 def template_options(template_doc, context: dict) -> dict:
-	"""The email options every app adds for the template: `sender`, `send_after`."""
 	options = {}
 	for method_path in frappe.get_hooks(EMAIL_OPTIONS_HOOK):
 		options.update(frappe.get_attr(method_path)(template_doc, context) or {})
@@ -102,21 +92,9 @@ def send_template(
 	check_permission: bool = True,
 	attachments: list[dict] | None = None,
 ) -> str | None:
-	"""Render the template with `context` and email it to `recipients`, with Frappe's
-	`{fname, fcontent}` `attachments`.
-
-	- Logged as one Communication on the reference document, so it shows on its timeline.
-	- Each recipient gets their own copy, without the others' addresses.
-	- Sent from the template's sender (`next_hire_email_options`), else the Outgoing
-	  Email Account of Next Hire Settings, else the site's default outgoing account,
-	  never from the user who triggered it: a candidate who applies on the website is Guest.
-	- Replies go to the document's email address, and there is no unsubscribe link:
-	  these are transactional emails about the candidate's application.
-
-	With `check_permission`, the user needs the email permission on the document: use it
-	for a user's action (Nudge, Remind). Emails the system sends on its own (stage emails,
-	reminders) pass False. Returns the Communication name, or None without recipients.
-	"""
+	"""Render the template and email it to each recipient separately, logged as one Communication.
+	Never sent from the user who triggered it: a website applicant is Guest. System emails pass
+	`check_permission=False`."""
 	recipients = sorted({email.strip() for email in recipients if email and email.strip()})
 	if not recipients:
 		return None
@@ -150,12 +128,8 @@ def send_email(
 	email_template: str | None = None,
 	attachments: list[dict] | None = None,
 ) -> str | None:
-	"""Email `message` to `recipients` and log it as one Communication on the reference
-	document, as `send_template` does (each recipient gets their own copy, replies go to
-	the document, no unsubscribe link). Sent from `sender`, else the Outgoing Email
-	Account of Next Hire Settings. `attachments` are Frappe's `{fname, fcontent}` files.
-	The caller checks the permission. Returns the Communication name, or None without
-	recipients."""
+	"""Email `recipients` and log one Communication on the reference document. The caller checks the
+	permission."""
 	recipients = sorted({email.strip() for email in recipients if email and email.strip()})
 	if not recipients:
 		return None

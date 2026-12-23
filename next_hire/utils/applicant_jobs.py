@@ -68,7 +68,6 @@ def run_steps(applicant: str, steps: dict) -> None:
 
 
 def _step(method, **kwargs) -> None:
-	"""One step, committed."""
 	# The method's own retry (`utils.retry_on_conflict`) would run the whole job again.
 	method = getattr(method, "__wrapped__", method)
 	for attempt in range(1, ATTEMPTS + 1):

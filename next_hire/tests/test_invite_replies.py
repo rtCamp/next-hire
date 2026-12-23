@@ -1,6 +1,3 @@
-# Run on a test site:
-#   bench --site <test-site> run-tests --module next_hire.tests.test_invite_replies
-
 from unittest.mock import MagicMock, patch
 
 import frappe

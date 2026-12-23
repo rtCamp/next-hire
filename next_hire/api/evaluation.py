@@ -389,7 +389,6 @@ def _form_blocker(form: dict) -> str | None:
 
 
 def _skill_points(answers: list[dict]) -> dict[str, float]:
-	"""Each skill's average points out of 5, in form order."""
 	points = {}
 	for row in answers:
 		points.setdefault(row["skill"], []).append(VERDICT_POINTS[row["verdict"]])
@@ -397,7 +396,6 @@ def _skill_points(answers: list[dict]) -> dict[str, float]:
 
 
 def _ensure_question(question: str, skill: str) -> None:
-	"""Add a question to the library under its skill when it is not there yet."""
 	if frappe.db.exists(INTERVIEW_QUESTION, question):
 		return
 	if not frappe.has_permission(INTERVIEW_QUESTION, "create"):

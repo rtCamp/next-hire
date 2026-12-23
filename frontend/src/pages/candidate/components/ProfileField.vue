@@ -3,7 +3,7 @@ import { nextTick, ref, watch } from "vue";
 import type { RouteLocationRaw } from "vue-router";
 import { call, Checkbox, DatePicker, Select, Spinner, Textarea, TextInput } from "frappe-ui";
 import LinkCombobox from "../../../components/LinkCombobox.vue";
-import { DocType } from "../../../constants";
+import { DocType, MAX_AMOUNT } from "../../../constants";
 import { queuedSave } from "../../../data/applicant";
 import { showError } from "../../../data/notify";
 import type { FieldEdit } from "../utils/api";
@@ -84,6 +84,9 @@ function setValues(values: Record<string, string | number | null>) {
 	);
 }
 
+const GHOST =
+	"[&_:is(input,textarea)]:border [&_:is(input,textarea)]:border-transparent [&_:is(input,textarea)]:placeholder-ink-gray-4 [&_:is(input,textarea):hover]:bg-surface-gray-3 [&_:is(input,textarea):focus]:bg-surface-gray-3";
+
 const INPUT_TYPES = { text: "text", email: "email", phone: "tel", number: "text" } as const;
 const inputType = (edit: FieldEdit) => INPUT_TYPES[edit.kind as keyof typeof INPUT_TYPES];
 
@@ -125,6 +128,10 @@ async function saveRange() {
 	const [low, high] = [parsed(edit, typed[0]), parsed(pair, typed[1])];
 	if ([low, high].some((value) => typeof value === "number" && !Number.isFinite(value))) {
 		rangeError.value = "Min and Max must be numbers.";
+		return;
+	}
+	if ([low, high].some((value) => typeof value === "number" && Math.abs(value) > MAX_AMOUNT)) {
+		rangeError.value = `Min and Max can be at most ${MAX_AMOUNT.toLocaleString()}.`;
 		return;
 	}
 	if (typeof low === "number" && typeof high === "number" && high < low) {
@@ -170,6 +177,7 @@ function enterBlurs(event: KeyboardEvent) {
 			:value-image="edit.valueImage"
 			:hiring-first="edit.hiringFirst"
 			:disabled="saving"
+			variant="ghost"
 			placeholder="Not set"
 			:aria-label="label"
 			@update:model-value="pick"
@@ -179,6 +187,7 @@ function enterBlurs(event: KeyboardEvent) {
 			:model-value="draft"
 			:options="(edit.options ?? []).filter(Boolean)"
 			:disabled="saving"
+			variant="ghost"
 			placeholder="Not set"
 			:aria-label="label"
 			@update:model-value="(value) => pick(String(value ?? ''))"
@@ -187,6 +196,8 @@ function enterBlurs(event: KeyboardEvent) {
 			v-else-if="edit?.kind === 'date'"
 			:model-value="draft || undefined"
 			:disabled="saving"
+			variant="ghost"
+			:class="GHOST"
 			placeholder="Not set"
 			:aria-label="label"
 			@update:model-value="(date?: string) => pick(date || null)"
@@ -205,6 +216,8 @@ function enterBlurs(event: KeyboardEvent) {
 			v-model="draft"
 			:rows="2"
 			:disabled="saving"
+			variant="ghost"
+			:class="GHOST"
 			placeholder="Not set"
 			:aria-label="label"
 			@blur="save(edit)"
@@ -212,7 +225,7 @@ function enterBlurs(event: KeyboardEvent) {
 		<button
 			v-else-if="edit && pair && !editingRange"
 			type="button"
-			class="flex min-h-7 w-full items-center rounded-3 bg-surface-gray-2 px-2 py-1 text-left hover:bg-surface-gray-3 focus-visible:ring-2 focus-visible:ring-outline-gray-3"
+			class="flex min-h-7 w-full items-center rounded-3 border border-transparent px-2 py-1 text-left hover:bg-surface-gray-3 focus-visible:ring-2 focus-visible:ring-outline-gray-3"
 			:class="display ? 'text-ink-gray-8' : 'text-ink-gray-6'"
 			:aria-label="`${label}: ${display || 'Not set'}. Edit`"
 			@click="openRange"
@@ -270,6 +283,8 @@ function enterBlurs(event: KeyboardEvent) {
 				edit.kind === 'number' ? (edit.integer ? 'numeric' : 'decimal') : undefined
 			"
 			:disabled="saving"
+			variant="ghost"
+			:class="GHOST"
 			placeholder="Not set"
 			:aria-label="edit.unit ? `${label}, in ${edit.unit}` : label"
 			@blur="save(edit)"

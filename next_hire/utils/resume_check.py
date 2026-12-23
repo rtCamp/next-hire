@@ -24,11 +24,9 @@ import frappe
 
 # A flag's text keeps this much: enough to take a hidden paragraph out whole (`clean_text`).
 SNIPPET_LENGTH = 1000
-# Text smaller than this, in points, cannot be read.
 TINY_POINTS = 2.0
 # A fill lighter than this, on every channel, is white on paper.
 WHITE = 0.95
-# Flags kept per resume.
 MAX_FLAGS = 100
 
 # Zero-width and tag characters: invisible, and a way to hide words from a reader.

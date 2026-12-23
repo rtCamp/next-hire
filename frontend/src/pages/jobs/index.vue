@@ -31,6 +31,7 @@ import {
 	setJobsState,
 	useJobsCall,
 	type CandidateTotals,
+	type JobDates,
 	type JobRow,
 	type Jobs,
 	type JobsSummary,
@@ -242,6 +243,9 @@ const bulkActions = [
 		  ]
 		: []),
 ];
+const jobTitles = computed(() =>
+	Object.fromEntries((jobs.data?.rows ?? []).map((job) => [job.name, job.title]))
+);
 function afterDelete(_deleted: string[], kept: string[]) {
 	selection.value = kept;
 	reloadJobs();
@@ -254,13 +258,13 @@ const allSelected = computed(() => {
 async function bulkSet(state: JobStateName) {
 	bulkState.value = state;
 	try {
-		const changed = await setJobsState(selection.value, state);
+		const { changed, dates } = await setJobsState(selection.value, state);
 		if (changed.length) {
 			toast.success(
 				`${plural(changed.length, "job")} ${
 					state === JobState.OPEN ? "opened" : "closed"
 				}`,
-				{ action: { label: "Undo", onClick: () => undoState(changed, state) } }
+				{ action: { label: "Undo", onClick: () => undoState(changed, state, dates) } }
 			);
 			selection.value = selection.value.filter((name) => !changed.includes(name));
 			reloadJobs();
@@ -271,10 +275,11 @@ async function bulkSet(state: JobStateName) {
 }
 
 /** Puts the jobs of a bulk Open or Close back in the state they had. */
-async function undoState(names: string[], state: JobStateName) {
-	const changed = await setJobsState(
+async function undoState(names: string[], state: JobStateName, dates: JobDates) {
+	const { changed } = await setJobsState(
 		names,
-		state === JobState.OPEN ? JobState.CLOSED : JobState.OPEN
+		state === JobState.OPEN ? JobState.CLOSED : JobState.OPEN,
+		dates
 	);
 	if (changed.length) toast.success("Undone");
 	reloadJobs();
@@ -619,6 +624,7 @@ function actions(job: JobRow) {
 			v-model:open="deleteOpen"
 			:doctype="DocType.JOB_OPENING"
 			:names="selection"
+			:labels="jobTitles"
 			noun="job"
 			:description="JOB_DELETE_NOTE"
 			@deleted="afterDelete"

@@ -283,6 +283,7 @@ export type RejectionOptions = {
     subject: string;
     message: string;
   } | null;
+  email_error: string | null;
 };
 export type RejectResult = BulkResult & {
   changed: string[];

@@ -1,8 +1,4 @@
-# Run on a test site (the tests create a user, a user permission and applicants):
-#   bench --site <test-site> run-tests --module next_hire.tests.test_status_log
-
 import json
-from unittest import SkipTest
 
 import frappe
 from frappe.permissions import add_user_permission
@@ -11,12 +7,12 @@ from frappe.tests import IntegrationTestCase, set_user
 from next_hire.api.candidate import _status_history
 from next_hire.install import INTERVIEW_TIME_FIELDS, make_property_setters
 from next_hire.patches import fill_status_log
+from next_hire.tests import utils
 from next_hire.tests.test_boot import make_user
 from next_hire.utils.constants import (
 	ALWAYS_CLOSED_STATUSES,
 	INTERVIEW,
 	JOB_APPLICANT,
-	JOB_OPENING,
 	NEXT_HIRE_SETTINGS,
 	STATUS_LOG,
 	VERSION,
@@ -25,13 +21,7 @@ from next_hire.utils.settings import closed_statuses
 
 
 def make_applicant(email: str) -> frappe._dict:
-	# Stock HRMS does not require a Job Opening, but an installed app may make it mandatory.
-	job = frappe.db.get_value(JOB_OPENING, {"status": "Open"}, "name")
-	if not job:
-		raise SkipTest("No open Job Opening on this site")
-	return frappe.get_doc(
-		{"doctype": JOB_APPLICANT, "applicant_name": "Status Log Test", "email_id": email, "job_title": job}
-	).insert(ignore_permissions=True)
+	return utils.make_applicant(applicant_name="Status Log Test", email_id=email)
 
 
 def logs(applicant: str) -> list[tuple]:

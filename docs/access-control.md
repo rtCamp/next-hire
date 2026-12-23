@@ -35,6 +35,7 @@ The frontend reads it through `src/data/boot.ts`: `canRead`, `canWrite`, `canCre
 
 - Hide a card with `v-if="canRead(DocType.X)"` when it shows another doctype, so it never calls its API.
 - A user without an HR role is a panel member. Home shows them only the interviews they are on and the feedback they owe.
+- Next Hire gives the Interviewer role read on Job Applicant and Job Opening (`install.make_permissions`), so a panel member opens the candidate and gives feedback in the app. It has no email permission, so email and phone stay hidden. A site that already has an Interviewer rule keeps its own.
 - Field permission levels apply. The Candidate page sends expected salary only to users who can read its level, and email and phone only to users with the email permission on the applicant.
 - Stage Log and Status Log follow their Job Applicant: a user reads a log only when they can read its applicant (`permissions.py`, `query_permissions.py`). They are deleted with the applicant.
 - Job Opening is not an entry doctype, because many sites give it Guest read for a job board.

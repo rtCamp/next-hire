@@ -1,12 +1,10 @@
-# Run every test in this file, on a test site:
-#   bench --site <test-site> run-tests --module next_hire.tests.test_ai_match
-
 import json
 from unittest.mock import MagicMock, patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from next_hire.tests.utils import make_applicant
 from next_hire.utils import ai
 from next_hire.utils.constants import (
 	AI_PROVIDER_ANTHROPIC,
@@ -64,7 +62,6 @@ def _applicant(resume: str = "Asha Rao, asha@example.com, +91 98765 43210. Pytho
 
 
 def _stored(applicant, result: dict):
-	"""The applicant with `result` stored as its AI assessment from the last match."""
 	applicant.custom_nh_match_details = json.dumps([{"provider": "skills", "score": 50}, result])
 	return applicant
 
@@ -80,7 +77,6 @@ def _claude(text: str, stop_reason: str = "end_turn"):
 
 
 def _stream(method, message) -> None:
-	"""Make the mocked `messages.stream` (or `beta.messages.stream`) end with `message`."""
 	method.stream.return_value.__enter__.return_value.get_final_message.return_value = message
 
 
@@ -249,7 +245,6 @@ class TestAIMatch(IntegrationTestCase):
 	tearDown = setUp
 
 	def _scored(self, applicant, settings=OPENAI, answer=ANSWER):
-		"""`ai_match` with the job and API patched: the result, and the API's mock."""
 		with (
 			patch("next_hire.utils.ai.ai_settings", return_value=settings),
 			patch("next_hire.utils.ai._job", return_value=_job()),
@@ -383,9 +378,7 @@ class TestRematchWrites(IntegrationTestCase):
 		from next_hire.utils import resume
 
 		# One without resume text: a resume never checked for hidden text is read again.
-		applicant = frappe.db.get_value(JOB_APPLICANT, {"custom_nh_resume_text": ("is", "not set")}, "name")
-		if not applicant:
-			self.skipTest("No Job Applicant without resume text on this site")
+		applicant = make_applicant().name
 		doc = frappe.get_doc(JOB_APPLICANT, applicant)
 		same = {
 			"score": doc.custom_nh_match_score,
@@ -410,13 +403,16 @@ class TestRematchWrites(IntegrationTestCase):
 		from next_hire.utils import resume
 
 		# Scored, with the resume already checked, so no parse joins the write.
-		applicant = frappe.db.get_value(
+		applicant = make_applicant().name
+		frappe.db.set_value(
 			JOB_APPLICANT,
-			{"custom_nh_match_details": ("is", "set"), "custom_nh_resume_flags": ("is", "set")},
-			"name",
+			applicant,
+			{
+				"custom_nh_match_score": 50,
+				"custom_nh_match_details": json.dumps([{"provider": "skills", "score": 50, "weight": 1}]),
+				"custom_nh_resume_flags": "[]",
+			},
 		)
-		if not applicant:
-			self.skipTest("No scored Job Applicant on this site")
 		with (
 			patch("next_hire.utils.matching.calculate_match", return_value={"score": None, "providers": []}),
 			patch("next_hire.utils.resume.frappe.db.set_value") as set_value,

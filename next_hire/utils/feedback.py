@@ -1,18 +1,8 @@
-"""Interview feedback emails: the alert to the candidate's owner and the reminder to the panel.
+"""Interview feedback emails: the alert to the candidate's owner once the whole panel is in, and the
+hourly reminder to panelists who have not submitted.
 
-Feedback alert (Next Hire Settings' Feedback Alerts): when the last interviewer of the
-panel submits feedback, the candidate's owner (their first assignee, else the job's
-hiring managers) gets one email with each interviewer's recommendation, asking them to
-decide the interview (Cleared or Rejected). It links to the candidate in Next Hire. It is a plain email, not an in-app notification:
-Next Hire has no notifications yet.
-
-Feedback reminder (HR Settings' Send Interview Feedback Reminder): every hour, the
-interviewers of a Pending interview that ended at least REMIND_AFTER ago, and who have
-not submitted, get HR Settings' feedback reminder template, at most once a day each.
-HRMS's own daily reminder covers only Under Review interviews, and nothing sets that
-status by itself, so Next Hire reminds the Pending ones and leaves Under Review to HRMS.
-The template gets the candidate, the job and two links (`reminder_context`), and each
-reminder is a Communication on the interview, which the Candidate page lists.
+HRMS's own daily reminder covers only Under Review interviews, and nothing sets that status by
+itself, so Next Hire reminds the Pending ones.
 """
 
 from datetime import timedelta
@@ -58,7 +48,6 @@ DECIDED = (INTERVIEW_CLEARED, INTERVIEW_REJECTED, INTERVIEW_CANCELLED)
 # The first reminder waits this long after the interview ends, so it never lands while
 # the panel is still writing; the hourly job picks the interview up on a later run.
 REMIND_AFTER = timedelta(hours=1)
-# Interviews held more than this many days ago get no more reminders.
 REMIND_DAYS = 5
 # The start of the timeline note that records the sent feedback alert. Not translated:
 # `_alert_sent` looks for it, whatever the language of the user who submitted.
@@ -80,14 +69,9 @@ def on_feedback_submit(doc, method=None) -> None:
 
 
 def send_feedback_alerts(feedback: str) -> None:
-	"""Once the whole panel is in, ask the candidate's owner to decide the interview: one
-	email per interview. Runs as the submitter, but reads the panel and the owner without
-	permission checks (`get_all`, `get_value`): it sends only to the people on them.
-
-	The jobs of one interview run one at a time (the Interview row is locked until the
-	job commits), and the sent alert is recorded on the interview (`ALERT_NOTE`). So when
-	the last two panelists submit at once, the second job finds the note and sends
-	nothing, whichever order the feedback was drafted in."""
+	"""Once the whole panel is in, email the owner once. The row lock and `ALERT_NOTE` stop two last
+	submits from sending twice. Read without permissions: it sends only to people on the
+	interview."""
 	doc = frappe.db.get_value(
 		INTERVIEW_FEEDBACK,
 		feedback,
@@ -130,7 +114,6 @@ def _alert_sent(interview: str) -> bool:
 
 
 def _record_alert(interview: str, owners: list[str]) -> None:
-	"""Note on the interview's timeline that the alert went out, and to whom."""
 	frappe.get_doc(
 		{
 			"doctype": COMMENT,
@@ -177,7 +160,6 @@ def _notify_owners(interview) -> list[str]:
 
 
 def _verdicts(interview: str) -> list[tuple[str, str]]:
-	"""Each interviewer's name and recommendation, in the order they submitted."""
 	rows = frappe.get_all(
 		INTERVIEW_FEEDBACK,
 		filters={"interview": interview, "docstatus": 1},
@@ -238,7 +220,6 @@ def reminder_context(doc) -> dict:
 
 
 def candidate_url(applicant: str, **query) -> str:
-	"""The full link to the candidate's page in Next Hire, with `query` (`tab=...`)."""
 	path = f"{APP_ROUTE}/candidates/{quote(applicant, safe='')}"
 	if query:
 		path += "?" + urlencode(query)
@@ -284,7 +265,7 @@ def due_reminders(now, template: str) -> dict[str, list[str]]:
 
 
 def _panel(interview: str) -> list[str]:
-	"""The interviewers of the interview, in the order of the panel table."""
+	"""Read without permissions: the job runs as the submitter."""
 	users = frappe.get_all(
 		INTERVIEW_DETAIL,
 		filters={"parent": interview, "parenttype": INTERVIEW},

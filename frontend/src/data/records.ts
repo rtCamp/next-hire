@@ -286,7 +286,19 @@ export function useRecordEditor(form: { data: RecordForm | null | undefined }) {
 
   const missing = computed(() => {
     const fields = groups.value.flatMap((group) => group.fields);
+    // The name asked for apart from the fields (`needs_name`) counts as one.
+    const name =
+      form.data?.needs_name && !newName.value.trim()
+        ? [
+            {
+              fieldname: "__newname",
+              label: "Name",
+              fieldtype: "Data",
+            } as RecordField,
+          ]
+        : [];
     return [
+      ...name,
       ...fields.filter((field) => required(field) && !hasValue(field)),
       ...fields.flatMap((field) => missingCells(field)),
     ];
@@ -320,11 +332,7 @@ export function useRecordEditor(form: { data: RecordForm | null | undefined }) {
         : []
     );
   }
-  const ready = computed(
-    () =>
-      !missing.value.length &&
-      (!form.data?.needs_name || Boolean(newName.value.trim()))
-  );
+  const ready = computed(() => !missing.value.length);
 
   return {
     values,

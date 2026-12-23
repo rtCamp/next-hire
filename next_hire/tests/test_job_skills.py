@@ -1,6 +1,3 @@
-# Run every test in this file, on a test site:
-#   bench --site <test-site> run-tests --module next_hire.tests.test_job_skills
-
 from unittest.mock import patch
 
 import frappe
@@ -8,6 +5,7 @@ from frappe.tests import IntegrationTestCase
 
 from next_hire import install
 from next_hire.api import calendar, candidate, candidates, home
+from next_hire.tests.utils import make_applicant, make_designation, make_job, unique
 from next_hire.utils import resume
 from next_hire.utils.constants import (
 	DESIGNATION_SKILL,
@@ -22,14 +20,9 @@ from next_hire.utils.pipeline import fill_required_skills
 from next_hire.utils.settings import closed_statuses
 
 
-def _job_with_designation_skills() -> tuple[str, str] | None:
-	"""A job whose designation has skills, and that designation."""
-	for job, designation in frappe.get_all(
-		JOB_OPENING, filters={"designation": ("is", "set")}, fields=["name", "designation"], as_list=True
-	):
-		if designation_skills(designation):
-			return job, designation
-	return None
+def _job_with_designation_skills() -> tuple[str, str]:
+	designation = make_designation(unique("nh-test Skilled"), skills=("nh-test Python", "nh-test SQL"))
+	return make_job(designation=designation), designation
 
 
 class TestRequiredSkills(IntegrationTestCase):
@@ -49,10 +42,7 @@ class TestRequiredSkills(IntegrationTestCase):
 		self.assertEqual([row.skill for row in doc.get(REQUIRED_SKILLS_FIELD)], ["Go"])
 
 	def _changed_designation(self, skills: list[str]):
-		"""A saved job moved from designation "Old" to "New", holding `skills`."""
-		job = frappe.db.get_value(JOB_OPENING, {}, "name")
-		if not job:
-			self.skipTest("No Job Opening on this site")
+		job = make_job()
 		before = frappe.get_doc(JOB_OPENING, job)
 		before.designation = "Old"
 		doc = frappe.get_doc(JOB_OPENING, job)
@@ -76,10 +66,7 @@ class TestRequiredSkills(IntegrationTestCase):
 		self.assertEqual([row.skill for row in doc.get(REQUIRED_SKILLS_FIELD)], ["Python", "Docker"])
 
 	def test_the_backfill_fills_empty_jobs_once(self):
-		found = _job_with_designation_skills()
-		if not found:
-			self.skipTest("No job whose designation has skills")
-		job, designation = found
+		job, designation = _job_with_designation_skills()
 		frappe.db.delete(
 			DESIGNATION_SKILL,
 			{"parent": job, "parenttype": JOB_OPENING, "parentfield": REQUIRED_SKILLS_FIELD},
@@ -189,9 +176,10 @@ class TestReminders(IntegrationTestCase):
 
 class TestCandidateLists(IntegrationTestCase):
 	def test_name_pages_follow_the_list_order(self):
+		job = make_job()
+		for _ in range(4):
+			make_applicant(job)
 		rows = [row["name"] for row in candidates.get_candidates(limit=10)["rows"]]
-		if len(rows) < 4:
-			self.skipTest("Too few candidates on this site")
 		first = [row.name for row in candidates.get_candidate_names(start=0, limit=2)]
 		second = [row.name for row in candidates.get_candidate_names(start=2, limit=2)]
 		self.assertEqual(first + second, rows[:4])
@@ -201,11 +189,7 @@ class TestCandidateLists(IntegrationTestCase):
 			candidates.get_candidate_names(sort="creation; drop table x")
 
 	def test_the_first_stage_and_interview_stages_have_their_kind(self):
-		job = frappe.db.get_value(
-			JOB_OPENING_STAGE, {"parenttype": JOB_OPENING, "parentfield": "custom_nh_stages"}, "parent"
-		)
-		if not job:
-			self.skipTest("No job with stages on this site")
+		job = make_job()
 		stages = frappe.get_all(
 			JOB_OPENING_STAGE,
 			filters={"parent": job, "parenttype": JOB_OPENING, "parentfield": "custom_nh_stages"},

@@ -1,6 +1,3 @@
-# Run every test in this file, on a test site (the tests create users):
-#   bench --site <test-site> run-tests --module next_hire.tests.test_pages
-
 from datetime import date, datetime, timedelta
 from unittest.mock import patch
 
@@ -10,6 +7,7 @@ from frappe.tests import IntegrationTestCase, set_user
 from next_hire.api import calendar, candidate, candidates, home, jobs
 from next_hire.patches import fill_status_log
 from next_hire.tests.test_boot import make_user
+from next_hire.tests.utils import make_applicant, make_job
 from next_hire.utils import MAX_LIST_ROWS, first_assignee, interview_ended, list_count, paged, pipeline
 from next_hire.utils.constants import JOB_APPLICANT, JOB_OPENING
 from next_hire.utils.matching import calculate_match
@@ -117,9 +115,7 @@ class TestPageAccess(IntegrationTestCase):
 
 class TestEditJob(IntegrationTestCase):
 	def setUp(self):
-		self.job = frappe.db.get_value(JOB_OPENING, {"status": "Open"}, "name")
-		if not self.job:
-			self.skipTest("No open Job Opening on this site")
+		self.job = make_job()
 
 	def test_a_user_without_write_is_refused(self):
 		user = make_user("nh-pages-nobody@example.com", [])
@@ -333,9 +329,7 @@ class TestMatching(IntegrationTestCase):
 
 class TestCandidateHelpers(IntegrationTestCase):
 	def test_editable_fields_follow_write_and_contact_access(self):
-		name = frappe.db.get_value(JOB_APPLICANT, {}, "name")
-		if not name:
-			self.skipTest("No Job Applicant on this site")
+		name = make_applicant().name
 		editable = candidate._editable_fields(name, can_email=True)
 		self.assertIn("country", editable)
 		self.assertNotIn("email_id", candidate._editable_fields(name, can_email=False))
@@ -410,6 +404,10 @@ class TestCandidateHelpers(IntegrationTestCase):
 		pipeline.validate_salary_range(doc)
 		doc.upper_range = 0
 		pipeline.validate_salary_range(doc)
+		# More than the column holds is refused with a message, not a database error.
+		doc.upper_range = pipeline.MAX_AMOUNT + 1
+		with self.assertRaises(frappe.ValidationError):
+			pipeline.validate_salary_range(doc)
 
 	def test_times_are_hours_and_minutes(self):
 		self.assertEqual(candidate._time(timedelta(hours=9, minutes=5)), "09:05")

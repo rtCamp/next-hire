@@ -1,13 +1,5 @@
-"""The Setup pages: the masters a job needs (Branch, Skill, Designation, Interview
-Type, Interview Question, Interview Pipeline Template, Email Template) and Staffing
-Plan, listed, created and edited in Next Hire, so HR never opens Desk for them. The
-same form opens a Job Offer or a ToDo in place from Home and the Candidate page.
-Submittable records also have Submit and Cancel.
-
-The form follows the doctype meta as Desk does: every field that is not hidden, in
-Desk's order, with its label, type, options, required mark, show-when rules and the
-columns of its child tables. Fields other apps add show too. Saves go through the
-document, so permissions, permission levels, validation and other apps' hooks apply.
+"""Forms and lists for the Setup records and Staffing Plan, and for a Job Offer or ToDo opened in
+place. Fields follow the doctype meta, as in Desk. Saves go through the document.
 """
 
 import frappe
@@ -42,7 +34,6 @@ from next_hire.utils.constants import (
 )
 from next_hire.utils.integrations import frappe_appointment
 
-# The Setup pages' doctypes, in the sidebar's order.
 RECORD_DOCTYPES = (
 	BRANCH,
 	SKILL,
@@ -55,7 +46,6 @@ RECORD_DOCTYPES = (
 )
 # Records the app opens in place, from Home and the Candidate page, with no page of their own.
 IN_PLACE_DOCTYPES = (JOB_OFFER, TODO)
-# The doctypes whose form these endpoints serve: the Setup records, the in-place records and Staffing Plan.
 FORM_DOCTYPES = (*RECORD_DOCTYPES, *IN_PLACE_DOCTYPES, STAFFING_PLAN)
 # Layout fields: a section or tab starts a titled group, a column break is ignored.
 GROUP_TYPES = ("Section Break", "Tab Break")
@@ -67,12 +57,9 @@ PLURALS = {BRANCH: "Branches"}
 NO_VALUE_TYPES = (*LAYOUT_TYPES, "HTML", "Button", "Image", "Fold", "Heading")
 
 
-# Child tables whose rows show only the stock fields: Staffing Plan Detail carries
-# careers' own columns (pay range, status, applicant counts), which no Next Hire flow
-# uses. They stay in the database and in Desk.
+# Tables whose rows show only the stock fields, not the columns other apps add.
 STOCK_ONLY_TABLES = (STAFFING_PLAN_DETAIL,)
 
-# The sorts a record list offers, with Desk's labels.
 RECORD_SORTS = ("modified", "creation", "name")
 # At most this many of a doctype's list view fields show as columns.
 MAX_LIST_COLUMNS = 4
@@ -192,13 +179,8 @@ def _list_columns(meta, title: str | None) -> list[dict]:
 
 @frappe.whitelist(methods=["GET"])
 def get_record_form(doctype: str, name: str | None = None, defaults: str | dict | None = None) -> dict:
-	"""The form of a record, or of a new one: its fields as Desk shows them and its values.
-
-	`fields` is in Desk's order. A Section Break or Tab Break item starts a titled group.
-	A table field has `columns`, the fields of its rows. `needs_name` is true for a new
-	record whose doctype asks for its name (Email Template). `defaults` fills a new
-	record's fields (a Job Offer starts with its candidate); only fields the form shows
-	and the user may change are taken, as on save."""
+	"""The form of a record, or of a new one, with its fields in Desk's order and its values.
+	`defaults` fills a new record's editable fields."""
 	_check_doctype(doctype)
 	if name:
 		frappe.has_permission(doctype, "read", doc=name, throw=True)
@@ -333,7 +315,7 @@ def _staffing_counts(doc) -> None:
 		row.current_openings = cint(counts.get("job_openings")) if counts else 0
 
 
-# Read-only values a doctype's Desk form fills on the client, filled here before a save.
+# Fills read-only values before a save.
 BEFORE_SAVE = {STAFFING_PLAN: _staffing_counts}
 
 
@@ -428,6 +410,7 @@ def _field(df, doc) -> dict:
 	# The field a saved record is named after (an Interview Question's text) cannot change:
 	# the name stays, and past records link to it.
 	description = _(df.description) if df.description else None
+	names_record = frappe.get_meta(df.parent).autoname == f"field:{df.fieldname}"
 	if doc is not None and not doc.is_new() and doc.meta.autoname == f"field:{df.fieldname}":
 		read_only = True
 		description = _("A saved record is named after this field, so it cannot change.")
@@ -438,7 +421,7 @@ def _field(df, doc) -> dict:
 		"options": [option for option in (df.options or "").split("\n") if option]
 		if df.fieldtype == "Select"
 		else df.options,
-		"reqd": bool(df.reqd),
+		"reqd": bool(df.reqd) or names_record,
 		"read_only": read_only,
 		"description": description,
 		"depends_on": df.depends_on or None,

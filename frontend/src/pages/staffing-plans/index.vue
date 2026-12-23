@@ -283,7 +283,5 @@ const hasFilters = computed(
 		:label="DocType.STAFFING_PLAN"
 		description="The positions a company plans to fill per designation, for a period."
 		:name="openPlan"
-		@changed="refresh"
-		@deleted="refresh"
 	/>
 </template>

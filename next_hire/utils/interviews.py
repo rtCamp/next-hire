@@ -1,10 +1,4 @@
-"""Cancel an interview, from the Calendar or when its candidate is rejected.
-
-A rejected candidate's open interviews (Pending or Under Review) are cancelled with the
-rejection reason, so they leave the counts and the feedback reminders. Feedback already
-submitted stays. The panel of an interview still to come gets an email. Only Rejected
-does this: other closed statuses leave the interviews open.
-"""
+"""Cancel an interview, from the Calendar or when its candidate is rejected."""
 
 import frappe
 from frappe import _

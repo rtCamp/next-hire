@@ -28,7 +28,6 @@ from next_hire.utils.constants import (
 	STAFFING_PLAN_DETAIL,
 )
 
-# The states of the status menu, by docstatus.
 STATES = ("draft", "submitted", "cancelled")
 DOCSTATUS = {"draft": 0, "submitted": DOCSTATUS_SUBMITTED, "cancelled": DOCSTATUS_CANCELLED}
 FIELDS = [

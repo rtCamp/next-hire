@@ -1,9 +1,5 @@
-"""The Notifications sheet: the signed-in user's Notification Log rows of Next Hire
-(`app` = APP_NAME, set by `next_hire.utils.notifications.set_page_link`).
-
-Rows are read with `frappe.get_list`, so Frappe's own rule applies (a user reads only
-their own notifications). Marking read writes only the
-user's own rows, as Frappe's `mark_as_read` does: Notification Log gives no write permission.
+"""The user's own Next Hire notifications. Marking read writes with `db.set_value`, because
+Notification Log gives no write permission.
 """
 
 from html import unescape
@@ -134,11 +130,8 @@ def _unread() -> int:
 
 
 def _titles(rows: list) -> dict[tuple[str, str], dict]:
-	"""The candidate's name, or the job's title, of each row's record, read without the
-	doctype permissions: Frappe already wrote that title into the notification's subject.
-	A candidate's job and current status ("Designer · Open", as the design), and on a
-	mention their journey through the job's stages, only for users who may read the
-	candidate: tagging someone gives them no access."""
+	"""Title per record, read without permissions: Frappe already wrote it in the subject. Status
+	and journey only for candidates the user may read."""
 	names = {
 		doctype: {row.document_name for row in rows if row.document_type == doctype}
 		for doctype in (JOB_APPLICANT, JOB_OPENING)

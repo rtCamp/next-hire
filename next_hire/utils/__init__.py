@@ -94,13 +94,8 @@ def count(doctype: str, filters: list, or_filters: list | None = None) -> int:
 def list_count(
 	doctype: str, filters: list, or_filters: list | None = None, exact=False, limit: int | None = None
 ) -> dict:
-	"""The count under a list, apart from its rows so the rows never wait for it.
-
-	Without `exact`, it counts at most `limit` + 1 rows (COUNT_LIMIT by default): the
-	database stops there, so a list of a million rows counts as fast as one of a thousand.
-	`more` is True when there are more than `limit`. With `exact`, it counts every row, and gives
-	up after COUNT_TIMEOUT seconds on MariaDB (`count` is None then).
-	"""
+	"""Count of a list, capped at `limit` (COUNT_LIMIT). `more` is True above it. With `exact`,
+	counts every row; `count` is None when MariaDB times out."""
 	# `db_query_compat`: a Not Equals, Not In, Not Like or Less than keeps the rows
 	# whose field is empty, as `frappe.get_list` (the rows) and Desk count them.
 	rows = frappe.qb.get_query(
@@ -140,13 +135,8 @@ MAX_RENAMES = 5
 
 
 def renamed_job(name: str) -> str:
-	"""`name`, or the job's newer name when it was renamed. Another app may rename a job
-	by its title after a save, in a background job, so neither the save nor an old link
-	knows the new name. Frappe notes each rename on the job as an Edit comment with both
-	names in bold ("renamed from <b>old</b> to <b>new</b>"), and moves the job's
-	comments with it. A few renames in a row are followed. Every endpoint that takes a
-	job's name runs it, as a page may still hold the old name for a moment. It costs one
-	`exists` check when the job was not renamed."""
+	"""`name`, or the job's newer name after a rename. Frappe logs each rename as an Edit comment on
+	the job; this follows them."""
 	seen = {name}
 	while not frappe.db.exists(JOB_OPENING, name):
 		newer = frappe.db.get_value(
@@ -307,10 +297,8 @@ def overdue_criterion(applicant, limits: dict[tuple[str, str], int], now):
 
 
 def retry_on_conflict(fn):
-	"""Decorator for a background job: run it again when another job saved a row it read
-	(MariaDB error 1020, "Record has changed since last read"), as Frappe does for a
-	deadlock. Frappe raises both as `QueryDeadlockError`, which its job runner does not
-	retry by itself. The retry rolls back first, so the job must be safe to run again."""
+	"""Decorator for a background job: run it again when another job saved a row it read (MariaDB
+	error 1020). The retry rolls back first, so the job must be safe to run again."""
 
 	@wraps(fn)
 	def wrapper(*args, **kwargs):
@@ -616,15 +604,8 @@ CANDIDATE_REPLIES = {"Yes": "accepted", "No": "declined", "Maybe": "maybe"}
 
 
 def candidate_replies(interview_names: list[str]) -> dict[str, str]:
-	"""How the candidate answered each interview's invite, by interview: "accepted",
-	"declined" or "maybe" from their participant row on the interview's Event, else
-	"booked" when they booked the slot on a frappe_appointment booking page, else
-	"no_reply" when they are invited. An interview without an Event, or whose Event
-	does not invite the candidate, is left out.
-
-	Event and its participants are read without their permissions, as
-	`accepted_invites` does: only the candidate's reply is returned, for interviews the
-	user can read."""
+	"""The candidate's answer per interview: accepted, declined, maybe, booked or no_reply. Read
+	without Event permissions, so pass only interviews the user can read."""
 	if not interview_names:
 		return {}
 	meta = frappe.get_meta(EVENT)
@@ -811,12 +792,8 @@ UNFILTERABLE_FIELDS = ("_comments",)
 
 
 def filter_fields(doctype: str, skip: tuple = ()) -> list[dict]:
-	"""The fields of `doctype` the Filter menu offers: the standard fields, every visible
-	field with a value on a permission level the user can read, sorted by label, then the
-	visible fields of each child table as "Label (Table)". A child field's key is
-	"Child Doctype.fieldname". Unlike Desk, hidden fields are left out: a site hides
-	fields it replaced, and their labels repeat the visible ones. `skip` leaves out
-	fields the page filters in its own controls."""
+	"""Fields the Filter menu offers, child fields as `Child Doctype.fieldname`. Unlike Desk, hidden
+	fields are left out."""
 	meta = frappe.get_meta(doctype)
 	readable = meta.get_permlevel_access("read")
 	own, tables = [], []
@@ -927,10 +904,7 @@ def _field_filter(field: dict, operator: str, value) -> list:
 
 
 def _date_filter(fieldname: str, fieldtype: str, operator: str, value) -> list:
-	"""A date condition. A Date field compares the day as it is. On a Datetime field,
-	"between" covers both whole days, and Before, After, On or before and On or after
-	take a day (the menu picks one; a midnight time reads as that day): "after" starts
-	the next day, "on or before" ends that day. Other operators compare the time as is."""
+	"""A date condition. On a Datetime field, a day means the whole day."""
 	if operator == "between":
 		parts = value if isinstance(value, list | tuple) else str(value).split(",")
 		if len(parts) != 2 or not all(parts):

@@ -84,7 +84,7 @@ const scheduleApplicant = computed({
 	get: () => scheduleFor.value || null,
 	set: (value: string | null) => (scheduleFor.value = value ?? ""),
 });
-const canSchedule = canWrite(DocType.INTERVIEW);
+const canSchedule = canWrite(DocType.INTERVIEW) && canWrite(DocType.JOB_APPLICANT);
 const TRACKER_GROUPS: TrackerGroup[] = ["needs_time", "waiting", "declined", "confirmed"];
 const linksGroup = useQueryState<TrackerGroup | "">("links", "", ["", ...TRACKER_GROUPS]);
 const linksOpen = computed({

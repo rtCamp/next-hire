@@ -1,12 +1,5 @@
-"""The candidate's emails about their interview.
-
-The candidate is not a guest on the interview's Google event: that event is the
-panel's, so the candidate never sees the panel's or HR's addresses. Next Hire emails
-the candidate instead, once per change: the time, how to join and an .ics file whose
-only content is the interview (no organizer, no other guests). frappe_appointment does
-the same for a slot the candidate booked.
-
-Each email is logged on the Job Applicant, so it shows on the Candidate page.
+"""The candidate's interview emails, with an .ics. They are not a guest on the Google event, so they
+never see the panel's addresses. Logged on the Job Applicant.
 """
 
 from datetime import UTC, datetime
@@ -39,9 +32,7 @@ REPLACED = "replaced"
 INTERVIEW_TEMPLATE_FIELD = "candidate_interview_template"
 BOOKING_LINK_TEMPLATE_FIELD = "booking_link_template"
 
-# The Email Templates install and the patch `set_candidate_email_templates` make when
-# missing. The body takes the HTML-escaped values (`name`, `round`); the plain-text
-# subject takes the same values unescaped (`name_text`, `round_text`). A subject holds
+# Default templates. The subject is plain text, so it uses the unescaped `*_text` values. It holds
 # 140 characters.
 INTERVIEW_SUBJECT = (
 	"Your {{ round_text }} interview {{ status_text }}"
@@ -73,11 +64,8 @@ DEFAULT_TEMPLATES = {
 
 
 def email_candidate(doc, kind: str, event=None, note: str | None = None, slot=None) -> str | None:
-	"""Email the candidate that their interview is scheduled, moved, cancelled, or that
-	an earlier time no longer applies, with an .ics file. `event` is the interview's
-	Event, for the meeting link; `slot` (day, from, to) is the time the email is about
-	when it is not the interview's own (the replaced time). Returns the Communication
-	name, or None when the candidate has no email address."""
+	"""Email the candidate about their interview, with an .ics. `slot` is the time when it is not
+	the interview's own. None without an address."""
 	applicant = frappe.db.get_value(
 		JOB_APPLICANT, doc.job_applicant, ["applicant_name", "email_id"], as_dict=True
 	)
@@ -116,9 +104,6 @@ def email_candidate(doc, kind: str, event=None, note: str | None = None, slot=No
 
 
 def email_replaced(doc, starts_on, ends_on) -> str | None:
-	"""The candidate booked a slot that replaced the time HR scheduled (starts_on to
-	ends_on): that time no longer applies, and its .ics entry is cancelled. The booking
-	confirmation (frappe_appointment's) has the new time."""
 	start, end = get_datetime(starts_on), get_datetime(ends_on or starts_on)
 	return email_candidate(doc, REPLACED, slot=(start.date(), start.time(), end.time()))
 

@@ -7,7 +7,7 @@ import json
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.custom.doctype.property_setter.property_setter import make_property_setter
-from frappe.permissions import add_permission, update_permission_property
+from frappe.permissions import add_permission, get_all_perms, update_permission_property
 
 from next_hire.utils.constants import (
 	DESIGNATION_SKILL,
@@ -34,6 +34,8 @@ PRIVATE_JOB_FIELDS = (
 )
 # Roles that get level 1 on Job Opening, and whether they may write it.
 JOB_LEVEL_1_ROLES = {"System Manager": True, "HR Manager": True, "HR User": True, "Interviewer": False}
+# Panel members read candidates and jobs to give feedback in Next Hire, no email permission so contact details stay hidden.
+READ_ROLES = {JOB_APPLICANT: ("Interviewer",), JOB_OPENING: ("Interviewer",)}
 
 
 INDEXES = {
@@ -67,10 +69,8 @@ def after_install():
 
 
 def fill_required_skills():
-	"""Required skills for jobs that have none: their designation's skills. Rows are
-	written to the child table directly, since the patch runs before the custom field
-	exists. Run once (the patch, `after_install`), not on every migrate: a job whose
-	skills HR removed would get them back."""
+	"""Give jobs without required skills their designation's. Writes child rows directly: the patch
+	runs before the custom field exists. Run once, or skills HR removed would come back."""
 	from next_hire.utils.matching import designation_skills
 
 	with_skills = set(
@@ -121,10 +121,11 @@ PROPERTY_SETTERS = (
 	(JOB_OPENING, "salary_per", "options", "Hour\nDay\nWeek\nMonth\nYear", "Text"),
 	(JOB_OPENING, "staffing_plan", "read_only", "0", "Check"),
 	(JOB_APPLICANT, "source_name", "ignore_user_permissions", "1", "Check"),
-	*((INTERVIEW, field, "reqd", "0", "Check") for field in INTERVIEW_TIME_FIELDS),
-	# A stage makes its Interview without a date (pipeline.stage_interview), and scheduling and
-	# rescheduling set it later. HRMS marks these fields set only once, which refuses that save.
-	*((INTERVIEW, field, "set_only_once", "0", "Check") for field in INTERVIEW_TIME_FIELDS),
+	*(
+		(INTERVIEW, field, prop, "0", "Check")
+		for field in INTERVIEW_TIME_FIELDS
+		for prop in ("reqd", "set_only_once")
+	),
 )
 
 
@@ -171,8 +172,14 @@ def make_custom_fields():
 
 
 def make_permissions():
-	"""Level 1 rules on Job Opening for the roles that work with its private fields.
-	Adds a rule only when the role exists and has none yet, so a site's own rules stay."""
+	"""Level 0 read for panel members (`READ_ROLES`) and level 1 rules on Job Opening for
+	the roles that work with its private fields. Adds a rule only when the role exists and
+	has none yet, so a site's own rules stay."""
+	for doctype, roles in READ_ROLES.items():
+		have = {row.role for row in get_all_perms(doctype) if not row.permlevel}
+		for role in roles:
+			if frappe.db.exists("Role", role) and role not in have:
+				add_permission(doctype, role, 0)
 	for role, can_write in JOB_LEVEL_1_ROLES.items():
 		if not frappe.db.exists("Role", role):
 			continue
@@ -190,7 +197,7 @@ def custom_fields() -> dict[str, list[dict]]:
 		fields = json.load(file)
 	for doctype_fields in fields.values():
 		for field in doctype_fields:
-			# A site can make Job Opening or Job Applicant submittable. Next Hire's fields stay editable then, like the stock fields Next Hire changes.
+			# A site can make these doctypes submittable.
 			field["allow_on_submit"] = 1
 	for field in fields[JOB_OPENING]:
 		if field["fieldname"] in PRIVATE_JOB_FIELDS:

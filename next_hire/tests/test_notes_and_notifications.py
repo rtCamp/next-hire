@@ -1,6 +1,3 @@
-# Run every test in this file, on a test site (the tests create users and records):
-#   bench --site <test-site> run-tests --module next_hire.tests.test_notes_and_notifications
-
 import frappe
 from frappe.desk.form.utils import add_comment
 from frappe.tests import IntegrationTestCase

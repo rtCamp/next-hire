@@ -1,20 +1,16 @@
-# Run every test in this file, on a test site (it creates a user):
-#   bench --site <test-site> run-tests --module next_hire.tests.test_api_permissions
-
 import frappe
 from frappe.tests import IntegrationTestCase
 
 from next_hire.api import candidate, jobs
 from next_hire.tests.test_boot import make_user
-from next_hire.utils.constants import JOB_APPLICANT, JOB_OPENING
+from next_hire.tests.utils import make_applicant
+from next_hire.utils.constants import JOB_OPENING
 
 
 class TestMovedEndpoints(IntegrationTestCase):
 	def setUp(self):
-		self.applicant = frappe.db.get_value(JOB_APPLICANT, {}, "name")
-		self.job = frappe.db.get_value(JOB_OPENING, {}, "name")
-		if not (self.applicant and self.job):
-			self.skipTest("Needs a Job Applicant and a Job Opening on this site")
+		applicant = make_applicant()
+		self.applicant, self.job = applicant.name, applicant.job_title
 		self.calls = {
 			"refresh_resume": lambda: candidate.refresh_resume(self.applicant),
 			"get_resume_reading": lambda: candidate.get_resume_reading(self.applicant),

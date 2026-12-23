@@ -1,18 +1,6 @@
-"""Google Calendar push: an interview's Event goes to Google only when it changed.
-
-Frappe's update hook (`update_event_in_google_calendar`) sends every save of a synced
-Event to Google with sendUpdates="all", so Google emails every guest an updated invite.
-Frappe's pull from Google saves each Event it brings in, also one that came from Frappe.
-So an interview Event that comes back in a pull (the first pull after it was created,
-and the next pull after that push changed it in Google) went back to Google, and its
-candidate and panel got the invite again with nothing changed.
-
-- `hold_unchanged_push` (before_save) turns the sync off for a save that changes nothing
-  Frappe sends to Google, so Frappe's hook skips it.
-- `release_push` (on_update, after Frappe's hook) turns the sync back on.
-
-A change made in Google and pulled in is still sent back: Frappe's pull gives no sign
-that a save came from it.
+"""Frappe sends every save of a synced Event to Google, which emails every guest, also when the save
+came from its own pull. These hooks turn the sync off for an interview Event with nothing
+changed, then on again.
 """
 
 import frappe
@@ -20,7 +8,7 @@ from frappe.utils import get_datetime
 
 from next_hire.utils.constants import INTERVIEW
 
-# What Frappe's update hook (and Next Hire's quiet save) sends to Google, apart from the times and the guests.
+# What Frappe's update hook sends to Google, apart from times and guests.
 PUSHED_FIELDS = (
 	"subject",
 	"description",
@@ -43,8 +31,7 @@ HELD_FLAG = "next_hire_push_held"
 
 
 def hold_unchanged_push(doc, method=None) -> None:
-	"""Event hook: an interview's synced Event saved with nothing Google shows changed is
-	not sent to Google."""
+	"""Turn the sync off for a save that changes nothing Google shows."""
 	if doc.is_new() or not doc.sync_with_google_calendar or doc.reference_doctype != INTERVIEW:
 		return
 	before = doc.get_doc_before_save()
@@ -54,8 +41,7 @@ def hold_unchanged_push(doc, method=None) -> None:
 
 
 def release_push(doc, method=None) -> None:
-	"""Event hook: the sync `hold_unchanged_push` turned off is on again, without a new
-	`modified` or Version."""
+	"""Turn the sync on again, without a new `modified` or Version."""
 	if not doc.flags.pop(HELD_FLAG, None):
 		return
 	doc.db_set("sync_with_google_calendar", 1, update_modified=False)

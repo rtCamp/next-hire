@@ -1,12 +1,10 @@
-# Run on a test site:
-#   bench --site <test-site> run-tests --module next_hire.tests.test_rejection
-
 from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
 
 from next_hire.api import candidates
+from next_hire.tests.utils import make_applicant
 from next_hire.utils.constants import (
 	EMAIL_TEMPLATE,
 	JOB_APPLICANT_REJECTED,
@@ -59,18 +57,8 @@ class TestRejection(IntegrationTestCase):
 
 
 class TestRejectFlow(IntegrationTestCase):
-	"""Reject on a real candidate of the site. Every change rolls back with the test."""
-
 	def setUp(self):
-		self.applicant = frappe.db.get_value(
-			"Job Applicant",
-			{"status": "Open", "docstatus": 0, "email_id": ["is", "set"], "job_title": ["is", "set"]},
-			"name",
-		)
-		if not self.applicant or not frappe.db.exists(
-			"Job Opening", frappe.db.get_value("Job Applicant", self.applicant, "job_title")
-		):
-			self.skipTest("No open candidate with a job on this site")
+		self.applicant = make_applicant().name
 		template = frappe.get_doc(
 			{"doctype": EMAIL_TEMPLATE, "name": "nh-test-reject", "subject": "Update", "response": "Hi"}
 		).insert(ignore_permissions=True, ignore_if_duplicate=True)

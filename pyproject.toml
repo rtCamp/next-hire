@@ -9,7 +9,7 @@ readme = "README.md"
 dynamic = ["version"]
 dependencies = [
     # "frappe~=16.0.0" # Installed and managed by bench.
-    # Match scoring with Claude (next_hire/ai.py). Imported only when it is used.
+    # Match scoring with Claude (next_hire/utils/ai.py). Imported only when it is used.
     "anthropic>=2.4,<3",
 ]
 

@@ -1,6 +1,3 @@
-# Run on a test site:
-#   bench --site <test-site> run-tests --module next_hire.tests.test_calendar
-
 from datetime import date, timedelta
 
 import frappe
@@ -8,6 +5,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import now_datetime
 
 from next_hire.api import calendar, candidates, people
+from next_hire.tests.utils import make_applicant, make_interview, unique
 from next_hire.utils import check_once_a_day
 from next_hire.utils.constants import COMMUNICATION, EMAIL_TEMPLATE, EVENT, INTERVIEW
 
@@ -181,15 +179,7 @@ class TestCalendarScheduling(IntegrationTestCase):
 
 class TestCandidateSearch(IntegrationTestCase):
 	def test_finds_by_name_start_and_surname_and_skips_closed(self):
-		row = frappe.db.get_value(
-			"Job Applicant",
-			{"status": "Open", "applicant_name": ["like", "% %"]},
-			["name", "applicant_name"],
-			order_by="creation desc",
-			as_dict=True,
-		)
-		if not row:
-			self.skipTest("No open candidate with a full name on this site")
+		row = make_applicant(applicant_name=unique("Nhsearch"))
 		surname = row.applicant_name.split()[-1]
 		self.assertIn(row.name, [r["name"] for r in candidates.search_candidates(row.applicant_name)])
 		self.assertIn(row.name, [r["name"] for r in candidates.search_candidates(surname)])
@@ -197,3 +187,19 @@ class TestCandidateSearch(IntegrationTestCase):
 		self.assertLessEqual(len(closed), candidates.SEARCH_LIMIT)
 		statuses = frappe.get_all("Job Applicant", filters={"name": ["in", closed or [""]]}, pluck="status")
 		self.assertFalse(set(statuses) & {"Accepted", "Rejected"})
+
+
+class TestRescheduleOnStockHRMS(IntegrationTestCase):
+	def test_an_interview_made_without_a_time_can_be_scheduled_and_moved(self):
+		# HRMS sets an Interview's times once; Next Hire's property setters lift that.
+		interview = frappe.get_doc(INTERVIEW, make_interview(scheduled_on=None, from_time=None, to_time=None))
+		for day in (2, 3):
+			interview.update(
+				{
+					"scheduled_on": date.today() + timedelta(days=day),
+					"from_time": "10:00:00",
+					"to_time": "11:00:00",
+				}
+			)
+			interview.save()
+		self.assertEqual(str(interview.scheduled_on), str(date.today() + timedelta(days=3)))

@@ -2,7 +2,7 @@ import { ref } from "vue";
 import { call, toast } from "frappe-ui";
 import { refreshAll, useCachedCall } from "./call";
 import { usePagedCall } from "./paged";
-import { showError } from "./notify";
+import { errorMessage, showError } from "./notify";
 
 const API = "next_hire.api.settings.";
 
@@ -97,11 +97,13 @@ export function useSettings(enabled: () => boolean = () => true) {
   return useCachedCall<Settings>(API + "get_settings", () => ({}), enabled);
 }
 
-/** Runs a settings write, with a success toast. Returns false and shows the error when it fails. */
+/** Runs a settings write, with a success toast. Returns false when it fails, and gives the
+ * error to `failed` (shown in the dialog) or else as a toast. */
 export async function saveSetting(
   method: string,
   params: Record<string, unknown>,
-  done = "Saved"
+  done = "Saved",
+  failed?: (message: string) => void
 ): Promise<boolean> {
   try {
     await call(method.includes(".") ? method : API + method, params);
@@ -110,7 +112,8 @@ export async function saveSetting(
     refreshAll();
     return true;
   } catch (error) {
-    showError(error, "Could not save");
+    if (failed) failed(errorMessage(error) || "Could not save");
+    else showError(error, "Could not save");
     return false;
   }
 }

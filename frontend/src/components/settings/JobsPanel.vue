@@ -18,7 +18,7 @@ import { textOrNull, useSettingsForm } from "./settingsForm";
 const props = defineProps<{ settings: Settings }>();
 const emit = defineEmits<{ saved: [] }>();
 
-const { form, changed, saving, reset, save } = useSettingsForm(
+const { form, changed, saving, error, reset, save } = useSettingsForm(
 	() => props.settings,
 	({ settings }) => ({
 		hiring_manager_role: settings.hiring_manager_role,
@@ -189,6 +189,7 @@ function saveJobs() {
 		:editable="settings.can_write"
 		:changed="changed"
 		:saving="saving"
+		:error="error"
 		@cancel="reset"
 		@save="saveJobs"
 	/>

@@ -1,12 +1,10 @@
-# Run on a test site:
-#   bench --site <test-site> run-tests --module next_hire.tests.test_calendar_push
-
 from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
 
 from next_hire.api import calendar
+from next_hire.tests.test_integrations import enable_google_settings
 from next_hire.tests.test_invite_replies import candidate, make_event
 from next_hire.utils.constants import EVENT, GOOGLE_CALENDAR
 from next_hire.utils.integrations import calendar_push
@@ -67,6 +65,7 @@ class TestCalendarPush(IntegrationTestCase):
 
 class TestInsertInGoogle(IntegrationTestCase):
 	def setUp(self):
+		enable_google_settings(self)
 		self.calendar = frappe.get_doc(
 			{
 				"doctype": GOOGLE_CALENDAR,

@@ -1,17 +1,6 @@
-"""The Analytics pages: Job pipeline, Candidate source and Time to hire. One endpoint per page.
-
-Every page takes the period (`from_date`, `to_date`), departments and a hiring manager
-(one of the job's Hiring Managers). Jobs and candidates are read through `frappe.get_list`, so the
-user's permissions apply, as on the Dashboard: a row the user cannot read is not counted.
-
-- The cohort of a page is the candidates of the matching jobs who applied in the period.
-- A candidate reaches a stage when the Stage Log shows them entering it, or it is their
-  stage now. Counts are a funnel: reaching a later stage of the job counts every stage
-  before it too, so a candidate moved past a stage still counts for it.
-- A hire is a candidate who joined: an Employee links to their application (HRMS), on its
-  date of joining, as on the Dashboard.
-- A page's result is cached for `CACHE_SECONDS` per user and filters, so a change shows
-  within ten minutes. The read check runs on every call, before the cache.
+"""The Analytics pages, one endpoint each. Results are cached per user and filters for
+`CACHE_SECONDS`; the read check runs on every call, before the cache. The calculations are in
+each page's README.
 """
 
 from collections import Counter, defaultdict
@@ -66,7 +55,6 @@ CACHE_SECONDS = 10 * 60
 CHUNK = 1000
 # A job whose candidates have not moved for this many days is Stalled.
 STALLED_DAYS = 14
-# Weeks in the weekly charts.
 SOURCE_WEEKS = 12
 TREND_WEEKS = 13
 # Sources shown by name; the rest are Other.
@@ -377,7 +365,6 @@ def _jobs(department: str | list | None, hiring_manager: str | None, open_only: 
 		meta = frappe.get_meta(JOB_OPENING)
 		if meta.get_field(HIRING_MANAGERS_FIELD).permlevel not in meta.get_permlevel_access("read"):
 			frappe.throw(_("You cannot see the hiring managers of jobs"), frappe.PermissionError)
-		# Any of the job's hiring managers.
 		filters.append([JOB_HIRING_MANAGER, "user", "=", hiring_manager])
 	return frappe.get_list(
 		JOB_OPENING, fields=JOB_FIELDS, filters=filters, order_by=None, limit_page_length=0
@@ -699,8 +686,8 @@ def _weekly_sources(job_names, period: Period, group: dict, top: list[str]) -> l
 
 
 def _hires(jobs: dict, period: Period) -> list[frappe._dict]:
-	"""The candidates of these jobs who joined in the period, with their days to hire
-	(application to joining) and days to fill (job posted to joining)."""
+	"""The candidates of these jobs who joined in the period, with their days to hire (application
+	to joining) and days to fill (job last opened to joining)."""
 	if not jobs or not frappe.has_permission(EMPLOYEE, "read"):
 		return []
 	employees = frappe.get_list(
