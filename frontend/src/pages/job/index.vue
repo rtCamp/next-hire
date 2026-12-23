@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { JOB_DELETE_NOTE, placeLabel, setJobsState } from "../../data/jobs";
+import { JOB_DELETE_NOTE, placeLabel, setJobsState, type JobDates } from "../../data/jobs";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
@@ -22,6 +22,9 @@ import JobSummary from "./components/JobSummary.vue";
 import CandidatesTab from "./components/CandidatesTab.vue";
 import PlanTab from "./components/PlanTab.vue";
 import PostingTab from "./components/PostingTab.vue";
+import ActivityTab from "./components/ActivityTab.vue";
+import ApprovalBanner from "./components/ApprovalBanner.vue";
+import ReviewBanner from "./components/ReviewBanner.vue";
 import AddCandidateMenu from "../../components/candidates/add/AddCandidateMenu.vue";
 import JobTypeBadge from "../../components/jobs/JobTypeBadge.vue";
 import { DocType, JobState, type JobStateName } from "../../constants";
@@ -129,6 +132,10 @@ const meta = computed(() => {
 const opened = computed(() => {
 	const data = job.data;
 	if (!data) return null;
+	if (data.state === JobState.DRAFT || data.state === JobState.APPROVED)
+		return { date: `Created ${shortDate(data.posted_on)}`, days: "Not open yet" };
+	if (data.approval?.rejected)
+		return { date: `Created ${shortDate(data.posted_on)}`, days: "Rejected, never opened" };
 	const days = `${data.days_open} ${data.days_open === 1 ? "day" : "days"} open`;
 	return { date: `Opened ${shortDate(data.opened_on)}`, days };
 });
@@ -156,18 +163,22 @@ async function copyReferralLink() {
 // Close or reopen the job, with Undo, as the bulk action on Jobs. Closing asks first.
 const changingState = ref(false);
 const confirmingClose = ref(false);
-async function setState(state: JobStateName, undo = false) {
+async function setState(state: JobStateName, undo = false, restore?: JobDates) {
 	changingState.value = true;
 	try {
-		const changed = (await setJobsState([jobName.value], state)).length;
+		const { changed: names, dates } = await setJobsState([jobName.value], state, restore);
+		const changed = names.length;
 		confirmingClose.value = false;
 		if (!changed) return;
-		const done = state === JobState.OPEN ? "Job reopened" : "Job closed";
+		const reopened = job.data?.approval?.enabled
+			? "Job reopened as Draft. It needs approval to open."
+			: "Job reopened";
+		const done = state === JobState.OPEN ? reopened : "Job closed";
 		const back = state === JobState.OPEN ? JobState.CLOSED : JobState.OPEN;
 		if (undo) toast.success("Undone");
 		else
 			toast.success(done, {
-				action: { label: "Undo", onClick: () => setState(back, true) },
+				action: { label: "Undo", onClick: () => setState(back, true, dates) },
 			});
 		refreshAll();
 	} finally {
@@ -296,7 +307,9 @@ const moreActions = computed(() => [
 		<div class="flex shrink-0 flex-col gap-2 px-5 pt-5">
 			<div class="flex min-w-0 flex-wrap items-center gap-2.5">
 				<h1 class="truncate text-xl font-semibold text-ink-gray-9">{{ title }}</h1>
+				<Badge v-if="job.data.approval?.rejected" theme="red" label="Rejected" />
 				<Badge
+					v-else
 					:theme="JOB_STATES[job.data.state].theme"
 					:label="JOB_STATES[job.data.state].label"
 				/>
@@ -326,6 +339,24 @@ const moreActions = computed(() => [
 					<span class="text-ink-gray-8">{{ opened.days }}</span>
 				</span>
 			</p>
+			<ApprovalBanner
+				v-if="
+					job.data.approval?.enabled &&
+					(job.data.state === JobState.DRAFT || job.data.state === JobState.APPROVED)
+				"
+				class="mt-2"
+				:job="job.data"
+				:can-edit="canEdit"
+				@changed="refreshAll()"
+			/>
+			<ReviewBanner
+				v-if="job.data.approval?.review_due"
+				class="mt-2"
+				:job="job.data"
+				:can-edit="canEdit"
+				@changed="refreshAll()"
+				@close="confirmingClose = true"
+			/>
 		</div>
 
 		<Tabs v-model="tab" class="flex min-h-0 flex-1 flex-col max-sm:flex-none">
@@ -337,6 +368,7 @@ const moreActions = computed(() => [
 				</TabTrigger>
 				<TabTrigger value="plan" label="Hiring plan" />
 				<TabTrigger value="posting" label="Posting" />
+				<TabTrigger value="activity" label="Activity" />
 			</TabList>
 
 			<TabPanel value="candidates" :class="PANEL">
@@ -350,6 +382,9 @@ const moreActions = computed(() => [
 			</TabPanel>
 			<TabPanel value="posting" :class="[PANEL, 'overflow-y-auto']">
 				<PostingTab :job="job.data" :can-edit="canEdit" @edit="edit('description')" />
+			</TabPanel>
+			<TabPanel value="activity" :class="[PANEL, 'overflow-y-auto']">
+				<ActivityTab :job="job.data.name" />
 			</TabPanel>
 		</Tabs>
 	</div>

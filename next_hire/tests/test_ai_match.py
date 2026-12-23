@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from next_hire.tests.utils import make_applicant
 from next_hire.utils import ai
 from next_hire.utils.constants import (
 	AI_PROVIDER_ANTHROPIC,
@@ -377,9 +378,7 @@ class TestRematchWrites(IntegrationTestCase):
 		from next_hire.utils import resume
 
 		# One without resume text: a resume never checked for hidden text is read again.
-		applicant = frappe.db.get_value(JOB_APPLICANT, {"custom_nh_resume_text": ("is", "not set")}, "name")
-		if not applicant:
-			self.skipTest("No Job Applicant without resume text on this site")
+		applicant = make_applicant().name
 		doc = frappe.get_doc(JOB_APPLICANT, applicant)
 		same = {
 			"score": doc.custom_nh_match_score,
@@ -404,13 +403,16 @@ class TestRematchWrites(IntegrationTestCase):
 		from next_hire.utils import resume
 
 		# Scored, with the resume already checked, so no parse joins the write.
-		applicant = frappe.db.get_value(
+		applicant = make_applicant().name
+		frappe.db.set_value(
 			JOB_APPLICANT,
-			{"custom_nh_match_details": ("is", "set"), "custom_nh_resume_flags": ("is", "set")},
-			"name",
+			applicant,
+			{
+				"custom_nh_match_score": 50,
+				"custom_nh_match_details": json.dumps([{"provider": "skills", "score": 50, "weight": 1}]),
+				"custom_nh_resume_flags": "[]",
+			},
 		)
-		if not applicant:
-			self.skipTest("No scored Job Applicant on this site")
 		with (
 			patch("next_hire.utils.matching.calculate_match", return_value={"score": None, "providers": []}),
 			patch("next_hire.utils.resume.frappe.db.set_value") as set_value,

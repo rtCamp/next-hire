@@ -5,6 +5,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, now_datetime
 
 from next_hire.tasks import assignments
+from next_hire.tests.utils import make_applicant
 from next_hire.utils import pipeline
 from next_hire.utils.constants import JOB_APPLICANT
 
@@ -94,6 +95,13 @@ class TestDefaultRejectionReason(IntegrationTestCase):
 		self.assertIsNone(self.set_default(self.applicant(changed=False)))
 		self.assertIsNone(self.set_default(self.applicant(status="Open")))
 
+	def test_leaving_rejected_clears_the_reason(self):
+		self.assertIsNone(self.set_default(self.applicant(status="Open", reason="Over budget")))
+		self.assertEqual(
+			self.set_default(self.applicant(status="Open", changed=False, reason="Over budget")),
+			"Over budget",
+		)
+
 
 class TestMissedAssignmentQuery(IntegrationTestCase):
 	"""The job's query: who counts as late."""
@@ -101,9 +109,7 @@ class TestMissedAssignmentQuery(IntegrationTestCase):
 	STAGE = "nh-test assignment stage"
 
 	def setUp(self):
-		self.applicant = frappe.db.get_value(JOB_APPLICANT, {"status": "Open"}, "name")
-		if not self.applicant:
-			self.skipTest("No open applicant on this site")
+		self.applicant = make_applicant().name
 
 	def late(self, deadline, links=None) -> bool:
 		frappe.db.set_value(

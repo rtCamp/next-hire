@@ -251,7 +251,7 @@ function exportCsv() {
 					:error="data.error?.message"
 					:empty="!steps.length"
 					title="No hires"
-					description="The steps fill in once candidates join. Set the steps in Settings, Recruitment funnel."
+					description="The steps fill in once candidates join. Set the steps in Settings > Recruitment funnel."
 				>
 					<template #skeleton><SkeletonList :rows="5" lead="none" /></template>
 					<div class="flex flex-col gap-3 text-sm">

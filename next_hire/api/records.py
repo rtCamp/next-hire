@@ -20,6 +20,7 @@ from next_hire.utils.constants import (
 	APPOINTMENT_GROUP,
 	BRANCH,
 	DESIGNATION,
+	DOCSTATUS_CANCELLED,
 	DOCSTATUS_SUBMITTED,
 	EMAIL_TEMPLATE,
 	INTERVIEW_PIPELINE_TEMPLATE,
@@ -237,6 +238,13 @@ def get_record_form(doctype: str, name: str | None = None, defaults: str | dict 
 		"is_submittable": bool(meta.is_submittable),
 		"can_submit": bool(name and meta.is_submittable and draft and doc.has_permission("submit")),
 		"can_cancel": bool(name and doc.docstatus == DOCSTATUS_SUBMITTED and doc.has_permission("cancel")),
+		# A cancelled record not yet replaced can be amended, as in Desk.
+		"can_amend": bool(
+			name
+			and doc.docstatus == DOCSTATUS_CANCELLED
+			and frappe.has_permission(doc.doctype, "amend")
+			and not frappe.db.exists(doc.doctype, {"amended_from": doc.name})
+		),
 	}
 
 
@@ -341,6 +349,27 @@ def cancel_record(doctype: str, name: str) -> None:
 	"""Cancel a submitted record. Frappe checks the cancel permission and the links to it."""
 	_check_doctype(doctype)
 	frappe.get_doc(doctype, name).cancel()
+
+
+@frappe.whitelist(methods=["POST"])
+def amend_record(doctype: str, name: str) -> str:
+	"""Desk's Amend: a draft copy of a cancelled record that replaces it, named after it
+	(`<name>-1`). It is changed and submitted like any draft. It needs the amend and
+	create permissions; a record is amended once"""
+	_check_doctype(doctype)
+	frappe.has_permission(doctype, "amend", throw=True)
+	doc = frappe.get_doc(doctype, name)
+	if doc.docstatus != DOCSTATUS_CANCELLED:
+		frappe.throw(_("Only a cancelled {0} can be amended.").format(_(doctype)))
+	if replaced_by := frappe.db.get_value(doctype, {"amended_from": name}, "name"):
+		frappe.throw(_("{0} is already amended as {1}.").format(name, replaced_by))
+	amended = frappe.copy_doc(doc)
+	amended.amended_from = name
+	amended.docstatus = 0
+	if before_save := BEFORE_SAVE.get(doctype):
+		before_save(amended)
+	amended.insert()
+	return amended.name
 
 
 def _staffing_counts(doc) -> None:
@@ -479,7 +508,11 @@ def _form_fields(meta, doc) -> list[dict]:
 				for child in child_meta.fields
 				if not child.hidden
 				and child.fieldtype not in NO_VALUE_TYPES
-				and not (stock_only and child.get("is_custom_field"))
+				and not (
+					stock_only
+					and child.get("is_custom_field")
+					and not child.fieldname.startswith("custom_nh_")
+				)
 			]
 		fields.append(field)
 	if fields and fields[-1]["fieldtype"] in GROUP_TYPES:
@@ -510,6 +543,7 @@ def _field(df, doc) -> dict:
 	# The field a saved record is named after (an Interview Question's text) cannot change:
 	# the name stays, and past records link to it.
 	description = _(df.description) if df.description else None
+	names_record = frappe.get_meta(df.parent).autoname == f"field:{df.fieldname}"
 	if doc is not None and not doc.is_new() and doc.meta.autoname == f"field:{df.fieldname}":
 		read_only = True
 		description = _("A saved record is named after this field, so it cannot change.")
@@ -520,7 +554,7 @@ def _field(df, doc) -> dict:
 		"options": [option for option in (df.options or "").split("\n") if option]
 		if df.fieldtype == "Select"
 		else df.options,
-		"reqd": bool(df.reqd),
+		"reqd": bool(df.reqd) or names_record,
 		"read_only": read_only,
 		"description": description,
 		"depends_on": df.depends_on or None,

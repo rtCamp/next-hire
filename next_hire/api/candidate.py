@@ -51,6 +51,7 @@ from next_hire.utils.constants import (
 	EXPECTED_SKILL_SET,
 	FILE,
 	HIRING_MANAGERS_FIELD,
+	HR_MANAGER,
 	HR_SETTINGS,
 	INTERVIEW,
 	INTERVIEW_FEEDBACK,
@@ -698,13 +699,12 @@ def _assignment(applicant: frappe._dict) -> dict:
 
 
 def _deciders(applicant: str, jobs: set[str]) -> dict:
-	"""Who decides an interview, on the Interview tab: System Managers, users with the
-	hiring manager role of Next Hire Settings and the candidate's owner (`anyone`), and
+	"""Who decides an interview, on the Interview tab: System Managers, HR Managers and the
+	candidate's owner (`anyone`), and
 	the hiring managers of each job (`jobs`). Others see the status only. Write
 	permission on the Interview is still needed."""
 	user = frappe.session.user
 	roles = set(frappe.get_roles(user))
-	role = get_settings().hiring_manager_role
 	owner = first_assignee(frappe.db.get_value(JOB_APPLICANT, applicant, "_assign"))
 	rows = (
 		frappe.get_all(
@@ -723,7 +723,7 @@ def _deciders(applicant: str, jobs: set[str]) -> dict:
 	for row in rows:
 		managers.setdefault(row.parent, set()).add(row.user)
 	return {
-		"anyone": SYSTEM_MANAGER in roles or bool(role and role in roles) or owner == user,
+		"anyone": bool({SYSTEM_MANAGER, HR_MANAGER} & roles) or owner == user,
 		"jobs": managers,
 	}
 

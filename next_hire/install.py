@@ -7,7 +7,7 @@ import json
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.custom.doctype.property_setter.property_setter import make_property_setter
-from frappe.permissions import add_permission, update_permission_property
+from frappe.permissions import add_permission, get_all_perms, update_permission_property
 
 from next_hire.utils.constants import (
 	DESIGNATION_SKILL,
@@ -20,6 +20,10 @@ from next_hire.utils.constants import (
 	JOB_APPLICANT,
 	JOB_OFFER,
 	JOB_OPENING,
+	JOB_OPENING_APPROVED,
+	JOB_OPENING_CLOSED,
+	JOB_OPENING_DRAFT,
+	JOB_OPENING_OPEN,
 	NEXT_HIRE_SETTINGS,
 	REQUIRED_SKILLS_FIELD,
 )
@@ -35,6 +39,8 @@ PRIVATE_JOB_FIELDS = (
 )
 # Roles that get level 1 on Job Opening, and whether they may write it.
 JOB_LEVEL_1_ROLES = {"System Manager": True, "HR Manager": True, "HR User": True, "Interviewer": False}
+# Panel members read candidates and jobs to give feedback in Next Hire, no email permission so contact details stay hidden.
+READ_ROLES = {JOB_APPLICANT: ("Interviewer",), JOB_OPENING: ("Interviewer",)}
 
 
 INDEXES = {
@@ -118,15 +124,32 @@ INTERVIEW_TIME_FIELDS = ("scheduled_on", "from_time", "to_time")
 # Stock field properties Next Hire changes: (doctype, field, property, value, type).
 PROPERTY_SETTERS = (
 	(JOB_OPENING, "salary_per", "options", "Hour\nDay\nWeek\nMonth\nYear", "Text"),
+	(
+		JOB_OPENING,
+		"status",
+		"options",
+		"\n".join((JOB_OPENING_DRAFT, JOB_OPENING_APPROVED, JOB_OPENING_OPEN, JOB_OPENING_CLOSED)),
+		"Text",
+	),
+	(JOB_OPENING, "status", "default", JOB_OPENING_OPEN, "Text"),
+	(JOB_OPENING, "vacancies", "read_only", "0", "Check"),
+	(JOB_OPENING, "vacancies", "depends_on", "", "Data"),
+	(JOB_OPENING, "vacancies", "fetch_if_empty", "1", "Check"),
 	(JOB_OPENING, "staffing_plan", "read_only", "0", "Check"),
 	(JOB_APPLICANT, "source_name", "ignore_user_permissions", "1", "Check"),
-	*((INTERVIEW, field, "reqd", "0", "Check") for field in INTERVIEW_TIME_FIELDS),
+	*(
+		(INTERVIEW, field, prop, "0", "Check")
+		for field in INTERVIEW_TIME_FIELDS
+		for prop in ("reqd", "set_only_once")
+	),
 )
 
-
-# Stock doctype properties Next Hire changes: (doctype, property, value, type). A Job Offer
-# keeps its Version history, so the offer's Activity shows who changed what.
-DOCTYPE_PROPERTY_SETTERS = ((JOB_OFFER, "track_changes", "1", "Check"),)
+# Stock doctype properties Next Hire changes: (doctype, property, value, type). Job Opening and
+# Job Offer keep their Version history, so their Activity shows who changed what.
+DOCTYPE_PROPERTY_SETTERS = (
+	(JOB_OPENING, "track_changes", "1", "Check"),
+	(JOB_OFFER, "track_changes", "1", "Check"),
+)
 
 
 def make_property_setters():
@@ -135,7 +158,9 @@ def make_property_setters():
 			doctype, fieldname, prop, value, property_type, validate_fields_for_doctype=False
 		)
 	for doctype, prop, value, property_type in DOCTYPE_PROPERTY_SETTERS:
-		make_property_setter(doctype, None, prop, value, property_type, for_doctype=True)
+		make_property_setter(
+			doctype, None, prop, value, property_type, for_doctype=True, validate_fields_for_doctype=False
+		)
 
 
 def make_indexes():
@@ -158,7 +183,7 @@ def _mark_search_index(doctype: str, fieldname: str):
 
 # Custom fields an earlier version added and no longer uses. Removed on migrate.
 REMOVED_FIELDS = {
-	JOB_OPENING: ["custom_nh_stage_team", "custom_nh_hiring_manager"],
+	JOB_OPENING: ["custom_nh_stage_team", "custom_nh_hiring_manager", "custom_nh_approval_log"],
 	JOB_APPLICANT: ["custom_nh_linkedin", "custom_nh_assignment"],
 	INTERVIEW_TYPE: ["custom_nh_note_on_no"],
 }
@@ -174,8 +199,14 @@ def make_custom_fields():
 
 
 def make_permissions():
-	"""Level 1 rules on Job Opening for the roles that work with its private fields.
-	Adds a rule only when the role exists and has none yet, so a site's own rules stay."""
+	"""Level 0 read for panel members (`READ_ROLES`) and level 1 rules on Job Opening for
+	the roles that work with its private fields. Adds a rule only when the role exists and
+	has none yet, so a site's own rules stay."""
+	for doctype, roles in READ_ROLES.items():
+		have = {row.role for row in get_all_perms(doctype) if not row.permlevel}
+		for role in roles:
+			if frappe.db.exists("Role", role) and role not in have:
+				add_permission(doctype, role, 0)
 	for role, can_write in JOB_LEVEL_1_ROLES.items():
 		if not frappe.db.exists("Role", role):
 			continue

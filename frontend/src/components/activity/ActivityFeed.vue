@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import {
 	Badge,
 	Button,
@@ -68,6 +68,27 @@ watch(
 	() => props.refreshKey,
 	() => activity.reload()
 );
+
+const HIGHLIGHT_MS = 2500;
+const linkedNote = useQueryState("note");
+const highlightedNote = ref("");
+let shownNote = "";
+let highlightTimer: ReturnType<typeof setTimeout> | undefined;
+watch(
+	[linkedNote, () => activity.data],
+	([note]) => {
+		if (!note || note === shownNote) return;
+		const element = document.querySelector(`[data-note="${CSS.escape(note)}"]`);
+		if (!element) return;
+		shownNote = note;
+		element.scrollIntoView({ block: "center", behavior: "smooth" });
+		highlightedNote.value = note;
+		clearTimeout(highlightTimer);
+		highlightTimer = setTimeout(() => (highlightedNote.value = ""), HIGHLIGHT_MS);
+	},
+	{ flush: "post", immediate: true }
+);
+onBeforeUnmount(() => clearTimeout(highlightTimer));
 
 const ICONS: Record<ActivityItem["kind"], string> = {
 	applied: "lucide-file-text",
@@ -523,7 +544,13 @@ function time(value: string): string {
 									<template v-else-if="item.kind === 'note'">
 										<!-- eslint-disable vue/no-v-html -->
 										<div
-											class="prose prose-sm max-w-none rounded-4 border border-outline-gray-1 px-3 py-2 text-ink-gray-7"
+											:data-note="item.name"
+											class="prose prose-sm max-w-none rounded-4 border px-3 py-2 text-ink-gray-7 transition-colors duration-500"
+											:class="
+												item.name === highlightedNote
+													? 'note-blink border-outline-blue-3 bg-surface-blue-1'
+													: 'border-outline-gray-1'
+											"
 											v-html="item.html"
 										/>
 										<!-- eslint-enable vue/no-v-html -->
@@ -609,3 +636,20 @@ function time(value: string): string {
 		</div>
 	</div>
 </template>
+
+<style scoped>
+.note-blink {
+	animation: note-blink 0.6s ease-in-out 0.3s 3;
+}
+@keyframes note-blink {
+	50% {
+		box-shadow: 0 0 0 3px var(--outline-blue-2);
+		border-color: var(--outline-blue-5);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.note-blink {
+		animation: none;
+	}
+}
+</style>

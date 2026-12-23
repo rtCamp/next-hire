@@ -2,6 +2,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from next_hire.api import candidates, sourcing
+from next_hire.tests.utils import make_applicant, make_job
 from next_hire.utils.constants import JOB_APPLICANT, JOB_APPLICANT_REJECTED, JOB_OPENING, JOB_OPENING_STAGE
 
 EMAIL = "zqx.prefixcase@example.com"
@@ -11,27 +12,10 @@ class TestTalentPoolSearch(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		jobs = frappe.get_all(JOB_OPENING, filters={"status": "Open"}, pluck="name", limit=2)
-		cls.applicant = None
-		if len(jobs) < 2:
-			return
-		cls.job, other = jobs
-		applicant = frappe.get_doc(
-			{
-				"doctype": JOB_APPLICANT,
-				"applicant_name": "Zqx Prefixcase",
-				"email_id": EMAIL,
-				"job_title": other,
-			}
-		)
-		applicant.flags.send_stage_emails = False
-		applicant.insert(ignore_permissions=True)
+		cls.job = make_job()
+		applicant = make_applicant(applicant_name="Zqx Prefixcase", email_id=EMAIL)
 		frappe.db.set_value(JOB_APPLICANT, applicant.name, "status", JOB_APPLICANT_REJECTED)
 		cls.applicant = applicant.name
-
-	def setUp(self):
-		if not self.applicant:
-			self.skipTest("Needs two open Job Openings")
 
 	def found(self, txt: str) -> bool:
 		rows = sourcing.get_talent_pool(self.job, txt=txt, limit=100)["rows"]
@@ -52,26 +36,16 @@ class TestTalentPoolSearch(IntegrationTestCase):
 
 class TestBulkOptionsStageEmails(IntegrationTestCase):
 	def test_has_email_follows_the_stage_templates(self):
-		row = frappe.get_all(
-			JOB_APPLICANT,
-			filters={"job_title": ["is", "set"]},
-			fields=["name", "job_title"],
-			order_by="creation desc",
-			limit=1,
-		)
-		if not row:
-			self.skipTest("Needs a Job Applicant")
+		applicant = make_applicant()
 		stages = frappe.get_all(
 			JOB_OPENING_STAGE,
 			filters={
-				"parent": row[0].job_title,
+				"parent": applicant.job_title,
 				"parenttype": JOB_OPENING,
 				"parentfield": "custom_nh_stages",
 			},
 			fields=["stage", "candidate_email_template", "team_email_template"],
 		)
-		if not stages:
-			self.skipTest("The applicant's job has no stages")
 		expected = {s.stage: bool(s.candidate_email_template or s.team_email_template) for s in stages}
-		options = candidates.get_bulk_options([row[0].name])
+		options = candidates.get_bulk_options([applicant.name])
 		self.assertEqual({s["stage"]: s["has_email"] for s in options["stages"]}, expected)

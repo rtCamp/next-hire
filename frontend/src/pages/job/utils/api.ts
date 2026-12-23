@@ -24,6 +24,64 @@ export type JobCareers = {
   employee: string | null;
 };
 
+/** Seats and pay of a job against its Staffing Plan row (job approval). */
+export type PlanCheck = {
+  /** The job's plan, or the amendment that replaced it. Null when the job has no plan, or the plan has no row for its designation. */
+  plan: string | null;
+  submitted?: boolean;
+  seats?: {
+    planned: number;
+    /** Seats of the plan's other approved or open jobs for the designation. */
+    taken: number;
+    /** This job's vacancies, or 1. */
+    needed: number;
+    over: number;
+  };
+  /** Yearly amounts. Null when the job or the plan has no upper range. */
+  pay?: {
+    currency: string | null;
+    job_lower: number | null;
+    job_upper: number;
+    plan_lower: number | null;
+    plan_upper: number;
+    /** False when the job and the plan use different currencies. */
+    comparable: boolean;
+    over_by: number | null;
+  } | null;
+};
+
+/** Job approval on the Job page. Null while it is off in Next Hire Settings. */
+export type JobApproval = {
+  /** Job approval is on. Off, only the still-needed reminder can be. */
+  enabled: boolean;
+  /** The role that approves jobs: HR Manager. */
+  role: string;
+  is_approver: boolean;
+  /** An approver who did not create the job. */
+  can_decide: boolean;
+  /** The user asked for this approval (created, reopened or changed the job). */
+  is_creator: boolean;
+  self_approval: boolean;
+  self_approved: boolean;
+  previous_send_back: {
+    person: Person | null;
+    at: string;
+    note: string | null;
+  } | null;
+  rejected: boolean;
+  asked_by: Person | null;
+  asked_on: string | null;
+  decided_by: Person | null;
+  decided_on: string | null;
+  note: string | null;
+  /** Null when the user cannot read Staffing Plan. */
+  plan_check: PlanCheck | null;
+  /** Why the job cannot be approved or opened: it must fit a submitted staffing plan. */
+  blockers: string[];
+  /** The still-needed reminder was sent and nobody has confirmed since. */
+  review_due: boolean;
+};
+
 export type Job = {
   name: string;
   title: string;
@@ -73,9 +131,10 @@ export type Job = {
   summary: JobSummary;
   /** Null when Next Hire Settings has no careers site. */
   careers: JobCareers | null;
+  approval: JobApproval | null;
 };
 
-export const JOB_TABS = ["candidates", "plan", "posting"] as const;
+export const JOB_TABS = ["candidates", "plan", "posting", "activity"] as const;
 export type JobTab = typeof JOB_TABS[number];
 
 export function salaryRange(job: Job): string | null {
@@ -123,4 +182,73 @@ export type TeamMember = {
   pending: number;
   /** A User or an Employee; null for an address that is neither. */
   kind: "user" | "employee" | null;
+};
+
+export type TimelineStep = {
+  key: "created" | "asked" | "decision" | "changes" | "live" | "closed";
+  title: string;
+  /** done, the step waiting now, still to come, sent back or rejected. */
+  state: "done" | "current" | "upcoming" | "sent_back" | "rejected";
+  person: Person | null;
+  at: string | null;
+  /** Why the round started, the decision's note, or what the step waits for. */
+  note?: string | null;
+};
+
+/** One event of the job's audit trail */
+export type HistoryEntry = {
+  name: string;
+  event:
+    | "Requested"
+    | "Sent back"
+    | "Approved"
+    | "Rejected"
+    | "Opened"
+    | "Closed"
+    | "Reopened"
+    | "Asked if still needed"
+    | "Confirmed still needed";
+  title: string;
+  note: string | null;
+  changes: string | null;
+  person: Person | null;
+  at: string;
+};
+
+export type JobTimeline = {
+  steps: TimelineStep[];
+  history: HistoryEntry[];
+  /** Who acts next. Null for a job that never went through approval. */
+  next: string | null;
+};
+
+export const JOB_ACTIVITY_CATEGORIES = {
+  all: { label: "All", kind: undefined },
+  approval: { label: "Approval", kind: "approval" },
+  changes: { label: "Changes", kind: "change" },
+} as const;
+export type JobActivityCategory = keyof typeof JOB_ACTIVITY_CATEGORIES;
+
+export type JobActivityItem =
+  | { kind: "created"; on: string; by: string | null }
+  | {
+      kind: "approval";
+      on: string;
+      by: string | null;
+      event: HistoryEntry["event"];
+      title: string;
+      note: string | null;
+      changes: string | null;
+    }
+  | {
+      kind: "change";
+      on: string;
+      by: string | null;
+      fields: { label: string; from: string | null; to: string | null }[];
+    };
+
+export type JobActivity = {
+  items: JobActivityItem[];
+  people: Record<string, Person>;
+  tracks_changes: boolean;
 };

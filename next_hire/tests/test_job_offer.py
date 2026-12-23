@@ -1,8 +1,9 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from next_hire.tests.utils import make_applicant, make_job
 from next_hire.utils import offer
-from next_hire.utils.constants import JOB_APPLICANT, JOB_OFFER, JOB_OFFER_DRAFT, JOB_OPENING
+from next_hire.utils.constants import JOB_OFFER, JOB_OFFER_DRAFT, JOB_OPENING
 
 
 class TestJobOffer(IntegrationTestCase):
@@ -10,20 +11,9 @@ class TestJobOffer(IntegrationTestCase):
 	its own."""
 
 	def setUp(self):
-		job = frappe.db.get_value(JOB_OPENING, {"docstatus": 0, "designation": ["is", "set"]}, "name")
-		if not job:
-			self.skipTest("No Job Opening with a designation on this site")
-		self.job = frappe.get_doc(JOB_OPENING, job)
-		self.email = f"nh-offer-{frappe.generate_hash(length=8)}@example.com"
-		self.applicant = frappe.get_doc(
-			{
-				"doctype": JOB_APPLICANT,
-				"applicant_name": "NH Offer Test",
-				"email_id": self.email,
-				"job_title": self.job.name,
-				"designation": self.job.designation,
-			}
-		).insert(ignore_permissions=True)
+		self.job = frappe.get_doc(JOB_OPENING, make_job())
+		self.applicant = make_applicant(self.job.name, designation=self.job.designation)
+		self.email = self.applicant.email_id
 
 	def _offer(self):
 		return frappe.get_doc(

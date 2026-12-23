@@ -1,4 +1,4 @@
-import { DocType, type DocTypeName } from "../constants";
+import { DocType, FRAPPE_APPOINTMENT, type DocTypeName } from "../constants";
 import type { SortOption } from "./sort";
 
 const API = "next_hire.api.records.";
@@ -18,6 +18,8 @@ export type SetupPage = {
   description: string;
   /** Interview Types: a column to set up each type's evaluation form. */
   evaluationForm?: boolean;
+  /** The optional app the doctype comes from: without it the page is Not found. */
+  app?: typeof FRAPPE_APPOINTMENT;
 };
 
 /** The Setup pages, in the sidebar's order. Staffing Plan has a page of its own. */
@@ -100,6 +102,7 @@ export const SETUP_PAGES: SetupPage[] = [
     description:
       "A booking page where candidates pick their own interview time, from the free times of its members.",
     section: "Setup",
+    app: FRAPPE_APPOINTMENT,
   },
   {
     name: "AppointmentAvailability",
@@ -109,6 +112,7 @@ export const SETUP_PAGES: SetupPage[] = [
     description:
       "An interviewer's working hours and Google Calendar, which appointment groups offer times from.",
     section: "Setup",
+    app: FRAPPE_APPOINTMENT,
   },
 ];
 

@@ -9,6 +9,7 @@ from frappe.utils import get_url
 from next_hire.utils.constants import (
 	APP_NAME,
 	APP_ROUTE,
+	COMMENT,
 	HIRING_DOCTYPES,
 	JOB_APPLICANT,
 	JOB_OFFER,
@@ -26,16 +27,20 @@ def set_page_link(doc, method=None) -> None:
 	if doc.type != NOTIFICATION_MENTION or doc.document_type not in HIRING_DOCTYPES:
 		return
 	doc.app = APP_NAME
-	if path := page_path(doc.document_type, doc.document_name, doc.type):
+	note = doc.source_name if doc.source_doctype == COMMENT else None
+	if path := page_path(doc.document_type, doc.document_name, doc.type, note):
 		doc.link = without_default_port(get_url(path))
 
 
-def page_path(doctype: str | None, name: str | None, kind: str | None = None) -> str | None:
-	"""The Next Hire page of a record, or None for a doctype without one. A mention on a
-	candidate opens the Activity tab, where the note is."""
+def page_path(
+	doctype: str | None, name: str | None, kind: str | None = None, note: str | None = None
+) -> str | None:
+	"""Return the Next Hire record page, or None if unavailable. Candidate mentions open the Activity tab at the specified `note`, if given."""
 	if not (name and (folder := PAGE_PATHS.get(doctype))):
 		return None
 	path = f"{APP_ROUTE}/{folder}/{quote(name, safe='')}"
 	if doctype == JOB_APPLICANT and kind == NOTIFICATION_MENTION:
-		path += "?tab=activity"
+		path += "?tab=activity&activity=notes"
+		if note:
+			path += f"&note={quote(note, safe='')}"
 	return path

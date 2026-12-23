@@ -37,7 +37,7 @@ In `next_hire.api.candidate`, unless named.
 - `next_hire.api.candidates.get_rejection_options` and `reject`: the Reject dialog.
 - `next_hire.api.field_layout` (`get_field_layout`, `save_field_layout`, `reset_field_layout`): the user's panel sections.
 - `next_hire.api.evaluation`: the Evaluate modal and form setup (see below).
-- Field edits use `frappe.client.set_value`. Notes use `frappe.desk.form.utils.add_comment`. Emails send through `frappe.core.doctype.communication.email.make`.
+- Field edits use `frappe.client.set_value`. Notes use `frappe.desk.form.utils.add_comment`. A mention's email and notification open `?tab=activity&activity=notes&note=<comment>`, and the Activity tab scrolls to that note, which blinks with a blue border and goes back to normal after 2.5 seconds. Emails send through `frappe.core.doctype.communication.email.make`.
 
 ## Stage move
 

@@ -56,7 +56,7 @@ function remindersOf(data: Settings): Reminders {
 	};
 }
 
-const { form, changed, saving, reset, save } = useSettingsForm(
+const { form, changed, saving, error, reset, save } = useSettingsForm(
 	() => props.settings,
 	(data) => ({
 		settings: {
@@ -272,6 +272,7 @@ function saveInterviews() {
 		:changed="changed"
 		:ready="ready"
 		:saving="saving"
+		:error="error"
 		@cancel="reset"
 		@save="saveInterviews"
 	/>

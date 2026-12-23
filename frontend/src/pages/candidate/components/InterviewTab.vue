@@ -110,7 +110,7 @@ const {
 } = useFeedbackReminders(() => props.interviews);
 
 // No Under Review: Next Hire reminds the panel of Pending interviews that ended, and an
-// Under Review one would fall to HRMS's daily reminder instead (`next_hire/feedback.py`).
+// Under Review one would fall to HRMS's daily reminder instead (`next_hire/utils/feedback.py`).
 const STATUS_CHOICES = [
 	InterviewStatus.PENDING,
 	InterviewStatus.CLEARED,

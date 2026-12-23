@@ -7,6 +7,21 @@ from next_hire.api import integrations
 from next_hire.utils.constants import GOOGLE_CALENDAR
 
 
+def enable_google_settings(test: IntegrationTestCase):
+	"""Frappe saves a Google Calendar only when Google Settings is on and has a client."""
+	settings = integrations.GOOGLE_SETTINGS
+	values = {"enable": 1, "client_id": "nh-test-client", "client_secret": "nh-test-secret"}
+	before = {field: frappe.db.get_single_value(settings, field) for field in values}
+
+	def apply(changes: dict):
+		for field, value in changes.items():
+			frappe.db.set_single_value(settings, field, value)
+		frappe.clear_document_cache(settings, settings)
+
+	apply(values)
+	test.addCleanup(apply, before)
+
+
 class TestGoogleIntegration(IntegrationTestCase):
 	def test_callback_needs_the_sign_in_it_started(self):
 		integrations.google_callback(code="any", state="nh-unknown-state")
@@ -26,6 +41,7 @@ class TestGoogleIntegration(IntegrationTestCase):
 		self.assertIsNone(frappe.cache.get_value(integrations.STATE_KEY.format(state)))
 
 	def test_only_signed_in_pulling_calendars_count(self):
+		enable_google_settings(self)
 		self.assertEqual(integrations.connected_calendars([]), {})
 		user = "Administrator"
 		calendar = frappe.get_doc(
@@ -45,6 +61,7 @@ class TestGoogleIntegration(IntegrationTestCase):
 		self.assertNotIn(user, integrations.connected_calendars([user]))
 
 	def test_invites_need_a_calendar_that_pushes(self):
+		enable_google_settings(self)
 		user = "Administrator"
 		calendar = frappe.get_doc(
 			{

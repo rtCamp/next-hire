@@ -451,7 +451,7 @@ def _complete_anthropic(settings, system: str, prompt: str, schema: dict, attemp
 	if response.stop_reason == "max_tokens":
 		raise ValueError(
 			f"Claude stopped at {settings.get('max_tokens') or DEFAULT_MAX_TOKENS} tokens, before its "
-			"answer was complete: raise Max Tokens in Settings, Match scoring"
+			"answer was complete: raise Max Tokens in Settings > Match scoring"
 		)
 	return "".join(block.text for block in response.content if block.type == "text")
 

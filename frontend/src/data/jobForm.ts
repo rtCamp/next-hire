@@ -164,8 +164,7 @@ export type JobForm = {
   company: string | null;
   /** The hiring managers' names and photos, by user. */
   hiring_managers: Record<string, Person>;
-  /** The Hiring Manager picker lists only users with this role (Next Hire Settings); null lists everyone. */
-  hiring_manager_role: string | null;
+  job_approval: boolean;
 };
 
 /**

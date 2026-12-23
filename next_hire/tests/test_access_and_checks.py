@@ -5,9 +5,10 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, today
 
 from next_hire.api import analytics, candidates, jobs, records
-from next_hire.tests.test_report_fixes import open_job, without
+from next_hire.tests.test_report_fixes import without
+from next_hire.tests.utils import make_job
 from next_hire.utils import check_interview_change, interview_scope
-from next_hire.utils.constants import INTERVIEW, JOB_OFFER, NEXT_HIRE_SETTINGS
+from next_hire.utils.constants import INTERVIEW, JOB_OFFER, JOB_OPENING, NEXT_HIRE_SETTINGS
 
 QUESTION_DOCTYPE = "Interview Question"
 
@@ -26,8 +27,22 @@ class TestStageTimeLimit(IntegrationTestCase):
 
 class TestBulkCloseCountsRealChanges(IntegrationTestCase):
 	def test_a_job_already_open_is_not_counted(self):
-		job = open_job()
-		self.assertEqual(jobs.set_state([job], "open"), {"changed": [], "failed": []})
+		job = make_job()
+		self.assertEqual(jobs.set_state([job], "open"), {"changed": [], "failed": [], "dates": {}})
+
+	def test_undo_of_a_close_keeps_the_dates(self):
+		closes_on, opened_on = add_days(today(), 30), add_days(today(), -30)
+		job = make_job(closes_on=closes_on)
+		frappe.db.set_value(JOB_OPENING, job, "custom_nh_opened_on", opened_on)
+		closed = jobs.set_state([job], "closed")
+		self.assertIsNone(frappe.db.get_value(JOB_OPENING, job, "closes_on"))
+		jobs.set_state([job], "open", restore=closed["dates"])
+		row = frappe.db.get_value(JOB_OPENING, job, ["closes_on", "custom_nh_opened_on"], as_dict=True)
+		self.assertEqual((str(row.closes_on), str(row.custom_nh_opened_on)), (closes_on, opened_on))
+		# A plain reopen opens the job again today.
+		jobs.set_state([job], "closed")
+		jobs.set_state([job], "open")
+		self.assertEqual(str(frappe.db.get_value(JOB_OPENING, job, "custom_nh_opened_on")), today())
 
 
 class TestNamingFieldLocked(IntegrationTestCase):
@@ -94,6 +109,7 @@ class TestRescoreToast(IntegrationTestCase):
 	def test_only_a_scoring_change_rescores(self):
 		settings = frappe.get_single(NEXT_HIRE_SETTINGS)
 		if not settings.ai_match:
-			self.skipTest("Scoring with AI is off on this site")
+			self.save(ai_match=1, ai_model="nh-test-model", ai_api_key="nh-test-key")
+			settings.reload()
 		self.assertFalse(self.save(ai_daily_limit=(settings.ai_daily_limit or 0) + 1))
 		self.assertTrue(self.save(ai_match_weight=(settings.ai_match_weight or 1) + 1))

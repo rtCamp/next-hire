@@ -604,6 +604,9 @@ def bulk_update(names: str | list, field: str, value: str, send_emails: bool = F
 	return {"changed": changed, "failed": failed, "emails_skipped": emails_skipped}
 
 
+SCHEDULE_SAVEPOINT = "next_hire_schedule"
+
+
 @frappe.whitelist(methods=["POST"])
 def bulk_schedule(
 	names: str | list,
@@ -625,12 +628,14 @@ def bulk_schedule(
 	frappe.has_permission(INTERVIEW, "write", throw=True)
 	scheduled, failed = [], []
 	for name in _bulk_names(names):
+		frappe.db.savepoint(SCHEDULE_SAVEPOINT)
 		try:
 			interview = stage_interview(name, stage, bool(cint(send_emails)))
 			interview.update({"scheduled_on": scheduled_on, "from_time": from_time, "to_time": to_time})
 			interview.save()
 			scheduled.append({"candidate": name, "interview": interview.name})
 		except Exception as error:
+			frappe.db.rollback(save_point=SCHEDULE_SAVEPOINT)
 			frappe.clear_last_message()
 			failed.append({"name": name, "error": str(error) or type(error).__name__})
 	return {"scheduled": scheduled, "failed": failed}
@@ -658,11 +663,17 @@ def get_rejection_options(name: str | None = None, reason: str | None = None) ->
 		"reason": reason,
 		"template": _rejection_template(reason) if reason else None,
 		"email": None,
+		"email_error": None,
 	}
 	if name and can_email and (template := result["template"]):
 		doc = frappe.get_doc(JOB_APPLICANT, name)
 		doc.check_permission("read")
-		email = frappe.get_doc(EMAIL_TEMPLATE, template).get_formatted_email(_rejection_context(doc))
+		try:
+			email = _render_rejection(template, _rejection_context(doc))
+		except frappe.ValidationError as error:
+			frappe.clear_last_message()
+			result["email_error"] = str(error)
+			return result
 		result["email"] = {
 			"reason": reason,
 			"to": doc.email_id,
@@ -673,6 +684,17 @@ def get_rejection_options(name: str | None = None, reason: str | None = None) ->
 			"message": sanitize_html(email["message"]),
 		}
 	return result
+
+
+def _render_rejection(template: str, context: dict) -> dict:
+	"""The rejection email. A template that does not render throws a plain message, not its traceback."""
+	try:
+		return frappe.get_doc(EMAIL_TEMPLATE, template).get_formatted_email(context)
+	except Exception:
+		frappe.clear_last_message()
+		frappe.throw(
+			_("The email template {0} has an error. Fix it in Setup > Email Template.").format(template)
+		)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -705,7 +727,7 @@ def reject(names: str | list, reason: str, send_email: bool = False) -> dict:
 				frappe.has_permission(JOB_APPLICANT, "email", doc=doc, throw=True)
 				context = _rejection_context(doc)
 				# Render first, so a broken template stops before anything is saved.
-				frappe.get_doc(EMAIL_TEMPLATE, template).get_formatted_email(context)
+				_render_rejection(template, context)
 			doc.status = JOB_APPLICANT_REJECTED
 			doc.custom_nh_rejection_reason = reason
 			doc.flags.next_hire_rejection = True

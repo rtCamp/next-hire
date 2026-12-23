@@ -5,6 +5,7 @@ from frappe.tests import IntegrationTestCase
 
 from next_hire.api import candidate, field_layout
 from next_hire.tests.test_list_layouts import make_user
+from next_hire.tests.utils import make_applicant
 from next_hire.utils.constants import CANDIDATE_FIELD_LAYOUT, COMMUNICATION, JOB_APPLICANT
 from next_hire.utils.field_layout import DEFAULT_SECTIONS, editable_in, panel_sections
 
@@ -14,13 +15,6 @@ OTHER = "nh-field-layout-other@example.com"
 
 def save(sections):
 	return field_layout.save_field_layout(json.dumps(sections))
-
-
-def any_applicant(test) -> str:
-	name = frappe.db.get_value(JOB_APPLICANT, {}, "name")
-	if not name:
-		test.skipTest("No Job Applicant on this site")
-	return name
 
 
 class TestFieldLayout(IntegrationTestCase):
@@ -70,7 +64,7 @@ class TestFieldLayout(IntegrationTestCase):
 			doc.insert()
 
 	def test_the_panel_hides_what_the_user_may_not_see(self):
-		name = any_applicant(self)
+		name = make_applicant().name
 		frappe.set_user("Administrator")
 		# The default sections: they hold the contact, salary and rejection fields.
 		field_layout.reset_field_layout()
@@ -86,7 +80,7 @@ class TestFieldLayout(IntegrationTestCase):
 		self.assertFalse({"expected_salary", "currency", "custom_nh_rejection_reason"} & hidden)
 
 	def test_the_candidate_page_gets_the_users_layout(self):
-		name = any_applicant(self)
+		name = make_applicant().name
 		frappe.set_user("Administrator")
 		save([{"label": "Mine", "fields": ["country", "assignee", "applicant_rating"]}])
 		self.addCleanup(field_layout.reset_field_layout)
@@ -118,7 +112,7 @@ class TestFieldLayout(IntegrationTestCase):
 
 class TestCandidateEmails(IntegrationTestCase):
 	def test_an_email_comes_as_sanitized_html(self):
-		name = any_applicant(self)
+		name = make_applicant().name
 		frappe.set_user("Administrator")
 		email = frappe.get_doc(
 			{

@@ -2,7 +2,7 @@ import { ref } from "vue";
 import { call, toast } from "frappe-ui";
 import { refreshAll, useCachedCall } from "./call";
 import { usePagedCall } from "./paged";
-import { showError } from "./notify";
+import { errorMessage, showError } from "./notify";
 
 const API = "next_hire.api.settings.";
 
@@ -19,8 +19,13 @@ export type SettingsValues = {
   stage_email_mode: string | null;
   closed_statuses: string | null;
   feedback_alerts: number | null;
-  hiring_manager_role: string | null;
   default_pipeline_template: string | null;
+  job_approval: number | null;
+  job_self_approval: number | null;
+  job_approval_reminder: number | null;
+  job_approval_reminder_days: number | null;
+  job_review_reminder: number | null;
+  job_review_months: number | null;
   interview_day_start: string | null;
   interview_day_end: string | null;
   slot_interval: string | null;
@@ -95,7 +100,8 @@ export function useSettings(enabled: () => boolean = () => true) {
 export async function saveSetting(
   method: string,
   params: Record<string, unknown>,
-  done = "Saved"
+  done = "Saved",
+  failed?: (message: string) => void
 ): Promise<boolean> {
   try {
     await call(method.includes(".") ? method : API + method, params);
@@ -103,7 +109,8 @@ export async function saveSetting(
     refreshAll();
     return true;
   } catch (error) {
-    showError(error, "Could not save");
+    if (failed) failed(errorMessage(error) || "Could not save");
+    else showError(error, "Could not save");
     return false;
   }
 }

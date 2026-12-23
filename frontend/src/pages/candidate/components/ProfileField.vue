@@ -3,7 +3,7 @@ import { nextTick, ref, watch } from "vue";
 import type { RouteLocationRaw } from "vue-router";
 import { call, Checkbox, DatePicker, Select, Spinner, Textarea, TextInput } from "frappe-ui";
 import LinkCombobox from "../../../components/LinkCombobox.vue";
-import { DocType } from "../../../constants";
+import { DocType, MAX_AMOUNT } from "../../../constants";
 import { queuedSave } from "../../../data/applicant";
 import { showError } from "../../../data/notify";
 import type { FieldEdit } from "../utils/api";
@@ -128,6 +128,10 @@ async function saveRange() {
 	const [low, high] = [parsed(edit, typed[0]), parsed(pair, typed[1])];
 	if ([low, high].some((value) => typeof value === "number" && !Number.isFinite(value))) {
 		rangeError.value = "Min and Max must be numbers.";
+		return;
+	}
+	if ([low, high].some((value) => typeof value === "number" && Math.abs(value) > MAX_AMOUNT)) {
+		rangeError.value = `Min and Max can be at most ${MAX_AMOUNT.toLocaleString()}.`;
 		return;
 	}
 	if (typeof low === "number" && typeof high === "number" && high < low) {

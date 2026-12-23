@@ -59,13 +59,18 @@ watch(
 const answered = computed(() => (options.data?.reason ?? null) === reason.value);
 const template = computed(() => (answered.value ? options.data?.template ?? null : null));
 const preview = computed(() => (answered.value ? options.data?.email ?? null : null));
+const emailError = computed(() => (answered.value ? options.data?.email_error ?? null : null));
 const canEmail = computed(() => Boolean(options.data?.can_email));
 const emailLoading = computed(
 	() =>
 		Boolean(reason.value) &&
 		!options.error &&
 		(!answered.value ||
-			(single.value && canEmail.value && Boolean(template.value) && !preview.value))
+			(single.value &&
+				canEmail.value &&
+				Boolean(template.value) &&
+				!preview.value &&
+				!emailError.value))
 );
 const firstName = computed(() => props.applicantName?.split(" ")[0] ?? "");
 const title = computed(() =>
@@ -142,7 +147,7 @@ async function reject(sendEmail: boolean) {
 					:to="{ name: 'RejectionReasons' }"
 					class="self-start text-sm text-ink-gray-8 underline"
 					@click="open = false"
-					>Add reasons in Setup, Rejection Reason</RouterLink
+					>Add reasons in Setup > Rejection Reason</RouterLink
 				>
 
 				<div class="flex flex-col gap-2 rounded-4 border border-outline-gray-2 p-3">
@@ -162,10 +167,13 @@ async function reject(sendEmail: boolean) {
 							You cannot email candidates. Reject only leaves the email out.
 						</span>
 					</template>
+					<template v-else-if="emailError">
+						<span class="text-sm text-ink-red-7">{{ emailError }}</span>
+					</template>
 					<template v-else-if="!template">
 						<span class="text-sm text-ink-gray-6">
 							No email for this reason. Set an email on the reason, or a default
-							rejection reason with one in Settings, General.
+							rejection reason with one in Settings > General.
 						</span>
 					</template>
 					<template v-else-if="single && preview">
@@ -204,7 +212,12 @@ async function reject(sendEmail: boolean) {
 					theme="red"
 					:label="emailLabel"
 					:disabled="
-						!reason || !template || !canEmail || emailLoading || Boolean(saving)
+						!reason ||
+						!template ||
+						!canEmail ||
+						emailLoading ||
+						Boolean(emailError) ||
+						Boolean(saving)
 					"
 					:loading="saving === 'email'"
 					@click="reject(true)"

@@ -543,8 +543,8 @@ def get_busy(
 		for user, block in _event_blocks(users, period, exclude):
 			busy[user].append(block)
 	candidate = []
-	if applicant:
-		frappe.has_permission(JOB_APPLICANT, "read", doc=applicant, throw=True)
+	# A panel member who cannot read the candidate still sees the panel's busy times.
+	if applicant and frappe.has_permission(JOB_APPLICANT, "read", doc=applicant):
 		candidate = [
 			_block(row.scheduled_on, row.from_time, row.to_time)
 			for row in frappe.get_all(

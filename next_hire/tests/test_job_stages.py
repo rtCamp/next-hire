@@ -1,9 +1,9 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from next_hire.utils.constants import JOB_APPLICANT, JOB_OPENING, JOB_OPENING_STAGE
+from next_hire.tests.utils import TEST_STAGES, make_applicant, make_job
+from next_hire.utils.constants import JOB_OPENING
 from next_hire.utils.pipeline import validate_removed_stages
-from next_hire.utils.settings import closed_statuses
 
 
 def without_stage(name: str, stage: str):
@@ -17,27 +17,9 @@ def without_stage(name: str, stage: str):
 
 class TestStageRemoval(IntegrationTestCase):
 	def test_a_stage_with_candidates_cannot_be_removed(self):
-		row = frappe.db.get_value(
-			JOB_APPLICANT,
-			{"custom_nh_stage": ["is", "set"], "status": ["not in", closed_statuses()]},
-			["job_title", "custom_nh_stage"],
-			as_dict=True,
-		)
-		if not row or not frappe.db.exists(
-			JOB_OPENING_STAGE, {"parent": row.job_title, "stage": row.custom_nh_stage}
-		):
-			self.skipTest("Needs a candidate in one of their job's stages")
+		applicant = make_applicant()
 		with self.assertRaises(frappe.ValidationError):
-			validate_removed_stages(without_stage(row.job_title, row.custom_nh_stage))
+			validate_removed_stages(without_stage(applicant.job_title, applicant.custom_nh_stage))
 
 	def test_an_empty_stage_can_be_removed(self):
-		for name in frappe.get_all(JOB_OPENING, filters={"status": "Open"}, pluck="name", limit=20):
-			stages = frappe.get_all(JOB_OPENING_STAGE, filters={"parent": name}, pluck="stage")
-			for stage in stages:
-				if not frappe.db.exists(
-					JOB_APPLICANT,
-					{"job_title": name, "custom_nh_stage": stage, "status": ["not in", closed_statuses()]},
-				):
-					validate_removed_stages(without_stage(name, stage))
-					return
-		self.skipTest("Needs an open job with an empty stage")
+		validate_removed_stages(without_stage(make_job(), TEST_STAGES[-1]))

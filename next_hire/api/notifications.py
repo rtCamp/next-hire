@@ -13,6 +13,7 @@ from next_hire.utils import page_size, user_info
 from next_hire.utils.constants import (
 	APP_NAME,
 	APP_ROUTE,
+	COMMENT,
 	JOB_APPLICANT,
 	JOB_OPENING,
 	JOB_OPENING_STAGE,
@@ -42,6 +43,8 @@ def get_notifications(tab: str = "all", limit: int = 20, offset: int = 0) -> dic
 			"email_content",
 			"document_type",
 			"document_name",
+			"source_doctype",
+			"source_name",
 			"from_user",
 			"read",
 			"creation",
@@ -73,7 +76,8 @@ def get_notifications(tab: str = "all", limit: int = 20, offset: int = 0) -> dic
 				else None,
 				"text": _plain(row.subject),
 				"quote": _quote(row.email_content) if row.type == NOTIFICATION_MENTION else None,
-				"path": page_path(row.document_type, row.document_name, row.type) or _app_path(row.link),
+				"path": page_path(row.document_type, row.document_name, row.type, _note(row))
+				or _app_path(row.link),
 			}
 			for row in rows
 		],
@@ -105,6 +109,10 @@ def mark_read(names: str | list | None = None, read: int = 1) -> int:
 		filters["read"] = 0
 	frappe.db.set_value(NOTIFICATION_LOG, filters, "read", 1 if cint(read) else 0, update_modified=False)
 	return _unread()
+
+
+def _note(row) -> str | None:
+	return row.source_name if row.source_doctype == COMMENT else None
 
 
 def _app_path(link: str | None) -> str | None:

@@ -58,8 +58,11 @@ export type JobsSummary = {
     all: number;
     open: number;
     closed: number;
+    draft: number;
+    approved: number;
   };
   openings: number;
+  approval: boolean;
 };
 
 /** Candidates of all open jobs. Null when the user cannot read Job Applicant. */
@@ -102,30 +105,33 @@ export const OPEN_JOBS_ROUTE = {
   query: { state: JobState.OPEN },
 };
 
-/** Opens or closes jobs. Returns the jobs changed; shows the failures as a toast. */
+export type JobDates = Record<string, Record<string, string | null>>;
+
+/** Opens or closes jobs. Returns the jobs changed and the dates of the closed ones;
+ * shows the failures as a toast. */
 export async function setJobsState(
   names: string[],
-  state: JobStateName
-): Promise<string[]> {
+  state: JobStateName,
+  restore?: JobDates
+): Promise<{ changed: string[]; dates: JobDates }> {
   try {
     const result = await call<{
       changed: string[];
       failed: { name: string; error: string }[];
-    }>(API + "set_state", { names, state });
+      dates: JobDates;
+    }>(API + "set_state", { names, state, restore });
     if (result.failed.length) {
       showError(
         result.failed.map((row) => `${row.name}: ${row.error}`).join(" "),
         `Could not change ${result.failed.length} jobs`
       );
     }
-    return result.changed;
+    return { changed: result.changed, dates: result.dates ?? {} };
   } catch (error) {
     showError(error, "Could not change the jobs");
-    return [];
+    return { changed: [], dates: {} };
   }
 }
-
-/** The Jobs list's columns, in the default order. The row menu (`actions`) is not one. */
 export const JOB_COLUMNS: DataTableColumn[] = [
   { key: "title", label: "Job Title", width: "minmax(10rem,1.6fr)" },
   { key: "state", label: "Status", width: "5.5rem" },

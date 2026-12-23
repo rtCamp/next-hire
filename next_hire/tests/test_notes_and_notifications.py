@@ -89,8 +89,14 @@ class TestNotes(IntegrationTestCase):
 			}
 		)
 		set_page_link(doc)
-		self.assertTrue(doc.link.endswith(f"/next-hire/candidates/{self.applicant}?tab=activity"))
+		self.assertTrue(
+			doc.link.endswith(f"/next-hire/candidates/{self.applicant}?tab=activity&activity=notes")
+		)
 		self.assertEqual(doc.app, "next_hire")
+
+		doc.update({"source_doctype": COMMENT, "source_name": self.note})
+		set_page_link(doc)
+		self.assertTrue(doc.link.endswith(f"?tab=activity&activity=notes&note={self.note}"))
 
 		# Frappe's own kinds stay as Frappe made them: its app and its Desk link.
 		doc.update({"type": "Assignment", "app": "hrms", "link": "/desk/job-applicant/x"})
@@ -102,6 +108,16 @@ class TestNotes(IntegrationTestCase):
 		set_page_link(doc)
 		self.assertEqual(doc.link, "/desk/user/x")
 		self.assertEqual(doc.app, "frappe")
+
+	def test_link_survives_a_desk_link_save(self):
+		name = frappe.db.get_value(
+			NOTIFICATION_LOG, {"for_user": TAGGED, "document_name": self.applicant}, "name"
+		)
+		doc = frappe.get_doc(NOTIFICATION_LOG, name)
+		self.assertTrue(doc.link.endswith(f"&note={self.note}"))
+		doc.link = f"/desk/job-applicant/{self.applicant}#comment-{self.note}"
+		doc.save(ignore_permissions=True)
+		self.assertTrue(doc.link.endswith(f"&note={self.note}"))
 
 	def test_activity_keeps_the_mention(self):
 		note = next(
@@ -163,7 +179,9 @@ class TestNotifications(IntegrationTestCase):
 			make_user(user)
 		self.applicant = make_applicant()
 		frappe.set_user(WRITER)
-		add_comment(JOB_APPLICANT, self.applicant, f"<p>{mention(TAGGED)}</p>", WRITER, WRITER)
+		self.note = add_comment(
+			JOB_APPLICANT, self.applicant, f"<p>{mention(TAGGED)}</p>", WRITER, WRITER
+		).name
 		frappe.set_user("Administrator")
 		# A notification on a record outside hiring stays out of the sheet.
 		frappe.get_doc(
@@ -192,7 +210,10 @@ class TestNotifications(IntegrationTestCase):
 		self.assertEqual(item["subtitle"], "Open")
 		# A candidate without a job has no stages.
 		self.assertEqual(item["journey"], [])
-		self.assertEqual(item["path"], f"/next-hire/candidates/{self.applicant}?tab=activity")
+		self.assertEqual(
+			item["path"],
+			f"/next-hire/candidates/{self.applicant}?tab=activity&activity=notes&note={self.note}",
+		)
 		self.assertIn("@", item["quote"])
 		self.assertEqual(data["unread"], 1)
 		self.assertIn(WRITER, data["people"])

@@ -82,13 +82,19 @@ class TestDashboardAccess(IntegrationTestCase):
 				self.assertIsNotNone(getattr(api, endpoint)(), endpoint)
 
 	def test_user_without_job_applicant_read_is_refused(self):
-		user = make_user("nh-dashboard-interviewer@example.com", ["Interviewer"])
+		user = make_user("nh-dashboard-no-role@example.com", [])
 		with set_user(user):
-			if frappe.has_permission(JOB_APPLICANT, "read"):
-				self.skipTest("This site gives Interviewer read on Job Applicant")
+			self.assertFalse(frappe.has_permission(JOB_APPLICANT, "read"))
 			for endpoint in ENDPOINTS:
 				with self.assertRaises(frappe.PermissionError, msg=endpoint):
 					getattr(api, endpoint)()
+
+	def test_an_interviewer_reads_candidates_and_jobs_but_cannot_email(self):
+		user = make_user("nh-dashboard-interviewer@example.com", ["Interviewer"])
+		with set_user(user):
+			self.assertTrue(frappe.has_permission(JOB_APPLICANT, "read"))
+			self.assertTrue(frappe.has_permission(JOB_OPENING, "read"))
+			self.assertFalse(frappe.has_permission(JOB_APPLICANT, "email"))
 
 	def test_summary_leaves_out_tiles_the_user_cannot_read(self):
 		def has_permission(doctype, ptype="read", *args, **kwargs):

@@ -10,11 +10,14 @@ export function useSettingsForm<F>(
   const saved = computed(() => JSON.stringify(read(settings())));
   const changed = computed(() => JSON.stringify(form.value) !== saved.value);
   const saving = ref(false);
+  const error = ref<string | null>(null);
   let submitted: string | null = null;
 
   function reset() {
     form.value = read(settings());
+    error.value = null;
   }
+  watch(form, () => (error.value = null), { deep: true });
 
   watch(settings, (now, before) => {
     const fresh = read(now);
@@ -29,14 +32,22 @@ export function useSettingsForm<F>(
     saving.value = true;
     submitted = JSON.stringify(form.value);
     try {
-      if (await saveSetting("save_settings", params)) onSaved();
+      if (
+        await saveSetting(
+          "save_settings",
+          params,
+          "Saved",
+          (message) => (error.value = message)
+        )
+      )
+        onSaved();
       else submitted = null;
     } finally {
       saving.value = false;
     }
   }
 
-  return { form, changed, saving, reset, save };
+  return { form, changed, saving, error, reset, save };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

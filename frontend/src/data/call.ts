@@ -170,6 +170,10 @@ export function useCachedCall<T>(
       fetching.value = !hit;
       updating.value = true;
       try {
+        // Changes that come together (a dialog's new record name, then `refreshAll`)
+        // send one request: the earlier one would only be cancelled.
+        await new Promise((resolve) => setTimeout(resolve));
+        if (run !== latest) return;
         const answer = (await call.submit(queryParams(params()))) as T;
         if (run !== latest) return;
         remember(key, answer);

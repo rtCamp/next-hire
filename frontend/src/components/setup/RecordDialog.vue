@@ -8,6 +8,7 @@ import SettingsField from "../settings/SettingsField.vue";
 import { refreshAll } from "../../data/call";
 import { showError } from "../../data/notify";
 import {
+	AMEND_RECORD,
 	CANCEL_RECORD,
 	fetchFrom,
 	SAVE_RECORD,
@@ -101,7 +102,7 @@ const heading = computed(() => {
 	return text.length <= TITLE_LENGTH ? text : `${text.slice(0, TITLE_LENGTH - 1)}…`;
 });
 
-const busy = ref<"save" | "submit" | "cancel" | "delete" | null>(null);
+const busy = ref<"save" | "submit" | "cancel" | "amend" | "delete" | null>(null);
 async function run(action: NonNullable<typeof busy.value>, work: () => Promise<void>) {
 	busy.value = action;
 	try {
@@ -172,6 +173,17 @@ function cancelPlan() {
 	});
 }
 
+function amend() {
+	if (!current.value) return;
+	const name = current.value;
+	return run("amend", async () => {
+		const amended = await call<string>(AMEND_RECORD, { doctype: props.doctype, name });
+		toast.success(`Created ${amended} to replace ${name}. Change it, then submit it.`);
+		current.value = amended;
+		emit("changed", amended);
+	});
+}
+
 function remove() {
 	if (!current.value) return;
 	const name = current.value;
@@ -196,6 +208,9 @@ function remove() {
 			<template v-else-if="!loading && form.data?.is_submittable">
 				<Badge :theme="RECORD_STATES[state].theme" :label="RECORD_STATES[state].label" />
 				<span v-if="state === 'draft'">Submit it to put it in use.</span>
+				<span v-else-if="state === 'cancelled' && form.data?.can_amend">
+					Amend it to make a draft copy that replaces it.
+				</span>
 			</template>
 		</Dialog.Description>
 
@@ -296,6 +311,13 @@ function remove() {
 						label="Submit"
 						:loading="busy === 'submit'"
 						@click="confirming = 'submit'"
+					/>
+					<Button
+						v-else-if="form.data?.can_amend"
+						variant="solid"
+						label="Amend"
+						:loading="busy === 'amend'"
+						@click="amend"
 					/>
 				</template>
 			</div>
