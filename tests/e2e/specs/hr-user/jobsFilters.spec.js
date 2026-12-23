@@ -124,17 +124,20 @@ test.describe("HR User: Jobs list filters, sort and paging", () => {
 		await expect(page.locator('img[src="x"]')).toHaveCount(0);
 		expect(dialogs).toEqual([]);
 
-		// Two searches in a row replace the address: the history does not grow, and the page size is not in it.
+		// Two searches in a row replace the address: the history does not grow, and the page size shows as `rows`.
 		await jobs.search(`${term} Designer`);
 		await jobs.pageSize(100);
 		const history = await page.evaluate(() => window.history.length);
 		await jobs.search(`${term} Engineer`);
 		await jobs.search(`${term} Designer`);
 		expect(await page.evaluate(() => window.history.length)).toBe(history);
-		expect([...new URL(page.url()).searchParams.keys()]).toEqual(["q"]);
+		expect([...new URL(page.url()).searchParams.keys()].sort()).toEqual(["q", "rows"]);
 		await page.reload();
 		await jobs.waitForList();
-		await expect(jobs.pageSizes.getByRole("radio", { name: "20", exact: true })).toBeChecked();
+		// The page size is in the address, so a reload keeps it.
+		await expect(
+			jobs.pageSizes.getByRole("radio", { name: "100", exact: true })
+		).toBeChecked();
 	});
 
 	test("J-45: The department and designation pickers narrow the list and live in the URL as lists", async ({

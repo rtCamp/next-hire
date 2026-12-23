@@ -24,7 +24,9 @@ What it sets up, and why:
   with a role profile. A seeded Interviewer must still read Interview, Job Applicant and
   Interview Feedback, or Next Hire refuses the whole app.
 - Permissions: stock HRMS gives the Interviewer no access to Job Applicant. The QA site does, so
-  the rows below copy what the QA site has for the doctypes Next Hire shows.
+  the rows below copy what the QA site has for the doctypes Next Hire shows. The expected salary of
+  a candidate is of permission level 1 (HR Manager reads it) and the status list has the QA site's
+  Waiting For Response and Declined.
 - Mail: one outgoing Email Account to Mailpit (localhost:1025, no login), the default outgoing
   one, and emails are not muted. The workflow flushes the Email Queue (see mail_flush.py).
 - Settings: New window 1 working day, offer expiry 7 days, a job offer reminder template and the
@@ -45,6 +47,7 @@ neither, so the variables of those logins are not written and their tests skip.
 import os
 
 import frappe
+from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 from frappe.permissions import add_permission, update_permission_property
 from frappe.utils import getdate, today
 from frappe.utils.password import update_password
@@ -289,7 +292,30 @@ def email_account():
 		raise RuntimeError(f"The default outgoing Email Account is not {MAIL_ACCOUNT}.")
 
 
+# As on the QA site, the expected salary is of permission level 1, so only a role with a level 1 row
+# reads it (HR Manager here; HR User has none, as there). Without this every role that reads a
+# candidate would see the salary. The statuses are the QA site's: it adds Waiting For Response and
+# Declined to the stock ones.
+SALARY_FIELDS = ("currency", "lower_range", "upper_range")
+APPLICANT_STATUSES = (
+	"Open\nWaiting For Response\nReplied\nShortlisted\nRejected\nHold\nDeclined\nAccepted"
+)
+
+
+def applicant_fields():
+	for field in SALARY_FIELDS:
+		make_property_setter("Job Applicant", field, "permlevel", 1, "Int")
+	make_property_setter("Job Applicant", "status", "options", APPLICANT_STATUSES, "Text")
+	if not frappe.db.exists(
+		"Custom DocPerm", {"parent": "Job Applicant", "role": "HR Manager", "permlevel": 1}
+	):
+		add_permission("Job Applicant", "HR Manager", 1)
+	for right in ("read", "write"):
+		update_permission_property("Job Applicant", "HR Manager", 1, right, 1)
+
+
 def permissions():
+	applicant_fields()
 	for doctype, role, rights in PERMISSIONS:
 		if not frappe.db.exists(
 			"Custom DocPerm", {"parent": doctype, "role": role, "permlevel": 0, "if_owner": 0}

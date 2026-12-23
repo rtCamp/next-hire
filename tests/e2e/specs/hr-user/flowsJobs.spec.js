@@ -26,7 +26,11 @@ test.describe("HR User: flows", () => {
 		const pickTemplate = async () => {
 			await jobs.stagesTab.click();
 			await jobs.templateButton.click();
+			// The picker lists the first templates only: type the name to find it.
+			await page.keyboard.type(masters.pipeline);
 			await page.getByRole("option", { name: masters.pipeline, exact: true }).click();
+			// The stages arrive after the pick. Saving before they show sends a job with no stage.
+			await expect(jobs.dialog.getByText(/^[1-9]\d* stages?$/)).toBeVisible();
 		};
 
 		await test.step("Create job: fill title, designation, department, work mode, stages and save", async () => {
@@ -94,7 +98,12 @@ test.describe("HR User: flows", () => {
 			await jobs.fillDetails({ title, designation: "first" });
 			await pickTemplate();
 			await jobs.saveButton.click();
-			await expect(jobs.shell.toast(`Job Opening ${row.name} already exists`)).toBeVisible();
+			// A site that names a job by its title says "already exists"; one that numbers jobs says the title is taken.
+			await expect(
+				jobs.shell.toast(
+					new RegExp(`Job Opening ${row.name} already (exists|has the title)`)
+				)
+			).toBeVisible();
 			await expect(jobs.dialog).toBeVisible();
 			expect(await api.getCount("Job Opening", [["job_title", "=", title]])).toBe(1);
 		});
@@ -152,6 +161,9 @@ test.describe("HR User: flows", () => {
 				await page
 					.getByRole("option", { name: masters.stages.applied, exact: true })
 					.click();
+				// The click on Add candidate is lost while the stage list is still closing: wait for it to go.
+				await expect(page.getByRole("listbox")).toBeHidden();
+				await expect(jobs.addFields.submit).toBeEnabled();
 				await jobs.addFields.submit.click();
 				await expect(jobs.addDialog).toBeHidden({ timeout: scaleTimeout(60000) });
 			});

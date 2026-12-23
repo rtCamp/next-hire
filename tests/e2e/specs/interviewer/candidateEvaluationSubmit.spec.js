@@ -6,6 +6,7 @@ import { panelCase, readFeedback, trackFeedback } from "../../helpers/candidateE
 import { credentialsFor } from "../../utils/roles";
 import { minutesToMidnight } from "../../utils/dateUtils";
 import { uniqueName } from "../../utils/names";
+import { scaleTimeout } from "../../utils/timeouts";
 
 const ME = credentialsFor("interviewer");
 
@@ -43,13 +44,21 @@ test.describe("Interviewer: submit and edit an evaluation", () => {
 			await trackFeedback(seed, api, interview.name);
 
 			// One question rated Yes and the recommendation Yes: 4 out of 5, on the screen and in Desk.
-			const [row] = await api.getDocList(
-				"Interview Feedback",
-				[["interview", "=", interview.name]],
-				{
-					fields: ["name", "interviewer", "docstatus", "result"],
-				}
-			);
+			// The row can show a moment after the dialog says done.
+			let row;
+			await expect
+				.poll(
+					async () => {
+						[row] = await api.getDocList(
+							"Interview Feedback",
+							[["interview", "=", interview.name]],
+							{ fields: ["name", "interviewer", "docstatus", "result"] }
+						);
+						return Boolean(row);
+					},
+					{ timeout: scaleTimeout(30000) }
+				)
+				.toBe(true);
 			const desk = await readFeedback(api, row.name);
 			expect(row).toMatchObject({ interviewer: ME.email, docstatus: 1, result: "Cleared" });
 			expect(desk.score).toBe(4);
@@ -110,18 +119,27 @@ test.describe("Interviewer: submit and edit an evaluation", () => {
 		await trackFeedback(seed, api, interview.name);
 
 		// The old feedback is cancelled and the new one amends it. Every score is the same figure.
-		const rows = await api.getDocList(
-			"Interview Feedback",
-			[["interview", "=", interview.name]],
-			{
-				fields: ["name", "docstatus", "amended_from"],
-				orderBy: "creation asc",
-			}
-		);
-		expect(rows.map((row) => [row.docstatus, row.amended_from])).toEqual([
-			[2, null],
-			[1, first],
-		]);
+		// The cancel and the amend finish a moment after the dialog says done: wait for both rows.
+		let rows = [];
+		await expect
+			.poll(
+				async () => {
+					rows = await api.getDocList(
+						"Interview Feedback",
+						[["interview", "=", interview.name]],
+						{
+							fields: ["name", "docstatus", "amended_from"],
+							orderBy: "creation asc",
+						}
+					);
+					return rows.map((row) => [row.docstatus, row.amended_from]);
+				},
+				{ timeout: scaleTimeout(15000) }
+			)
+			.toEqual([
+				[2, null],
+				[1, first],
+			]);
 		const desk = await readFeedback(api, rows[1].name);
 		// Strong yes 5, No 2 and the recommendation Yes 4: 3.7, not the stock average of the skill ratings.
 		expect(desk.score).toBe(3.7);

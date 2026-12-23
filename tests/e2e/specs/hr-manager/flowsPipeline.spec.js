@@ -339,7 +339,8 @@ test.describe("HR Manager: pipeline flows", () => {
 			await page.getByRole("menuitem", { name: "Cancel interview" }).click();
 			await calendar.cancelDialog.getByRole("textbox", { name: "Reason" }).fill(reason);
 			await calendar.cancelDialog.getByRole("button", { name: "Cancel interview" }).click();
-			await expect(calendar.undoButton).toBeVisible();
+			// Cancelling emails the candidate and updates the calendar, so a busy site can take longer than 10 s.
+			await expect(calendar.undoButton).toBeVisible({ timeout: scaleTimeout(60000) });
 		};
 
 		await test.step("Cancel, then Undo the cancel", async () => {

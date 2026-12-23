@@ -33,9 +33,7 @@ homeDescribe("HR Manager: Home search, menu, owner and permissions", (home) => {
 			const job = await hiring.createJob();
 			const applicant = await hiring.createApplicant({ job });
 			await home().goto();
-			await page.keyboard.press("Control+K");
-			const palette = page.getByRole("dialog", { name: "Search candidates and jobs" });
-			await expect(palette).toBeVisible();
+			const palette = await home().openSearch();
 			const box = palette.getByRole("textbox");
 			await box.fill(applicant.applicant_name);
 			await expect(
@@ -47,7 +45,7 @@ homeDescribe("HR Manager: Home search, menu, owner and permissions", (home) => {
 				.poll(() => new URL(page.url()).pathname)
 				.toMatch(new RegExp(`/candidates/${applicant.name}$`));
 
-			await page.keyboard.press("Control+K");
+			await home().openSearch();
 			await box.fill("zzzxqq");
 			await expect(palette.getByText('No candidates or jobs match "zzzxqq".')).toBeVisible();
 			await box.fill(job.job_title);

@@ -54,17 +54,22 @@ export class FlowCalendar {
 
 	/** Adds an interviewer by their full name through the "Add interviewer" picker. */
 	async addInterviewer(fullName) {
-		await this.schedulePanel.getByRole("button", { name: "Add interviewer" }).click();
-		await this.page.keyboard.type(fullName.split(" ").slice(-2).join(" "));
-		const option = this.page
-			.getByRole("option", { name: new RegExp(escapeRegExp(fullName)) })
-			.first();
-		await expect(option).toBeVisible();
-		// The keyboard, not a click: a toast can sit over the list and take the click.
-		await this.page.keyboard.press("Enter");
-		// The person shows in the panel before the next one is picked: a pick that starts while the
-		// panel is still redrawing is lost.
-		await expect(this.schedulePanel.getByText(fullName, { exact: true })).toBeVisible();
+		const added = this.schedulePanel.getByText(fullName, { exact: true });
+		// A pick that starts while the panel is still redrawing is lost, so the whole pick is made again
+		// until the person shows in the panel.
+		await expect(async () => {
+			if (await added.isVisible()) return;
+			await this.page.keyboard.press("Escape");
+			await this.schedulePanel.getByRole("button", { name: "Add interviewer" }).click();
+			await this.page.keyboard.type(fullName.split(" ").slice(-2).join(" "));
+			const option = this.page
+				.getByRole("option", { name: new RegExp(escapeRegExp(fullName)) })
+				.first();
+			await expect(option).toBeVisible({ timeout: 5000 });
+			// The keyboard, not a click: a toast can sit over the list and take the click.
+			await this.page.keyboard.press("Enter");
+			await expect(added).toBeVisible({ timeout: 5000 });
+		}).toPass({ timeout: 45000 });
 	}
 
 	/** The undo button of a toast. */

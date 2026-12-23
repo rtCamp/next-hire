@@ -31,14 +31,22 @@ export class FlowHome {
 
 	/** Pending feedback card: the row of a candidate (the link is under the row). */
 	pendingRow(candidateName) {
-		return this.page.getByRole("link", { name: `Open the evaluation of ${candidateName}` });
+		// The same link also sits in the Evaluations card of a held interview: read the Pending feedback card.
+		return this.page
+			.locator('[data-slot="chart-card"]')
+			.filter({ has: this.page.getByRole("heading", { name: /^Pending feedback/ }) })
+			.getByRole("link", { name: `Open the evaluation of ${candidateName}` });
 	}
 
 	/** Evaluations card: the row link of a candidate by its Job Applicant id. Its badge is the link's name. */
 	evaluationLink(applicantName) {
-		return this.page.locator(
-			`a[href^="/next-hire/candidates/${applicantName}?tab=evaluation"]`
-		);
+		// Older apps have one link per row, with the badge inside. Newer ones have the row link and, after it, a
+		// separate badge link: the last one is the badge in both.
+		return this.page
+			.locator('[data-slot="chart-card"]')
+			.filter({ has: this.page.getByRole("heading", { name: "Evaluations", exact: true }) })
+			.locator(`a[href^="/next-hire/candidates/${applicantName}?tab=evaluation"]`)
+			.last();
 	}
 
 	/** Jobs card row. */

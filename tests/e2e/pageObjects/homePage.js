@@ -65,6 +65,19 @@ export class HomePage {
 		return this.page.locator('[data-slot="chart-card"]').filter({ has: heading });
 	}
 
+	/**
+	 * Opens the search palette with Ctrl+K and returns it. A press made while the page is still
+	 * loading is lost, so it is pressed again until the palette shows.
+	 */
+	async openSearch() {
+		const palette = this.page.getByRole("dialog", { name: "Search candidates and jobs" });
+		await expect(async () => {
+			if (!(await palette.isVisible())) await this.page.keyboard.press("Control+K");
+			await expect(palette).toBeVisible({ timeout: 3000 });
+		}).toPass({ timeout: 30000 });
+		return palette;
+	}
+
 	/** Opens Home (with an optional query such as "?schedule=week") and waits until it has loaded. */
 	async goto(query = "") {
 		await this.#settleAfter(() => this.shell.goto(`/${query}`));

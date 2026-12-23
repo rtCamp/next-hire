@@ -98,7 +98,7 @@ export async function noStagesCase({ page, hiring, api }) {
 
 	const { dialog } = await openEditStages(page, job);
 	await dialog.selectAll.check();
-	await dialog.root.getByRole("button", { name: "Remove", exact: true }).click();
+	await dialog.root.getByRole("button", { name: /^Remove \d+ stages?$/ }).click();
 	await expect(dialog.empty).toBeVisible();
 	await expect(dialog.save).toBeDisabled();
 	expect((await api.getDocument("Job Opening", job.name)).custom_nh_stages).toHaveLength(4);

@@ -305,7 +305,7 @@ export async function teamEmailCase({ page, hiring, api }) {
 	const details = dialog.details(2);
 	await details.teamInput.fill(email);
 	await details.teamInput.press("Enter");
-	await expect(dialog.row(2)).toContainText(email);
+	await expect(details.member(email)).toBeVisible();
 	await saveStages(page, dialog);
 	await expect(dialog.dialog).toBeHidden();
 	expect((await stagesInDesk(api, job))[1].team).toBe(email);
@@ -313,10 +313,7 @@ export async function teamEmailCase({ page, hiring, api }) {
 
 	const reopened = await openEditStages(page, job);
 	await reopened.dialog.choose(2, "Edit details");
-	await reopened.dialog
-		.row(2)
-		.getByRole("button", { name: new RegExp(`Remove .*${email}`) })
-		.click();
+	await reopened.dialog.details(2).member(email).click();
 	await saveStages(page, reopened.dialog);
 	await expect(reopened.dialog.dialog).toBeHidden();
 	expect((await stagesInDesk(api, job))[1].team ?? null).toBeNull();

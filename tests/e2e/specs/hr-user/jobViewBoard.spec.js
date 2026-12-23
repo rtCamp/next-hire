@@ -73,15 +73,18 @@ test.describe("HR User: Job page board and list", () => {
 		await expect(page.getByRole("heading", { level: 1, name: job.job_title })).toBeVisible();
 		// The header counts the active people: Accepted and Rejected are left out.
 		await expect(page.getByText(`One job · ${active.length} active`)).toBeVisible();
-		const names = page
+		// One name per row: a newer app puts more links in a row (the name again, the job), the first one names it.
+		const rowsOfList = page
 			.getByRole("table")
 			.getByRole("row")
-			.filter({ has: page.getByRole("link") })
-			.locator("a");
-		await expect(names).toHaveCount(active.length);
-		const shown = await names.evaluateAll((links) =>
-			links.map((a) => a.getAttribute("aria-label") || a.textContent.trim())
+			.filter({ has: page.getByRole("link") });
+		await expect(rowsOfList).toHaveCount(rows.length);
+		const shown = await rowsOfList.evaluateAll((rows) =>
+			rows.map((row) => {
+				const a = row.querySelector("a");
+				return a.getAttribute("aria-label") || a.textContent.trim();
+			})
 		);
-		expect([...shown].sort()).toEqual([...active].sort());
+		expect([...shown].sort()).toEqual(rows.map((row) => row.applicant_name).sort());
 	});
 });

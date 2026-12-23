@@ -176,15 +176,15 @@ test.describe("HR Manager: Setup, open and edit a record", () => {
 	}) => {
 		const setup = pageOf(page, "pipeline-template");
 		const { name, stage } = await seedRecord(seed, "pipeline-template", "Stages");
-		// The template was made with one stage (checked in Desk), so the table has one stage row.
+		// The template was made with one stage (checked in Desk), so the list has one stage row.
 		const desk = await api.getDocument("Interview Pipeline Template", name);
 		expect(desk.stages.map((row) => row.stage)).toEqual([stage]);
 
 		await setup.openByLink(name);
-		const table = setup.dialog.root.getByRole("table", { name: "Stages" });
-		// The header row, then the one stage row the template was made with.
-		await expect(table.getByRole("row")).toHaveCount(2);
-		await expect(table.getByRole("button", { name: stage, exact: true })).toBeVisible();
+		const stages = setup.dialog.root.getByRole("list", { name: "Stages" });
+		// The one stage row the template was made with.
+		await expect(stages.locator("[data-stage-row]")).toHaveCount(1);
+		await expect(stages.getByText(stage, { exact: true })).toBeVisible();
 	});
 
 	test("SU-08: Email Template: each field appears once in the dialog (BS-01)", async ({

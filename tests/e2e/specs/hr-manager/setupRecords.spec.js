@@ -176,9 +176,9 @@ test.describe("HR Manager: Setup, create a record", () => {
 		await setup.dialog.closeButton.click();
 		await setup.goto(`?q=${encodeURIComponent(name)}`);
 		await setup.openRow(name);
-		const table = setup.dialog.root.getByRole("table", { name: "Stages" });
-		await expect(table.getByRole("row")).toHaveCount(2);
-		await expect(table.getByRole("button", { name: stage, exact: true })).toBeVisible();
+		const stages = setup.dialog.root.getByRole("list", { name: "Stages" });
+		await expect(stages.locator("[data-stage-row]")).toHaveCount(1);
+		await expect(stages.getByText(stage, { exact: true })).toBeVisible();
 	});
 
 	test("SU-17: Email Template: Subject and Response are required, then it is saved", async ({

@@ -50,7 +50,6 @@ export const boardMatchesDesk = async ({ page, hiring, api }) => {
 export const listSearchSort = async ({ page, hiring, api }) => {
 	const { job, people } = await seedRichJob(hiring);
 	const jobPage = new JobPage(page);
-	const settings = await siteSettings(api);
 	const statuses = await applicantStatuses(api);
 	const inOrder = (order) =>
 		api.getDocList("Job Applicant", [["job_title", "=", job.name]], {
@@ -58,25 +57,21 @@ export const listSearchSort = async ({ page, hiring, api }) => {
 			limit: 0,
 			orderBy: order,
 		});
-	const active = (rows) =>
-		rows
-			.filter((row) => !settings.closed.includes(row.status))
-			.map((row) => row.applicant_name);
+	// The list shows every status, Accepted and Rejected included, until a Status is picked.
+	const everyone = (rows) => rows.map((row) => row.applicant_name);
 
 	await jobPage.goto(job.name, { view: "list" });
 	await expect(jobPage.listRows.first()).toBeVisible();
-	const activeNames = active(await applicantsOf(api, job.name));
-	expect(sorted(await jobPage.listNames())).toEqual(sorted(activeNames));
-	await expect(jobPage.listFooter).toHaveText(`${activeNames.length} of ${activeNames.length}`);
+	const allNames = everyone(await applicantsOf(api, job.name));
+	expect(sorted(await jobPage.listNames())).toEqual(sorted(allNames));
+	await expect(jobPage.listFooter).toHaveText(`${allNames.length} of ${allNames.length}`);
 
-	// Status menu: Active first, then every status. Picking one keeps the view in the URL.
-	// Each option ends with its candidate count (Active counts the statuses not closed).
+	// Status menu: All first, then every status. Picking one keeps the view in the URL.
+	// Each option ends with its candidate count (All counts every status).
 	const counts = await statusCounts(api, job.name);
-	const activeCount = Object.entries(counts)
-		.filter(([status]) => !settings.closed.includes(status))
-		.reduce((sum, [, count]) => sum + count, 0);
+	const allCount = Object.values(counts).reduce((sum, count) => sum + count, 0);
 	expect(await jobPage.statusOptions()).toEqual([
-		{ label: "Active", count: activeCount },
+		{ label: "All", count: allCount },
 		...statuses.map((label) => ({ label, count: counts[label] ?? 0 })),
 	]);
 	await jobPage.chooseStatus("Open");
@@ -102,7 +97,7 @@ export const listSearchSort = async ({ page, hiring, api }) => {
 	// Sort by name, then flip the direction. `order` is in the URL only when flipped.
 	await jobPage.chooseSort("Applicant Name");
 	await expect(page).toHaveURL(urlHas({ sort: "name", view: "list" }));
-	const ascending = active(await inOrder("applicant_name asc, name asc"));
+	const ascending = everyone(await inOrder("applicant_name asc, name asc"));
 	await expect.poll(() => jobPage.listNames()).toEqual(ascending);
 	await jobPage.orderButton.click();
 	await expect(page).toHaveURL(urlHas({ sort: "name", order: "desc" }));
