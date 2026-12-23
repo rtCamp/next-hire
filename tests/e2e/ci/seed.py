@@ -297,9 +297,7 @@ def email_account():
 # candidate would see the salary. The statuses are the QA site's: it adds Waiting For Response and
 # Declined to the stock ones.
 SALARY_FIELDS = ("currency", "lower_range", "upper_range")
-APPLICANT_STATUSES = (
-	"Open\nWaiting For Response\nReplied\nShortlisted\nRejected\nHold\nDeclined\nAccepted"
-)
+APPLICANT_STATUSES = "Open\nWaiting For Response\nReplied\nShortlisted\nRejected\nHold\nDeclined\nAccepted"
 
 
 def applicant_fields():
