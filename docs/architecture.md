@@ -32,7 +32,7 @@ next_hire/
 ├── tasks/                # scheduled jobs
 ├── utils/                # shared logic: pipeline, resume, matching, ai, email, feedback, offer, ...
 │   ├── constants.py      # doctype names, routes, fixed values
-│   └── integrations/     # frappe_appointment, Google Calendar push and invite replies
+│   └── integrations/     # frappe_appointment, frappe_comment_xt, Google Calendar push and invite replies
 ├── next_hire/doctype/    # Next Hire's own doctypes
 ├── patches/              # data patches
 ├── custom_fields.json    # custom fields on Frappe, ERPNext and HRMS doctypes

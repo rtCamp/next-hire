@@ -13,7 +13,7 @@ Route `/candidates/:name`, where `name` is the Job Applicant name. One candidate
   - Interview: the schedule, each round's verdicts, and each feedback.
   - Evaluation: overall score, recommendation, agreement, skill grid, and who still owes feedback.
   - Assignment: the deadline and the links the candidate sent.
-  - Activity: status and stage changes, notes, emails, interviews, feedback and offers, by day. Notes support @mentions.
+  - Activity: status and stage changes, notes, emails, interviews, feedback and offers, by day. Notes support @mentions. With frappe_comment_xt installed, a note takes replies, nested up to 7 levels like the Desk timeline.
 - Below 1024px the panel sections move to a Profile tab.
 
 ## Endpoints
@@ -29,7 +29,7 @@ In `next_hire.api.candidate`, unless named.
 - `POST set_stage(name, stage, send_emails)`: move to a stage.
 - `POST send_stage_emails_now(applicant, stage)`: send the stage emails after a move.
 - `POST set_owner(name, user)`: make `user` the only open assignment.
-- `POST update_note`, `delete_note`: edit or delete a note.
+- `POST update_note`, `delete_note`: edit or delete a note or reply. Deleting a note also deletes its replies.
 - `GET get_email_options`, `search_email_addresses`, `render_email_template`: the Send email dialog.
 - `GET get_offer_defaults(name)`: the values a new Job Offer starts with.
 - `POST refresh_resume(name)`, `GET get_resume_reading(name)`: read the resume again, and poll until it ends.
@@ -37,7 +37,7 @@ In `next_hire.api.candidate`, unless named.
 - `next_hire.api.candidates.get_rejection_options` and `reject`: the Reject dialog.
 - `next_hire.api.field_layout` (`get_field_layout`, `save_field_layout`, `reset_field_layout`): the user's panel sections.
 - `next_hire.api.evaluation`: the Evaluate modal and form setup (see below).
-- Field edits use `frappe.client.set_value`. Notes use `frappe.desk.form.utils.add_comment`. A mention's email and notification open `?tab=activity&activity=notes&note=<comment>`, and the Activity tab scrolls to that note, which blinks with a blue border and goes back to normal after 2.5 seconds. Emails send through `frappe.core.doctype.communication.email.make`.
+- Field edits use `frappe.client.set_value`. Notes and replies use `frappe.desk.form.utils.add_comment`; a reply sends `custom_reply_to`, which frappe_comment_xt's override saves and uses to notify the thread. Its "replied in thread" notification also opens the reply (`#comment-<name>` in its Desk link, read by `set_page_link`). A mention's email and notification, and a note's Copy link, open `?tab=activity&activity=notes&note=<comment>`, and the Activity tab scrolls to that note, which blinks with a blue border and goes back to normal after 2.5 seconds. Emails send through `frappe.core.doctype.communication.email.make`.
 
 ## Stage move
 
@@ -92,4 +92,5 @@ flowchart LR
 - Feedback is read through `frappe.get_list`, so an interviewer sees only their own.
 - Email bodies show in a sandboxed frame. Note and email HTML is sanitized on the server.
 - A tagged user gets a Mention notification but no access to the candidate.
+- With frappe_comment_xt, `get_activity` leaves out notes and replies the user may not see (`custom_visibility`). A reply under a hidden note is hidden too.
 - Interview status changes need write on the draft interview, and the user must be a System Manager, have the hiring manager role of Next Hire Settings, be the candidate's owner or a hiring manager of the job.
