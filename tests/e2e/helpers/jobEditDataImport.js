@@ -67,7 +67,7 @@ export async function importCase({ page, hiring, api, seed }) {
 	await expect(dialog.currentStep).toHaveText(/Review/);
 	await expect(dialog.tile("Ready to add")).toHaveText("1");
 	await expect(dialog.tile("Duplicates, skipped")).toHaveText("1");
-	await expect(dialog.tile("Missing email")).toHaveText("1");
+	await expect(dialog.tile("No valid email")).toHaveText("1");
 	const answered = addingAnswered(page);
 	await dialog.importButton.click();
 	expect((await (await answered).json()).message.added).toHaveLength(1);
@@ -167,7 +167,7 @@ export async function templateCase({ page, hiring }) {
 	await dialog.cont.click();
 	await expect(dialog.tile("Ready to add")).toHaveText("2");
 	await expect(dialog.tile("Duplicates, skipped")).toHaveText("0");
-	await expect(dialog.tile("Missing email")).toHaveText("0");
+	await expect(dialog.tile("No valid email")).toHaveText("0");
 }
 
 /** More than 500 rows is refused with a message that names the limit, and the dialog stays on the upload step. */

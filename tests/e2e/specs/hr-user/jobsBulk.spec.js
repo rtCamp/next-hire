@@ -45,6 +45,8 @@ test.describe("HR User: Jobs bulk Close and Open", () => {
 		expect((await closed.json()).message).toEqual({
 			changed: expect.arrayContaining(names),
 			failed: [],
+			// The dates of each closed job, which Undo sends back.
+			dates: Object.fromEntries(names.map((name) => [name, expect.any(Object)])),
 		});
 		await expect
 			.poll(() => statusOf(api, names))
@@ -87,7 +89,7 @@ test.describe("HR User: Jobs bulk Close and Open", () => {
 		await jobs.tick(`${term} One`);
 		const answer = await jobs.bulk("Open");
 		// A job already in the state is not counted, so Open on an open job changes nothing.
-		expect((await answer.json()).message).toEqual({ changed: [], failed: [] });
+		expect((await answer.json()).message).toEqual({ changed: [], failed: [], dates: {} });
 		expect((await statusOf(api, [one.name]))[one.name]).toBe("Open");
 	});
 

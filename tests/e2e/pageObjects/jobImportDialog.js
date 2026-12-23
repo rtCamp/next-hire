@@ -35,7 +35,7 @@ export class ImportDialog {
 		);
 	}
 
-	/** One of the three review tiles ("Ready to add", "Duplicates, skipped", "Missing email"). */
+	/** One of the three review tiles ("Ready to add", "Duplicates, skipped", "No valid email"). */
 	tile(label) {
 		return this.root.locator("dt", { hasText: label }).locator("xpath=following-sibling::dd");
 	}
