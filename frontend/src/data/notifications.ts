@@ -37,6 +37,8 @@ export type AppNotification = {
   quote: string | null;
   /** The Next Hire page of the record (`/next-hire/...`), or null. */
   path: string | null;
+  /** A frappe_comment_xt "replied in thread" notice (type Mention). */
+  reply: boolean;
 };
 
 export type Notifications = {

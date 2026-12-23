@@ -3,7 +3,7 @@ Notification Log gives no write permission.
 """
 
 from html import unescape
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import frappe
 from frappe.utils import cint, strip_html
@@ -78,6 +78,7 @@ def get_notifications(tab: str = "all", limit: int = 20, offset: int = 0) -> dic
 				"quote": _quote(row.email_content) if row.type == NOTIFICATION_MENTION else None,
 				"path": page_path(row.document_type, row.document_name, row.type, _note(row))
 				or _app_path(row.link),
+				"reply": _is_reply(row),
 			}
 			for row in rows
 		],
@@ -112,7 +113,17 @@ def mark_read(names: str | list | None = None, read: int = 1) -> int:
 
 
 def _note(row) -> str | None:
-	return row.source_name if row.source_doctype == COMMENT else None
+	return row.source_name if row.source_doctype == COMMENT else _link_note(row.link)
+
+
+def _link_note(link: str | None) -> str | None:
+	"""The `note` in a Next Hire link: frappe_comment_xt's thread notices have no source comment."""
+	return parse_qs(urlsplit(link or "").query).get("note", [None])[0]
+
+
+def _is_reply(row) -> bool:
+	"""A frappe_comment_xt "replied in thread" notice: a Mention linked to a note, without a source."""
+	return row.type == NOTIFICATION_MENTION and row.source_doctype != COMMENT and bool(_link_note(row.link))
 
 
 def _app_path(link: str | None) -> str | None:
