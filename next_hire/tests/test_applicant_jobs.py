@@ -42,9 +42,9 @@ class TestApplicantJobs(IntegrationTestCase):
 		process_and_skip.__name__ = "process_applicant"
 		with (
 			patch("next_hire.utils.pipeline.send_stage_emails", emails),
-			patch("next_hire.utils.resume.process_applicant", process_and_skip),
-			patch("next_hire.utils.resume.enqueue_ai") as enqueue_ai,
-			patch("next_hire.utils.resume.done_reading", done_reading or MagicMock()),
+			patch("next_hire.utils.applicant_match.process_applicant", process_and_skip),
+			patch("next_hire.utils.applicant_match.enqueue_ai") as enqueue_ai,
+			patch("next_hire.utils.applicant_match.done_reading", done_reading or MagicMock()),
 		):
 			applicant_jobs.run_steps("JA-TEST", steps)
 		return enqueue_ai
@@ -67,16 +67,16 @@ class TestApplicantJobs(IntegrationTestCase):
 		done.assert_not_called()
 
 	def test_the_reading_mark_round_trips(self):
-		from next_hire.utils import resume
+		from next_hire.utils import applicant_match
 
-		frappe.cache.set_value(resume._reading_key("JA-TEST"), "mark", expires_in_sec=60)
-		self.assertTrue(resume.is_reading("JA-TEST"))
+		frappe.cache.set_value(applicant_match._reading_key("JA-TEST"), "mark", expires_in_sec=60)
+		self.assertTrue(applicant_match.is_reading("JA-TEST"))
 		# An automatic job, or one of an older Read resume again, leaves the mark.
-		resume.done_reading("JA-TEST", None)
-		resume.done_reading("JA-TEST", "older")
-		self.assertTrue(resume.is_reading("JA-TEST"))
-		resume.done_reading("JA-TEST", "mark")
-		self.assertFalse(resume.is_reading("JA-TEST"))
+		applicant_match.done_reading("JA-TEST", None)
+		applicant_match.done_reading("JA-TEST", "older")
+		self.assertTrue(applicant_match.is_reading("JA-TEST"))
+		applicant_match.done_reading("JA-TEST", "mark")
+		self.assertFalse(applicant_match.is_reading("JA-TEST"))
 
 	def test_read_resume_again_passes_its_mark_to_the_job(self):
 		after_commit, after_rollback = CallbackManager(), CallbackManager()
@@ -126,11 +126,11 @@ class TestApplicantJobs(IntegrationTestCase):
 		enqueue_ai.assert_called_once_with("JA-TEST", force_ai=False, reading=None)
 
 	def test_a_forced_ai_job_is_not_merged_with_an_automatic_one(self):
-		from next_hire.utils import resume
+		from next_hire.utils import applicant_match
 
-		with patch("next_hire.utils.resume.frappe.enqueue") as enqueue:
-			resume.enqueue_ai("JA-TEST")
-			resume.enqueue_ai("JA-TEST", force_ai=True)
+		with patch("next_hire.utils.applicant_match.frappe.enqueue") as enqueue:
+			applicant_match.enqueue_ai("JA-TEST")
+			applicant_match.enqueue_ai("JA-TEST", force_ai=True)
 		ids = [item.kwargs["job_id"] for item in enqueue.call_args_list]
 		self.assertEqual(ids, ["next_hire:ai:JA-TEST", "next_hire:ai:forced:JA-TEST"])
 		self.assertEqual([item.kwargs["force_ai"] for item in enqueue.call_args_list], [False, True])

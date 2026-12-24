@@ -2,8 +2,7 @@ import frappe
 from frappe.permissions import add_user_permission
 from frappe.tests import IntegrationTestCase, set_user
 
-from next_hire.tests.test_boot import make_user
-from next_hire.tests.utils import make_applicant
+from next_hire.tests.utils import make_applicant, make_user
 from next_hire.utils.constants import JOB_APPLICANT, STAGE_LOG
 
 

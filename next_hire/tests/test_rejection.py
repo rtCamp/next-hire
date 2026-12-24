@@ -94,3 +94,39 @@ class TestRejectFlow(IntegrationTestCase):
 		options = candidates.get_rejection_options(self.applicant, self.reason)
 		self.assertTrue(options["can_email"])
 		self.assertEqual(options["email"]["reason"], self.reason)
+
+	def test_no_email_account_refuses_before_the_rejection(self):
+		with (
+			patch("next_hire.api.candidates.can_send_email", return_value=False),
+			patch("next_hire.api.candidates.send_template") as send,
+		):
+			result = candidates.reject([self.applicant], self.reason, 1)
+		send.assert_not_called()
+		self.assertEqual([row["name"] for row in result["failed"]], [self.applicant])
+		self.assertEqual(frappe.db.get_value("Job Applicant", self.applicant, "status"), "Open")
+
+	def test_preview_leaves_out_fields_the_user_cannot_read(self):
+		template = frappe.get_doc(
+			{
+				"doctype": EMAIL_TEMPLATE,
+				"name": "nh-test-reject-name",
+				"subject": "Update",
+				"response": "Hi {{ applicant_name }}",
+			}
+		).insert(ignore_permissions=True, ignore_if_duplicate=True)
+		reason = frappe.get_doc(
+			{"doctype": REJECTION_REASON, "reason": "nh-test-reason-name", "email_template": template.name}
+		).insert(ignore_permissions=True, ignore_if_duplicate=True)
+		with patch("next_hire.utils.field_layout.unreadable_fields", return_value={"applicant_name"}):
+			options = candidates.get_rejection_options(self.applicant, reason.name)
+		self.assertNotIn("Test Candidate", options["email"]["message"])
+
+	def test_a_failed_bulk_move_undoes_its_writes(self):
+		def save(doc, *args, **kwargs):
+			frappe.db.set_value("Job Applicant", doc.name, "custom_nh_current_title", "Half done")
+			raise frappe.ValidationError("A hook failed")
+
+		with patch("frappe.model.document.Document.save", save):
+			result = candidates.bulk_update([self.applicant], "custom_nh_stage", "nh-any-stage")
+		self.assertEqual([row["name"] for row in result["failed"]], [self.applicant])
+		self.assertFalse(frappe.db.get_value("Job Applicant", self.applicant, "custom_nh_current_title"))

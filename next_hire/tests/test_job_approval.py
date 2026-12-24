@@ -334,9 +334,7 @@ class TestAuditTrail(IntegrationTestCase):
 		self.assertEqual([entry["title"] for entry in history], ["Opened", "Self-approved", "Requested"])
 
 	def test_a_row_is_added_to_the_jobs_trail(self):
-		job = frappe.db.get_value(JOB_OPENING, {}, ["name", "owner"], as_dict=True)
-		if not job:
-			self.skipTest("No Job Opening on this site")
+		job = frappe.db.get_value(JOB_OPENING, make_job(), ["name", "owner"], as_dict=True)
 		job_approval._add_row(job.name, job_approval.EVENT_REMINDED)
 		job_approval._add_row(job.name, job_approval.EVENT_STILL_NEEDED)
 		state = job_approval._state(job)
@@ -346,9 +344,7 @@ class TestAuditTrail(IntegrationTestCase):
 
 class TestSaveLog(IntegrationTestCase):
 	def test_the_events_of_a_save_are_written_after_it(self):
-		job = frappe.db.get_value(JOB_OPENING, {}, ["name", "owner"], as_dict=True)
-		if not job:
-			self.skipTest("No Job Opening on this site")
+		job = frappe.db.get_value(JOB_OPENING, make_job(), ["name", "owner"], as_dict=True)
 		doc = frappe.get_doc(JOB_OPENING, job.name)
 		job_approval._log(doc, job_approval.EVENT_CLOSED, "Filled")
 		job_approval.save_log(doc)
@@ -356,9 +352,7 @@ class TestSaveLog(IntegrationTestCase):
 		self.assertEqual(doc.flags.approval_rows, [])
 
 	def test_a_job_is_deleted_with_its_trail(self):
-		job = frappe.db.get_value(JOB_OPENING, {}, "name")
-		if not job:
-			self.skipTest("No Job Opening on this site")
+		job = make_job()
 		job_approval._add_row(job, job_approval.EVENT_STILL_NEEDED)
 		job_approval.delete_log(frappe._dict(name=job))
 		self.assertFalse(frappe.db.exists(JOB_APPROVAL_LOG, {"job": job}))
@@ -368,9 +362,7 @@ class TestActivity(IntegrationTestCase):
 	def test_the_activity_lists_approval_events_edits_and_the_creation(self):
 		from next_hire.api.jobs import get_job_activity
 
-		job = frappe.db.get_value(JOB_OPENING, {}, "name")
-		if not job:
-			self.skipTest("No Job Opening on this site")
+		job = make_job()
 		job_approval._add_row(job, job_approval.EVENT_STILL_NEEDED)
 		kinds = {item["kind"] for item in get_job_activity(job)["items"]}
 		self.assertTrue({"approval", "created"} <= kinds)
@@ -463,9 +455,7 @@ class TestActivity(IntegrationTestCase):
 	def test_without_track_changes_only_approval_events_and_the_creation_show(self):
 		from next_hire.api.jobs import get_job_activity
 
-		job = frappe.db.get_value(JOB_OPENING, {}, "name")
-		if not job:
-			self.skipTest("No Job Opening on this site")
+		job = make_job()
 		with patch.object(frappe.get_meta(JOB_OPENING), "track_changes", 0):
 			activity = get_job_activity(job)
 		self.assertFalse(activity["tracks_changes"])

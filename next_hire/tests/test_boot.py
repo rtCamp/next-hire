@@ -4,19 +4,9 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase, set_user
 
+from next_hire.tests.utils import make_user
 from next_hire.utils.constants import APP_DOCTYPES, GUEST, INTERVIEW, LOGIN_ROUTE, REDIRECT_STATUS, USER
 from next_hire.www.next_hire import get_boot, get_context, get_context_for_dev, has_app_access
-
-
-def make_user(email: str, roles: list[str]) -> str:
-	if not frappe.db.exists(USER, email):
-		frappe.get_doc(
-			{"doctype": USER, "email": email, "first_name": email.split("@")[0], "send_welcome_email": 0}
-		).insert(ignore_permissions=True)
-	user = frappe.get_doc(USER, email)
-	user.set("roles", [])
-	user.add_roles(*roles)
-	return email
 
 
 def permitted(user: str, ptype: str) -> set[str]:
@@ -79,9 +69,12 @@ class TestPageEntry(IntegrationTestCase):
 		patcher.start()
 		self.addCleanup(patcher.stop)
 
-	def page_request(self):
+	def page_request(self, query: bytes = b""):
 		return patch.object(
-			frappe.local, "request", SimpleNamespace(path="/next-hire/dashboard"), create=True
+			frappe.local,
+			"request",
+			SimpleNamespace(path="/next-hire/dashboard", query_string=query),
+			create=True,
 		)
 
 	def test_guest_is_redirected_to_login(self):
@@ -90,6 +83,26 @@ class TestPageEntry(IntegrationTestCase):
 		self.assertEqual(raised.exception.http_status_code, REDIRECT_STATUS)
 		self.assertEqual(
 			frappe.local.flags.redirect_location, f"{LOGIN_ROUTE}?redirect-to=/next-hire/dashboard"
+		)
+
+	def test_guest_keeps_the_filters_of_a_shared_link_after_login(self):
+		with (
+			set_user(GUEST),
+			self.page_request(b"status=Open&job=JOB-1"),
+			self.assertRaises(frappe.Redirect),
+		):
+			get_context(frappe._dict())
+		self.assertEqual(
+			frappe.local.flags.redirect_location,
+			f"{LOGIN_ROUTE}?redirect-to=/next-hire/dashboard%3Fstatus%3DOpen%26job%3DJOB-1",
+		)
+
+	def test_a_query_string_that_is_not_utf_8_still_redirects(self):
+		with set_user(GUEST), self.page_request(b"q=\xff"), self.assertRaises(frappe.Redirect):
+			get_context(frappe._dict())
+		self.assertEqual(
+			frappe.local.flags.redirect_location,
+			f"{LOGIN_ROUTE}?redirect-to=/next-hire/dashboard%3Fq%3D%EF%BF%BD",
 		)
 
 	def test_page_denies_user_without_app_access(self):
