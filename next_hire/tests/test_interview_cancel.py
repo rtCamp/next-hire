@@ -5,7 +5,8 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import getdate
 
-from next_hire.tests.test_feedback import make_interview, make_user
+from next_hire.tests.test_feedback import make_interview
+from next_hire.tests.utils import make_user
 from next_hire.utils import interviews
 from next_hire.utils.constants import (
 	INTERVIEW,
@@ -95,9 +96,23 @@ class TestCancelOnRejection(IntegrationTestCase):
 		doc = applicant(JOB_APPLICANT_REJECTED)
 		interview = frappe.get_doc(INTERVIEW, self.interview(doc, self.tomorrow, interview_type="Tech <b>"))
 		with patch("frappe.sendmail") as sendmail:
-			interviews._email_panel(interview, "Nh Test")
+			interviews._email_panel(interview, "Cancelled: {0}", "{0} with {1} on {2}", "Nh Test")
 		kwargs = sendmail.call_args.kwargs
 		self.assertEqual(kwargs["recipients"], [ALICE])
+		self.assertEqual(kwargs["subject"], "Cancelled: Tech <b>")
 		self.assertIn("Nh Test", kwargs["message"])
 		self.assertIn("Tech &lt;b&gt;", kwargs["message"])
 		self.assertEqual(kwargs["reference_name"], interview.name)
+
+	def test_undo_email_says_the_interview_is_back_on(self):
+		doc = applicant(JOB_APPLICANT_REJECTED)
+		interview = frappe.get_doc(INTERVIEW, self.interview(doc, self.tomorrow))
+		past = frappe.get_doc(INTERVIEW, self.interview(doc, self.yesterday))
+		with (
+			patch("next_hire.utils.interviews.can_send_email", return_value=True),
+			patch("frappe.sendmail") as sendmail,
+		):
+			interviews.email_restored(interview)
+			interviews.email_restored(past)
+		sendmail.assert_called_once()
+		self.assertIn("back on", sendmail.call_args.kwargs["message"])

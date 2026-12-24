@@ -66,13 +66,10 @@ DEFAULT_TEMPLATES = {
 def email_candidate(doc, kind: str, event=None, note: str | None = None, slot=None) -> str | None:
 	"""Email the candidate about their interview, with an .ics. `slot` is the time when it is not
 	the interview's own. None without an address."""
-	applicant = frappe.db.get_value(
-		JOB_APPLICANT, doc.job_applicant, ["applicant_name", "email_id"], as_dict=True
-	)
-	if not applicant or not applicant.email_id:
+	candidate = _candidate(doc)
+	if not candidate:
 		return None
-	round_ = round_of(doc, interview_rounds([doc])) or doc.interview_type
-	job = frappe.db.get_value(JOB_OPENING, doc.job_opening, "job_title") if doc.job_opening else None
+	applicant, round_, job = candidate
 	link = meeting_link(event)
 	slot = slot or (doc.scheduled_on, doc.from_time, doc.to_time)
 	status = {
@@ -110,8 +107,17 @@ def email_replaced(doc, starts_on, ends_on) -> str | None:
 
 def email_booking_link(doc, link: str) -> str | None:
 	"""Email the candidate the round's booking link again. The caller checks permission."""
-	if not _is_web_link(link):
+	if not is_web_link(link):
 		frappe.throw(_("The booking link must start with http:// or https://"))
+	candidate = _candidate(doc)
+	if not candidate:
+		return None
+	applicant, round_, job = candidate
+	context = _values(link=link, name=applicant.applicant_name, round=round_, job=job)
+	return _send(BOOKING_LINK_TEMPLATE_FIELD, context, applicant.email_id, doc.job_applicant)
+
+
+def _candidate(doc) -> tuple | None:
 	applicant = frappe.db.get_value(
 		JOB_APPLICANT, doc.job_applicant, ["applicant_name", "email_id"], as_dict=True
 	)
@@ -119,8 +125,7 @@ def email_booking_link(doc, link: str) -> str | None:
 		return None
 	round_ = round_of(doc, interview_rounds([doc])) or doc.interview_type
 	job = frappe.db.get_value(JOB_OPENING, doc.job_opening, "job_title") if doc.job_opening else None
-	context = _values(link=link, name=applicant.applicant_name, round=round_, job=job)
-	return _send(BOOKING_LINK_TEMPLATE_FIELD, context, applicant.email_id, doc.job_applicant)
+	return applicant, round_, job
 
 
 def template_of(field: str) -> str | None:
@@ -155,7 +160,7 @@ def _values(link: str | None = None, **values) -> dict:
 	for key, value in values.items():
 		out[key] = escape_html(value) if value else value
 		out[f"{key}_text"] = " ".join(str(value).split()) if value else value
-	out["link"] = escape_html(link) if _is_web_link(link) else None
+	out["link"] = escape_html(link) if is_web_link(link) else None
 	return out
 
 
@@ -165,7 +170,7 @@ def default_template(field: str) -> dict:
 	return {"name": name, "subject": subject, "use_html": 1, "response_html": body}
 
 
-def _is_web_link(link: str | None) -> bool:
+def is_web_link(link: str | None) -> bool:
 	return bool(link) and link.strip().lower().startswith(("http://", "https://"))
 
 
@@ -179,7 +184,7 @@ def meeting_link(event) -> str | None:
 	)
 	zoom = event.get("custom_meet_link")
 	location = values.location or ""
-	return values.google_meet_link or zoom or (location if _is_web_link(location) else None)
+	return values.google_meet_link or zoom or (location if is_web_link(location) else None)
 
 
 def calendar_file(doc, round_: str, job: str | None, link: str | None, slot, cancelled: bool = False) -> str:

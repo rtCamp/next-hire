@@ -8,7 +8,7 @@ import SlotPicker from "./SlotPicker.vue";
 import { longDate, siteToday, timeRange, weekdayDate } from "../../../data/format";
 import { showError } from "../../../data/notify";
 import { personOf, type Person } from "../../../data/people";
-import { minutes } from "../utils/dates";
+import { eventState, minutes } from "../utils/dates";
 import { clock, workingDays } from "../utils/slots";
 import {
 	meetingProblem,
@@ -45,6 +45,12 @@ const notify = ref(true);
 const note = ref("");
 /** Who is busy at the picked time, by name (from the time picker). */
 const clash = ref<string[]>([]);
+/** The start of an interview under way, which may stay so its end or panel can change. */
+const ownStart = computed(() =>
+	eventState(props.event) === "now" && props.event.from_time
+		? { day: props.event.date, start: minutes(props.event.from_time) }
+		: null
+);
 
 // Each opening starts from the interview as it is now.
 watch(
@@ -55,7 +61,7 @@ watch(
 		// A past interview moves to a day from today on.
 		const firstDay = workingDays(siteToday(), 1)[0];
 		day.value = event.date < firstDay ? firstDay : event.date;
-		start.value = null;
+		start.value = ownStart.value?.start ?? null;
 		duration.value =
 			event.from_time && event.to_time
 				? Math.max(minutes(event.to_time) - minutes(event.from_time), 15)
@@ -200,6 +206,7 @@ async function save() {
 					:applicant="event.job_applicant"
 					:applicant-name="event.applicant_name"
 					:exclude="event.name"
+					:own-start="ownStart"
 				/>
 
 				<PanelTimeline

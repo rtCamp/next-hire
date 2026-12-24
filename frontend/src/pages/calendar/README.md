@@ -18,7 +18,7 @@ All in `next_hire.api.calendar`, unless named.
 
 - `GET get_events(from_date, to_date)`: interviews in a range, at most 42 days and 500 interviews.
 - `GET get_actions`: Needs your action, at most 50 per list.
-- `GET get_schedule_options(applicant)`: the job's stages with an Interview Type, and each undecided Interview and panel.
+- `GET get_schedule_options(applicant)`: the job's stages with an Interview Type, and each undecided Interview and panel. Needs write on Interview and on the Job Applicant, like `schedule_interview`.
 - `GET get_schedule_hours`: office hours and slot step from Next Hire Settings.
 - `GET get_busy(users, from_date, to_date, applicant, exclude)`: busy times, at most 14 days and 12 people.
 - `GET get_match_scores`: match scores for the candidate picker.
@@ -65,6 +65,8 @@ flowchart TD
 - Reads check read on Interview through `frappe.get_list`. A user without an HR role sees only the interviews they are on (`interview_scope` in `next_hire.utils`).
 - Changes need write on the Interview. A user without an HR role must also be on its panel (`check_interview_change`, `check_on_panel`).
 - Only Pending or Under Review interviews can be rescheduled or cancelled. Cancel runs `cancel` in `next_hire.utils.interviews`, which a rejection also runs.
+- A start that has passed is refused, except the interview's own start: an interview under way can get a later end or a new panel.
+- Cancel and its Undo email the panel. Undo does not when Google sends the panel a new invite.
 - `get_busy` reads only times, so it skips the permissions of other people's interviews and Events.
 - The candidate's email shows only to users with the email permission on Job Applicant.
 - A pull from Google does not send an unchanged Event back (`next_hire.utils.integrations.calendar_push`), so nobody gets a second email.

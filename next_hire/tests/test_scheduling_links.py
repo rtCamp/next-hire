@@ -37,12 +37,18 @@ class TestSchedulingLinks(IntegrationTestCase):
 		link = "https://example.com/schedule/gr/demo"
 		self.assertIsNone(calendar.candidate_booking_link("nh-int", None))
 		with patch.object(frappe, "get_hooks", return_value=[]):
-			self.assertEqual(calendar.candidate_booking_link("nh-int", link), link)
+			self.assertTrue(
+				calendar.candidate_booking_link("nh-int", link).startswith(f"{link}?interview_token=")
+			)
 		with (
 			patch.object(frappe, "get_hooks", return_value=["my_app.booking_link"]),
 			patch.object(frappe, "get_attr", return_value=lambda interview, url: f"{url}?t={interview}"),
 		):
-			self.assertEqual(calendar.candidate_booking_link("nh-int", link), f"{link}?t=nh-int")
+			self.assertTrue(
+				calendar.candidate_booking_link("nh-int", link).startswith(
+					f"{link}?t=nh-int&interview_token="
+				)
+			)
 
 	def test_email_values_are_escaped_for_the_body_only(self):
 		values = interview_email._values(

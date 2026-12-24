@@ -14,8 +14,10 @@ import { useCalendarCall, type Busy } from "../utils/api";
 import {
 	DURATIONS,
 	STRIP_DAYS,
+	PASSED_TEXT,
 	clock,
 	freeCount,
+	hasPassed,
 	slotsFor,
 	useScheduleHours,
 	workingDays,
@@ -33,8 +35,10 @@ const props = withDefaults(
 		/** The interview being moved, left out of everyone's busy times. */
 		exclude?: string | null;
 		variant?: "panel" | "modal";
+		/** The moved interview's own start, which may have passed when it is under way. */
+		ownStart?: { day: string; start: number } | null;
 	}>(),
-	{ applicant: null, applicantName: null, exclude: null, variant: "panel" }
+	{ applicant: null, applicantName: null, exclude: null, variant: "panel", ownStart: null }
 );
 const day = defineModel<string>("day", { required: true });
 /** Minutes from midnight, or null before a time is picked. */
@@ -180,6 +184,12 @@ const durationMenu = computed(() =>
 		icon: minutes === duration.value ? "lucide-check" : undefined,
 		onClick: () => (duration.value = minutes),
 	}))
+);
+const passed = computed(
+	() =>
+		start.value != null &&
+		!(props.ownStart?.day === day.value && props.ownStart.start === start.value) &&
+		hasPassed(day.value, start.value)
 );
 /** The picked day and time, as the New event board shows it above the strip. */
 const whenText = computed(() =>
@@ -384,8 +394,12 @@ const durationText = computed({
 
 		<div class="flex flex-col gap-0.5 rounded-3 bg-surface-gray-1 px-2.5 py-2">
 			<span class="text-base font-medium text-ink-gray-9">{{ whenText }}</span>
+			<span v-if="passed" class="flex items-center gap-1 text-xs text-ink-red-7">
+				<span class="lucide-circle-alert size-3 shrink-0" aria-hidden="true" />
+				{{ PASSED_TEXT }}
+			</span>
 			<span
-				v-if="start != null"
+				v-else-if="start != null"
 				class="flex items-center gap-1 text-xs"
 				:class="clash.length ? 'text-ink-amber-8' : 'text-ink-green-7'"
 			>
