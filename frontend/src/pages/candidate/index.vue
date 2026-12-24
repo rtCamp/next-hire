@@ -31,7 +31,7 @@ import RejectDialog from "../../components/candidates/RejectDialog.vue";
 import DeleteDialog from "../../components/DeleteDialog.vue";
 import { DocType, JobApplicantStatus } from "../../constants";
 import { setApplicantStage, setApplicantStatus } from "../../data/applicant";
-import { canDelete, canWrite } from "../../data/boot";
+import { canDelete, canRead, canWrite } from "../../data/boot";
 import {
 	CANDIDATE_DELETE_NOTE,
 	candidateRoute,
@@ -332,7 +332,7 @@ const breadcrumbs = computed(() => {
 	const fromJob =
 		back?.to.name === "Job" && back.to.params.name === data?.job?.name ? back.path : null;
 	const items: { label: string; route: string | object }[] =
-		data?.job && back?.to.name !== "Candidates"
+		data?.job && back?.to.name !== "Candidates" && canRead(DocType.JOB_OPENING)
 			? [
 					{ label: "Jobs", route: { name: "Jobs" } },
 					{ label: data.job.title, route: fromJob ?? jobRoute(data.job.name) },
@@ -350,7 +350,9 @@ const breadcrumbs = computed(() => {
 	return items;
 });
 
-const canSchedule = canWrite(DocType.INTERVIEW);
+const canSchedule = computed(
+	() => canWrite(DocType.INTERVIEW) && Boolean(candidate.data?.can_write)
+);
 const scheduleTo = computed(() => scheduleRoute(name.value));
 async function copyProfileLink() {
 	// The profile itself, without the open tab.
@@ -387,7 +389,7 @@ const headerActions = computed(() => {
 		...(candidate.data.can_email && candidate.data.email_id
 			? [{ label: "Send email", icon: "lucide-mail", onClick: () => compose() }]
 			: []),
-		...(canSchedule
+		...(canSchedule.value
 			? [
 					{
 						label: "Schedule interview",
@@ -520,7 +522,7 @@ const interviewCount = computed(() => interviews.data?.interviews?.length ?? nul
 				@click="compose()"
 			/>
 			<Button
-				v-if="!isNarrow && canSchedule && candidate.data"
+				v-if="!isNarrow && canSchedule"
 				icon-left="lucide-calendar-plus"
 				label="Schedule interview"
 				:route="scheduleTo"
@@ -647,6 +649,7 @@ const interviewCount = computed(() => interviews.data?.interviews?.length ?? nul
 							:candidate-name="candidate.data.applicant_name"
 							:interviews="interviews.data"
 							:loading="interviews.pending"
+							:can-schedule="canSchedule"
 							@evaluate="evaluate"
 						/>
 					</TabPanel>

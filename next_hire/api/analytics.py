@@ -9,21 +9,23 @@ from statistics import median
 
 import frappe
 from frappe import _
-from frappe.query_builder import Criterion
 from frappe.query_builder.functions import Max
-from frappe.utils import cint, flt, getdate, now_datetime, today
+from frappe.utils import cint, create_batch, flt, getdate, now_datetime, today
 from frappe.utils.caching import redis_cache
 
-from next_hire.api.dashboard import _source_key
+from next_hire.api.dashboard import IN_FILTER_CHUNK, _source_key
 from next_hire.api.jobs import hiring_managers
 from next_hire.next_hire.doctype.recruitment_funnel.recruitment_funnel import funnel_steps
 from next_hire.utils import (
 	COUNT,
+	STAGES_FIELD,
 	SUBMITTED,
 	Period,
 	as_list,
 	opened_on,
 	overdue_criterion,
+	posted_on,
+	requires_hr_staff,
 	requires_read,
 	user_info,
 )
@@ -51,8 +53,6 @@ from next_hire.utils.pipeline import ordered_stages
 from next_hire.utils.settings import closed_statuses
 
 CACHE_SECONDS = 10 * 60
-# Names per `in` filter, so a large cohort stays a reasonable query.
-CHUNK = 1000
 # A job whose candidates have not moved for this many days is Stalled.
 STALLED_DAYS = 14
 SOURCE_WEEKS = 12
@@ -62,6 +62,9 @@ TOP_SOURCES = 5
 # A source needs this many applicants for "best hire rate", so one lucky hire does not win.
 MIN_SOURCE_APPLICANTS = 5
 SLOWEST_ROLES = 5
+OTHER_SOURCE = "other"
+NOT_SET_SOURCE = "not_set"
+OFFER_AND_JOINING = "offer_and_joining"
 JOB_FIELDS = [
 	"name",
 	"job_title",
@@ -87,6 +90,8 @@ APPLICANT_FIELDS = [
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+@requires_hr_staff
 @requires_read(JOB_OPENING, JOB_APPLICANT)
 @redis_cache(ttl=CACHE_SECONDS, user=True)
 def get_job_pipeline(
@@ -101,7 +106,7 @@ def get_job_pipeline(
 	jobs = _jobs(department, hiring_manager, open_only=True)
 	names = [job.name for job in jobs]
 	managers = hiring_managers(names)
-	pipelines = _pipelines(names)
+	pipelines, limits = _job_stages(names)
 	order = _stage_order(pipelines)
 	cohort = _cohort(names, period)
 	scope = _cohort_scope(names, period)
@@ -113,25 +118,11 @@ def get_job_pipeline(
 	reached = {
 		row.name: _reached(row, logs.get(row.name, []), pipelines.get(row.job_title, [])) for row in cohort
 	}
-	by_stage = Counter()
 	by_job = defaultdict(Counter)
 	for row in cohort:
 		for stage in reached[row.name]:
 			by_job[row.job_title][stage] += 1
-		# Across jobs, by the overall stage order: jobs skip different stages, and a
-		# funnel only goes down.
-		furthest = max((order.index(stage) for stage in reached[row.name] if stage in order), default=-1)
-		for stage in order[: furthest + 1]:
-			by_stage[stage] += 1
-
-	funnel = [{"stage": "Applied", "count": len(cohort)}]
-	funnel += [{"stage": stage, "count": by_stage[stage]} for stage in order]
-	funnel.append({"stage": "Hired", "count": len(hired)})
-	for index in range(1, len(funnel)):
-		before = funnel[index - 1]["count"]
-		funnel[index]["conversion"] = round(100 * funnel[index]["count"] / before) if before else None
-
-	overdue = _overdue_by_job(names, now)
+	overdue = _overdue_by_job(limits, now)
 	job_of = {row.name: row.job_title for row in cohort}
 	hired_by_job = Counter(job_of[name] for name in hired)
 	applied_by_job = Counter(row.job_title for row in cohort)
@@ -170,15 +161,17 @@ def get_job_pipeline(
 			"overdue": sum(overdue.values()),
 			**_offers(names, period),
 		},
-		"funnel": funnel,
-		"stage_times": _stage_times(cohort, logs, pipelines, order, now),
+		"funnel": _funnel(cohort, reached, order, len(hired)),
+		"stage_times": _stage_times(cohort, logs, limits, order, now),
 		"stages": order,
 		"rows": rows,
-		"hiring_managers": _people({person["user"] for people in managers.values() for person in people}),
+		"hiring_managers": _people(managers),
 	}
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+@requires_hr_staff
 @requires_read(JOB_OPENING, JOB_APPLICANT)
 @redis_cache(ttl=CACHE_SECONDS, user=True)
 def get_candidate_sources(
@@ -194,7 +187,7 @@ def get_candidate_sources(
 	jobs = _jobs(department, hiring_manager, open_only=False)
 	names = [job.name for job in jobs]
 	managers = hiring_managers(names)
-	pipelines = _pipelines(names)
+	pipelines, _limits = _job_stages(names)
 	cohort = _cohort(names, period)
 	scope = _cohort_scope(names, period)
 	logs = _stage_logs(scope)
@@ -202,11 +195,7 @@ def get_candidate_sources(
 	interviewed = _with_any(INTERVIEW, scope, [["status", "!=", INTERVIEW_CANCELLED]])
 	offered = _with_any(JOB_OFFER, scope, [["docstatus", "=", DOCSTATUS_SUBMITTED]])
 
-	label = {row.name: _source_label(row) for row in cohort}
-	totals = Counter(label.values())
-	top = [source for source, _n in totals.most_common(TOP_SOURCES)]
-	group = {name: source if source in top else "Other" for name, source in label.items()}
-	sources = top + (["Other"] if any(source == "Other" for source in group.values()) else [])
+	top, group, sources = _group_sources({row.name: _source_label(row) for row in cohort})
 
 	stats = {source: Counter() for source in sources}
 	matches = defaultdict(list)
@@ -230,7 +219,8 @@ def get_candidate_sources(
 		applied, hires = stats[source]["applied"], stats[source]["hired"]
 		rows.append(
 			{
-				"source": source,
+				"key": source,
+				"source": _source_name(source),
 				"applied": applied,
 				"screened": stats[source]["screened"],
 				"interviewed": stats[source]["interviewed"] if interviewed is not None else None,
@@ -258,9 +248,11 @@ def get_candidate_sources(
 			"previous_applicants": len(previous),
 			"hires": len(hired),
 			"previous_hires": len(_hired(_cohort_scope(names, period.previous))),
-			"best_source": best and {"source": best["source"], "hire_rate": best["hire_rate"]},
+			"best_source": best
+			and {"key": best["key"], "source": best["source"], "hire_rate": best["hire_rate"]},
 			"avg_match": _average(all_matches),
-			"fastest_source": fastest and {"source": fastest["source"], "days": fastest["avg_days_to_hire"]},
+			"fastest_source": fastest
+			and {"key": fastest["key"], "source": fastest["source"], "days": fastest["avg_days_to_hire"]},
 		},
 		"rows": rows,
 		"totals": {
@@ -274,11 +266,13 @@ def get_candidate_sources(
 			"avg_days_to_hire": _average(all_days),
 		},
 		"weeks": _weekly_sources(names, period, group, top),
-		"hiring_managers": _people({person["user"] for people in managers.values() for person in people}),
+		"hiring_managers": _people(managers),
 	}
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+@requires_hr_staff
 @requires_read(JOB_OPENING, JOB_APPLICANT, EMPLOYEE)
 @redis_cache(ttl=CACHE_SECONDS, user=True)
 def get_time_to_hire(
@@ -297,25 +291,9 @@ def get_time_to_hire(
 	hires = _hires(by_name, period)
 	previous = _hires(by_name, period.previous)
 	days = [hire.days for hire in hires]
-	fill_days = [hire.fill_days for hire in hires if hire.fill_days is not None]
+	fill_days = [hire.fill_days for hire in hires]
 
 	current = getdate(today())
-	trend_start = current - timedelta(weeks=TREND_WEEKS) + timedelta(days=1)
-	trend_hires = _hires(by_name, Period(trend_start, current))
-	weeks = []
-	for week in range(TREND_WEEKS):
-		start = trend_start + timedelta(weeks=week)
-		week_days = [
-			hire.days for hire in trend_hires if start <= hire.joined_on < start + timedelta(weeks=1)
-		]
-		weeks.append(
-			{
-				"week": str(start),
-				"average": _average(week_days),
-				"median": round(median(week_days), 1) if week_days else None,
-			}
-		)
-
 	departments = defaultdict(list)
 	for hire in hires:
 		departments[by_name[hire.job].department].append(hire.days)
@@ -335,20 +313,18 @@ def get_time_to_hire(
 			"median_days": round(median(days), 1) if days else None,
 			"previous_median_days": round(median([hire.days for hire in previous]), 1) if previous else None,
 			"avg_fill_days": _average(fill_days),
-			"previous_avg_fill_days": _average(
-				[hire.fill_days for hire in previous if hire.fill_days is not None]
-			),
+			"previous_avg_fill_days": _average([hire.fill_days for hire in previous]),
 			**_acceptance(list(by_name), period),
 			"hires": len(hires),
 			"previous_hires": len(previous),
 			"target_days": TIME_TO_HIRE_TARGET_DAYS,
 		},
-		"trend": weeks,
+		"trend": _trend(by_name, current),
 		"steps": _time_by_step(hires),
 		"departments": department_rows,
 		"slowest": _slowest_roles(open_jobs, current),
 		"fill_target_days": TIME_TO_FILL_TARGET_DAYS,
-		"hiring_managers": _people({person["user"] for people in managers.values() for person in people}),
+		"hiring_managers": _people(managers),
 	}
 
 
@@ -359,47 +335,30 @@ def _jobs(department: str | list | None, hiring_manager: str | None, open_only: 
 	if departments := as_list(department):
 		filters.append(["department", "in", departments])
 	if hiring_manager:
-		if not isinstance(hiring_manager, str):
-			frappe.throw(_("Pick one hiring manager"), frappe.ValidationError)
 		# The hiring managers are on permission level 1: filtering by them needs that level.
 		meta = frappe.get_meta(JOB_OPENING)
 		if meta.get_field(HIRING_MANAGERS_FIELD).permlevel not in meta.get_permlevel_access("read"):
 			frappe.throw(_("You cannot see the hiring managers of jobs"), frappe.PermissionError)
 		filters.append([JOB_HIRING_MANAGER, "user", "=", hiring_manager])
-	return frappe.get_list(
-		JOB_OPENING, fields=JOB_FIELDS, filters=filters, order_by=None, limit_page_length=0
-	)
+	return frappe.get_list(JOB_OPENING, fields=JOB_FIELDS, filters=filters, order_by=None)
 
 
-def _pipelines(job_names: list[str]) -> dict[str, list[str]]:
-	"""Each job's stages in order. Read without permissions: only the job's stage names."""
+def _job_stages(job_names: list[str]) -> tuple[dict[str, list[str]], dict[tuple[str, str], int]]:
+	"""Each job's stages in order, and the time limit of each (job, stage) that has one. Read
+	without permissions: only the job's stage names and limits."""
 	pipelines = defaultdict(list)
-	for names in _chunks(job_names):
-		for row in frappe.get_all(
-			JOB_OPENING_STAGE,
-			fields=["parent", "stage"],
-			filters={"parent": ["in", names], "parenttype": JOB_OPENING, "parentfield": "custom_nh_stages"},
-			order_by="parent asc, idx asc",
-		):
-			pipelines[row.parent].append(row.stage)
-	return pipelines
-
-
-def _stage_limits(job_names: list[str]) -> dict[tuple[str, str], int]:
 	limits = {}
-	for names in _chunks(job_names):
+	for names in create_batch(job_names, IN_FILTER_CHUNK):
 		for row in frappe.get_all(
 			JOB_OPENING_STAGE,
 			fields=["parent", "stage", "time_limit"],
-			filters={
-				"parent": ["in", names],
-				"parenttype": JOB_OPENING,
-				"parentfield": "custom_nh_stages",
-				"time_limit": [">", 0],
-			},
+			filters={"parent": ["in", names], "parenttype": JOB_OPENING, "parentfield": STAGES_FIELD},
+			order_by="parent asc, idx asc",
 		):
-			limits[(row.parent, row.stage)] = cint(row.time_limit)
-	return limits
+			pipelines[row.parent].append(row.stage)
+			if cint(row.time_limit) > 0:
+				limits[(row.parent, row.stage)] = cint(row.time_limit)
+	return pipelines, limits
 
 
 def _stage_order(pipelines: dict[str, list[str]]) -> list[str]:
@@ -410,13 +369,12 @@ def _stage_order(pipelines: dict[str, list[str]]) -> list[str]:
 
 def _cohort(job_names: list[str], period: Period) -> list[frappe._dict]:
 	rows = []
-	for names in _chunks(job_names):
+	for names in create_batch(job_names, IN_FILTER_CHUNK):
 		rows += frappe.get_list(
 			JOB_APPLICANT,
 			fields=APPLICANT_FIELDS,
 			filters=[["job_title", "in", names], period.datetime_filter("creation")],
 			order_by=None,
-			limit_page_length=0,
 		)
 	return rows
 
@@ -439,7 +397,7 @@ def _of_applicants(doctype: str, field: str, applicants):
 	"""Filters for the rows of `doctype` whose `field` is one of `applicants`: a list of
 	names (in batches), or a subquery (`_cohort_scope`, at once)."""
 	if isinstance(applicants, list):
-		for names in _chunks(applicants):
+		for names in create_batch(applicants, IN_FILTER_CHUNK):
 			yield [field, "in", names]
 	else:
 		yield frappe.qb.DocType(doctype)[field].isin(applicants)
@@ -474,7 +432,6 @@ def _hired(applicants) -> dict:
 			fields=["job_applicant", "date_of_joining"],
 			filters=[scope, ["date_of_joining", "<=", today()]],
 			order_by=None,
-			limit_page_length=0,
 		):
 			hired[row.job_applicant] = getdate(row.date_of_joining)
 	return hired
@@ -487,7 +444,24 @@ def _reached(row, logs: list, stages: list[str]) -> list[str]:
 	return stages[: furthest + 1]
 
 
-def _stage_times(cohort, logs, pipelines, order, now) -> list[dict]:
+def _funnel(cohort, reached: dict, order: list[str], hired: int) -> list[dict]:
+	by_stage = Counter()
+	for row in cohort:
+		# Across jobs, by the overall stage order: jobs skip different stages, and a
+		# funnel only goes down.
+		furthest = max((order.index(stage) for stage in reached[row.name] if stage in order), default=-1)
+		for stage in order[: furthest + 1]:
+			by_stage[stage] += 1
+	funnel = [{"stage": _("Applied"), "count": len(cohort)}]
+	funnel += [{"stage": stage, "count": by_stage[stage]} for stage in order]
+	funnel.append({"stage": _("Hired"), "count": hired})
+	for index in range(1, len(funnel)):
+		before = funnel[index - 1]["count"]
+		funnel[index]["conversion"] = round(100 * funnel[index]["count"] / before) if before else None
+	return funnel
+
+
+def _stage_times(cohort, logs, limits: dict, order, now) -> list[dict]:
 	"""Average days a candidate stays in each stage: from entering it to the next move,
 	or to now for the stage they are in. Against the stage's time limit (the average of
 	the jobs' limits for it)."""
@@ -503,22 +477,24 @@ def _stage_times(cohort, logs, pipelines, order, now) -> list[dict]:
 			else:
 				continue
 			spent[move.to_stage].append((end - move.changed_on).total_seconds() / 86400)
-	limits = defaultdict(list)
-	for (_job, stage), days in _stage_limits(list(pipelines)).items():
-		limits[stage].append(days)
+	stage_limits = defaultdict(list)
+	for (_job, stage), days in limits.items():
+		stage_limits[stage].append(days)
 	rows = []
 	for stage in order:
 		if not spent.get(stage):
 			continue
 		average = round(sum(spent[stage]) / len(spent[stage]), 1)
-		limit = round(sum(limits[stage]) / len(limits[stage]), 1) if limits.get(stage) else None
+		limit = (
+			round(sum(stage_limits[stage]) / len(stage_limits[stage]), 1) if stage_limits.get(stage) else None
+		)
 		rows.append({"stage": stage, "avg_days": average, "time_limit": limit})
 	return rows
 
 
-def _overdue_by_job(job_names: list[str], now) -> Counter:
-	"""Candidates in the process past their stage's time limit, per job, in one query."""
-	limits = _stage_limits(job_names)
+def _overdue_by_job(limits: dict, now) -> Counter:
+	"""Candidates in the process past their stage's time limit (`limits`, by job and stage),
+	per job, in one query."""
 	if not limits:
 		return Counter()
 	applicant = frappe.qb.DocType(JOB_APPLICANT)
@@ -540,7 +516,7 @@ def _overdue_by_job(job_names: list[str], now) -> Counter:
 
 def _active_by_job(job_names: list[str]) -> Counter:
 	counts = Counter()
-	for names in _chunks(job_names):
+	for names in create_batch(job_names, IN_FILTER_CHUNK):
 		for row in frappe.get_list(
 			JOB_APPLICANT,
 			fields=["job_title", COUNT],
@@ -564,10 +540,17 @@ def _last_moves(job_names: list[str]) -> dict:
 		.on(applicant.name == log.applicant)
 		.select(applicant.job_title, Max(log.changed_on).as_("moved"))
 		.where(applicant.job_title.isin(job_names))
+		.where(applicant.name.isin(_readable_applicants(job_names)))
 		.groupby(applicant.job_title)
 		.run(as_dict=True)
 	)
 	return {row.job_title: row.moved for row in rows}
+
+
+def _readable_applicants(job_names: list[str]):
+	return frappe.qb.get_query(
+		JOB_APPLICANT, fields=["name"], filters=[["job_title", "in", job_names]], ignore_permissions=False
+	)
 
 
 def _health(active: int, overdue: int, days_open: int, moved, now) -> str:
@@ -583,61 +566,49 @@ def _health(active: int, overdue: int, days_open: int, moved, now) -> str:
 def _offers(job_names: list[str], period: Period) -> dict:
 	"""Submitted offers made in the period, and how many still wait for an answer. A
 	draft is not out yet, as Home and the Job page count it."""
-	if not job_names or not frappe.has_permission(JOB_OFFER, "read"):
+	statuses = _offer_statuses(job_names, period)
+	if statuses is None:
 		return {"offers": None, "offers_awaiting": None}
-	statuses = Counter()
-	for names in _chunks(job_names):
-		for row in frappe.get_list(
-			JOB_OFFER,
-			fields=["status", COUNT],
-			filters=[
-				_of_jobs(JOB_OFFER, names),
-				period.date_filter("offer_date"),
-				["status", "!=", JOB_OFFER_CANCELLED],
-				SUBMITTED,
-			],
-			group_by="status",
-			order_by=None,
-		):
-			statuses[row.status] += cint(row.count)
-	return {"offers": sum(statuses.values()), "offers_awaiting": statuses.get(JOB_OFFER_AWAITING, 0)}
+	return {
+		"offers": sum(count for status, count in statuses.items() if status != JOB_OFFER_CANCELLED),
+		"offers_awaiting": statuses[JOB_OFFER_AWAITING],
+	}
 
 
 def _acceptance(job_names: list[str], period: Period) -> dict:
 	"""Accepted offers as a share of the offers answered in the period."""
-	if not job_names or not frappe.has_permission(JOB_OFFER, "read"):
+	statuses = _offer_statuses(job_names, period)
+	if statuses is None:
 		return {"acceptance": None, "offers_accepted": None, "offers_answered": None}
-	counts = Counter()
-	for names in _chunks(job_names):
+	answered = statuses[JOB_OFFER_ACCEPTED] + statuses[JOB_OFFER_REJECTED]
+	return {
+		"acceptance": round(100 * statuses[JOB_OFFER_ACCEPTED] / answered) if answered else None,
+		"offers_accepted": statuses[JOB_OFFER_ACCEPTED],
+		"offers_answered": answered,
+	}
+
+
+def _offer_statuses(job_names: list[str], period: Period) -> Counter | None:
+	if not job_names or not frappe.has_permission(JOB_OFFER, "read"):
+		return None
+	statuses = Counter()
+	for names in create_batch(job_names, IN_FILTER_CHUNK):
 		for row in frappe.get_list(
 			JOB_OFFER,
 			fields=["status", COUNT],
-			filters=[
-				_of_jobs(JOB_OFFER, names),
-				["status", "in", [JOB_OFFER_ACCEPTED, JOB_OFFER_REJECTED]],
-				period.date_filter("offer_date"),
-				SUBMITTED,
-			],
+			filters=[_of_jobs(JOB_OFFER, names), period.date_filter("offer_date"), SUBMITTED],
 			group_by="status",
 			order_by=None,
 		):
-			counts[row.status] += cint(row.count)
-	answered = sum(counts.values())
-	return {
-		"acceptance": round(100 * counts[JOB_OFFER_ACCEPTED] / answered) if answered else None,
-		"offers_accepted": counts[JOB_OFFER_ACCEPTED],
-		"offers_answered": answered,
-	}
+			statuses[row.status] += cint(row.count)
+	return statuses
 
 
 def _of_jobs(doctype: str, job_names: list[str]):
 	"""A filter for rows whose `job_applicant` is a candidate of these jobs. Job Offer
 	links only the candidate. A subquery with the Job Applicant permissions, as
 	`utils.in_open_jobs` builds it."""
-	applicants = frappe.qb.get_query(
-		JOB_APPLICANT, fields=["name"], filters=[["job_title", "in", job_names]], ignore_permissions=False
-	)
-	return frappe.qb.DocType(doctype).job_applicant.isin(applicants)
+	return frappe.qb.DocType(doctype).job_applicant.isin(_readable_applicants(job_names))
 
 
 def _with_any(doctype: str, applicants, filters: list) -> set[str] | None:
@@ -656,7 +627,6 @@ def _with_any(doctype: str, applicants, filters: list) -> set[str] | None:
 				pluck="job_applicant",
 				distinct=True,
 				order_by=None,
-				limit_page_length=0,
 			)
 		)
 	return found
@@ -665,24 +635,35 @@ def _with_any(doctype: str, applicants, filters: list) -> set[str] | None:
 def _source_label(row) -> str:
 	source, kind = _source_key(row.source, row.custom_nh_utm_source)
 	if not source:
-		return "Not set"
-	return source if kind != "campaign" else source.title()
+		return NOT_SET_SOURCE
+	label = source if kind != "campaign" else source.title()
+	# A source named Other joins the Other row.
+	return OTHER_SOURCE if label.lower() == OTHER_SOURCE else label
+
+
+def _group_sources(label: dict[str, str]) -> tuple[list[str], dict[str, str], list[str]]:
+	"""The TOP_SOURCES largest sources, each applicant's source or Other, and the rows to show."""
+	totals = Counter(label.values())
+	top = [source for source, _n in totals.most_common() if source != OTHER_SOURCE][:TOP_SOURCES]
+	group = {name: source if source in top else OTHER_SOURCE for name, source in label.items()}
+	return top, group, top + ([OTHER_SOURCE] if OTHER_SOURCE in group.values() else [])
+
+
+def _source_name(key: str) -> str:
+	return {OTHER_SOURCE: _("Other"), NOT_SET_SOURCE: _("Not set")}.get(key, key)
 
 
 def _weekly_sources(job_names, period: Period, group: dict, top: list[str]) -> list[dict]:
 	"""Applicants per week and source, for the last SOURCE_WEEKS weeks of the period."""
 	start = period.end - timedelta(weeks=SOURCE_WEEKS) + timedelta(days=1)
-	rows = _cohort(job_names, Period(start, period.end))
-	weeks = []
-	for week in range(SOURCE_WEEKS):
-		begin = start + timedelta(weeks=week)
-		counts = Counter()
-		for row in rows:
-			if begin <= getdate(row.creation) < begin + timedelta(weeks=1):
-				label = group.get(row.name) or _source_label(row)
-				counts[label if label in top else "Other"] += 1
-		weeks.append({"week": str(begin), "counts": dict(counts)})
-	return weeks
+	counts = [Counter() for _week in range(SOURCE_WEEKS)]
+	for row in _cohort(job_names, Period(start, period.end)):
+		label = group.get(row.name) or _source_label(row)
+		counts[(getdate(row.creation) - start).days // 7][label if label in top else OTHER_SOURCE] += 1
+	return [
+		{"week": str(start + timedelta(weeks=week)), "counts": dict(week_counts)}
+		for week, week_counts in enumerate(counts)
+	]
 
 
 def _hires(jobs: dict, period: Period) -> list[frappe._dict]:
@@ -695,16 +676,14 @@ def _hires(jobs: dict, period: Period) -> list[frappe._dict]:
 		fields=["job_applicant", "date_of_joining"],
 		filters=[["job_applicant", "is", "set"], period.date_filter("date_of_joining")],
 		order_by=None,
-		limit_page_length=0,
 	)
 	applicants = {}
-	for names in _chunks(list({row.job_applicant for row in employees})):
+	for names in create_batch(list({row.job_applicant for row in employees}), IN_FILTER_CHUNK):
 		for row in frappe.get_list(
 			JOB_APPLICANT,
 			fields=["name", "job_title", "creation"],
 			filters=[["name", "in", names], ["job_title", "in", list(jobs)]],
 			order_by=None,
-			limit_page_length=0,
 		):
 			applicants[row.name] = row
 	hires = []
@@ -712,20 +691,37 @@ def _hires(jobs: dict, period: Period) -> list[frappe._dict]:
 		applicant = applicants.get(employee.job_applicant)
 		if not applicant:
 			continue
-		joined = getdate(employee.date_of_joining)
+		joined, applied = getdate(employee.date_of_joining), getdate(applicant.creation)
 		job = jobs[applicant.job_title]
-		posted = getdate(opened_on(job))
+		# A job reopened after this candidate applied counts from its posted date.
+		opened = getdate(opened_on(job))
+		start = opened if opened <= applied else getdate(posted_on(job))
 		hires.append(
 			frappe._dict(
 				applicant=applicant.name,
 				job=applicant.job_title,
 				joined_on=joined,
 				applied_on=applicant.creation,
-				days=max((joined - getdate(applicant.creation)).days, 0),
-				fill_days=max((joined - posted).days, 0) if posted else None,
+				days=max((joined - applied).days, 0),
+				fill_days=max((joined - start).days, 0),
 			)
 		)
 	return hires
+
+
+def _trend(jobs: dict, current) -> list[dict]:
+	start = current - timedelta(weeks=TREND_WEEKS) + timedelta(days=1)
+	days = [[] for _week in range(TREND_WEEKS)]
+	for hire in _hires(jobs, Period(start, current)):
+		days[(hire.joined_on - start).days // 7].append(hire.days)
+	return [
+		{
+			"week": str(start + timedelta(weeks=week)),
+			"average": _average(week_days),
+			"median": round(median(week_days), 1) if week_days else None,
+		}
+		for week, week_days in enumerate(days)
+	]
 
 
 def _time_by_step(hires: list[frappe._dict]) -> list[dict]:
@@ -739,20 +735,22 @@ def _time_by_step(hires: list[frappe._dict]) -> list[dict]:
 	step_of = {stage: step["step_name"] for step in steps for stage in step["stages"]}
 	logs = _stage_logs([hire.applicant for hire in hires])
 	spent = defaultdict(float)
+	moved = 0
 	for hire in hires:
 		moves = logs.get(hire.applicant, [])
-		step = steps[0]["step_name"] if steps else "Screening"
+		moved += bool(moves)
+		step = steps[0]["step_name"] if steps else None
 		for index, move in enumerate(moves):
 			step = step_of.get(move.to_stage, step)
 			end = moves[index + 1].changed_on if index + 1 < len(moves) else None
 			if end:
 				spent[step] += (end - move.changed_on).total_seconds() / 86400
 		if moves:
-			spent["Offer and joining"] += max((hire.joined_on - getdate(moves[-1].changed_on)).days, 0)
+			spent[OFFER_AND_JOINING] += max((hire.joined_on - getdate(moves[-1].changed_on)).days, 0)
 	limits = defaultdict(list)
-	for (_job, stage), days in _stage_limits(list({hire.job for hire in hires})).items():
+	for (_job, stage), days in _job_stages(list({hire.job for hire in hires}))[1].items():
 		limits[stage].append(days)
-	names = [step["step_name"] for step in steps] + ["Offer and joining"]
+	names = [step["step_name"] for step in steps] + [OFFER_AND_JOINING]
 	rows = []
 	for name in names:
 		if name not in spent:
@@ -761,8 +759,8 @@ def _time_by_step(hires: list[frappe._dict]) -> list[dict]:
 		target = sum(sum(limits[stage]) / len(limits[stage]) for stage in stages if limits.get(stage))
 		rows.append(
 			{
-				"step": name,
-				"avg_days": round(spent[name] / len(hires), 1),
+				"step": _("Offer and joining") if name == OFFER_AND_JOINING else name,
+				"avg_days": round(spent[name] / moved, 1),
 				"target_days": round(target, 1) if target else None,
 			}
 		)
@@ -774,21 +772,20 @@ def _slowest_roles(jobs: list[frappe._dict], current) -> list[dict]:
 	and how many are overdue."""
 	jobs = sorted(jobs, key=lambda job: getdate(opened_on(job)))[:SLOWEST_ROLES]
 	names = [job.name for job in jobs]
-	overdue = _overdue_by_job(names, now_datetime())
+	overdue = _overdue_by_job(_job_stages(names)[1], now_datetime())
 	stuck = defaultdict(Counter)
-	for chunk in _chunks(names):
-		for row in frappe.get_list(
-			JOB_APPLICANT,
-			fields=["job_title", "custom_nh_stage", COUNT],
-			filters=[
-				["job_title", "in", chunk],
-				["status", "not in", closed_statuses()],
-				["custom_nh_stage", "is", "set"],
-			],
-			group_by="job_title, custom_nh_stage",
-			order_by=None,
-		):
-			stuck[row.job_title][row.custom_nh_stage] = cint(row.count)
+	for row in frappe.get_list(
+		JOB_APPLICANT,
+		fields=["job_title", "custom_nh_stage", COUNT],
+		filters=[
+			["job_title", "in", names],
+			["status", "not in", closed_statuses()],
+			["custom_nh_stage", "is", "set"],
+		],
+		group_by="job_title, custom_nh_stage",
+		order_by=None,
+	):
+		stuck[row.job_title][row.custom_nh_stage] = cint(row.count)
 	return [
 		{
 			"name": job.name,
@@ -802,14 +799,9 @@ def _slowest_roles(jobs: list[frappe._dict], current) -> list[dict]:
 	]
 
 
-def _people(users: set) -> dict:
-	return user_info(user for user in users if user)
+def _people(managers: dict[str, list[dict]]) -> dict:
+	return user_info(person["user"] for people in managers.values() for person in people)
 
 
 def _average(values: list) -> float | None:
 	return round(sum(values) / len(values), 1) if values else None
-
-
-def _chunks(names: list[str]):
-	for start in range(0, len(names), CHUNK):
-		yield names[start : start + CHUNK]

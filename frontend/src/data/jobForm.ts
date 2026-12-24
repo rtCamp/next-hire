@@ -17,6 +17,7 @@ export type JobFormTab =
   | "assignment";
 
 export type StageRow = {
+  name?: string;
   stage: string | null;
   time_limit: number | null;
   interview_type: string | null;
@@ -62,6 +63,7 @@ export const CHOICE_TYPES = ["Select", "Radio Button"];
 
 /** One question of the job's application form (Application Form Field). */
 export type QuestionRow = {
+  name?: string;
   label: string | null;
   fieldtype: string;
   required: number;
@@ -162,6 +164,7 @@ export type JobForm = {
   /** Job Applicant fields an answer can be saved to. */
   applicant_fields: { fieldname: string; label: string }[];
   company: string | null;
+  modified: string | null;
   /** The hiring managers' names and photos, by user. */
   hiring_managers: Record<string, Person>;
   job_approval: boolean;
@@ -175,7 +178,6 @@ export type JobForm = {
 export function useJobFormDialog() {
   const open = ref(false);
   const loaded = ref(false);
-  /** The tab the dialog opens on. */
   const tab = ref<JobFormTab>("details");
   const component = defineAsyncComponent({
     loader: () => import("../components/jobs/JobFormDialog.vue"),

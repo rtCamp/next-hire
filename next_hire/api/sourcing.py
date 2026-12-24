@@ -7,7 +7,6 @@ Every flow uses `add_candidates`, one Job Applicant each, so the stage steps of
 
 import csv
 import io
-import json
 import re
 from datetime import timedelta
 from html import escape
@@ -15,9 +14,18 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import frappe
 from frappe import _
-from frappe.utils import cint, formatdate, now_datetime, validate_email_address
+from frappe.utils import cint, formatdate, now_datetime, strip_html, validate_email_address
 
-from next_hire.utils import NOT_CANCELLED, like_pattern, page_size, renamed_job
+from next_hire.utils import (
+	NOT_CANCELLED,
+	STAGES_FIELD,
+	as_list,
+	job_titles,
+	json_list,
+	like_pattern,
+	page_size,
+	renamed_job,
+)
 from next_hire.utils.constants import (
 	EMAIL_QUEUE,
 	EMAIL_QUEUE_RECIPIENT,
@@ -37,7 +45,9 @@ from next_hire.utils.constants import (
 from next_hire.utils.email import default_sender
 from next_hire.utils.matching import job_skills
 from next_hire.utils.pipeline import job_stages
-from next_hire.utils.resume import find_skills, read_resume, resume_fields
+from next_hire.utils.referrals import careers_links
+from next_hire.utils.resume import find_skills, read_resume
+from next_hire.utils.resume_fields import resume_fields
 from next_hire.utils.settings import careers_job_url, get_settings
 
 # The Job Applicant Source of an applicant from a marketing campaign (a stock HRMS record).
@@ -83,16 +93,22 @@ IMPORT_ALIASES = {
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_add_context(job: str) -> dict:
 	"""What the Add candidate dialogs need about a job: its title, whether it takes
 	candidates (Open), its stages in order, its careers post for the application and
-	referral links, and its required skills."""
+	referral links, and its required skills. No stages for a user who cannot read
+	permission level 1 of the job."""
+	frappe.has_permission(JOB_APPLICANT, "create", throw=True)
 	job = renamed_job(job)
 	frappe.has_permission(JOB_OPENING, "read", doc=job, throw=True)
 	row = frappe.db.get_value(
 		JOB_OPENING, job, ["name", "job_title", "status", "route", "designation"], as_dict=True
 	)
-	url = careers_job_url(row.name, row.route)
+	links = careers_links(row.name, row.route)
+	sees_stages = frappe.get_doc(JOB_OPENING, job).has_permlevel_access_to(
+		STAGES_FIELD, permission_type="read"
+	)
 	return {
 		"job": row.name,
 		"title": row.job_title or row.name,
@@ -105,14 +121,11 @@ def get_add_context(job: str) -> dict:
 				"candidate_email": stage.candidate_email_template,
 				"team_email": stage.team_email_template,
 			}
-			for stage in job_stages(job)
+			for stage in (job_stages(job) if sees_stages else [])
 		],
-		"careers_url": url,
-		"referral_parameter": (get_settings().referral_parameter or None) if url else None,
-		"employee": frappe.db.get_value(
-			EMPLOYEE, {"user_id": frappe.session.user, "status": EMPLOYEE_ACTIVE}, "name"
-		),
-		"can_add": bool(frappe.has_permission(JOB_APPLICANT, "create")),
+		"careers_url": links["url"],
+		"referral_parameter": links["referral_parameter"],
+		"employee": links["employee"],
 		# For the early match of a resume read in Add a candidate.
 		"required_skills": job_skills(job),
 	}
@@ -120,7 +133,7 @@ def get_add_context(job: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 def parse_resume(file_url: str, job: str | None = None) -> dict:
-	"""Read an uploaded resume: the fields it fills (`resume.resume_fields`), the skills
+	"""Read an uploaded resume: the fields it fills (`resume_fields`), the skills
 	it names, and whether a candidate with its email is already in the job or applied
 	before."""
 	from next_hire.utils.resume_check import clean_text
@@ -143,8 +156,8 @@ def parse_resume(file_url: str, job: str | None = None) -> dict:
 @frappe.whitelist(methods=["POST"])
 def check_duplicates(job: str, emails: str | list) -> dict:
 	"""For each email: the candidate already in this job, and the other jobs it applied for."""
-	frappe.has_permission(JOB_APPLICANT, "read", throw=True)
-	return duplicates(job, _list(emails)[:MAX_IMPORT_ROWS])
+	frappe.has_permission(JOB_APPLICANT, "create", throw=True)
+	return duplicates(job, json_list(emails)[:MAX_IMPORT_ROWS])
 
 
 @frappe.whitelist(methods=["POST"])
@@ -164,7 +177,7 @@ def add_candidates(
 	and the rest are saved."""
 	frappe.has_permission(JOB_APPLICANT, "create", throw=True)
 	frappe.has_permission(JOB_OPENING, "read", doc=job, throw=True)
-	rows = [frappe._dict(row) for row in _list(rows)]
+	rows = [frappe._dict(row) for row in json_list(rows)]
 	if len(rows) > MAX_BATCH:
 		frappe.throw(_("Send at most {0} candidates at a time").format(MAX_BATCH))
 	if frappe.db.get_value(JOB_OPENING, job, "status") != JOB_OPENING_OPEN:
@@ -172,14 +185,17 @@ def add_candidates(
 	if stage and stage not in {row.stage for row in job_stages(job)}:
 		frappe.throw(_("{0} is not a stage of this job").format(stage))
 
-	in_job = {
-		email.lower()
-		for email in frappe.get_all(
-			JOB_APPLICANT,
-			filters={"job_title": job, "email_id": ["in", [row.email for row in rows if row.email] or [""]]},
-			pluck="email_id",
-		)
-	}
+	emails = [email for row in rows if (email := (row.email or "").strip().lower())]
+	in_job = (
+		{
+			email.lower()
+			for email in frappe.get_all(
+				JOB_APPLICANT, filters={"job_title": job, "email_id": ["in", emails]}, pluck="email_id"
+			)
+		}
+		if emails
+		else set()
+	)
 	added, skipped, failed = [], [], []
 	for index, row in enumerate(rows):
 		email = (row.email or "").strip().lower()
@@ -245,12 +261,18 @@ def read_spreadsheet(file_url: str) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_talent_pool(job: str, kind: str = "all", txt: str = "", limit: int = 20) -> dict:
 	"""Past applicants of other jobs (rejected or on hold) and unused referrals, without people
-	already in the job. Reads the latest POOL_WINDOW applications."""
+	already in the job. Reads the latest POOL_WINDOW applications. Only for users who can add
+	candidates, as it shows past applicants' emails."""
+	frappe.has_permission(JOB_APPLICANT, "create", throw=True)
 	frappe.has_permission(JOB_OPENING, "read", doc=job, throw=True)
-	frappe.has_permission(JOB_APPLICANT, "read", throw=True)
-	in_job = set(frappe.get_all(JOB_APPLICANT, filters={"job_title": job}, pluck="email_id"))
+	in_job = {
+		email.lower()
+		for email in frappe.get_all(JOB_APPLICANT, filters={"job_title": job}, pluck="email_id")
+		if email
+	}
 	rows = _pool_applicants(job, txt, in_job) + _pool_referrals(txt, in_job)
 	counts = {
 		"all": len(rows),
@@ -274,8 +296,12 @@ def add_from_pool(
 	application with their details and resume, linked to the old one
 	(`custom_nh_previous_application`); a referral becomes the application of that
 	Employee Referral, with the referrer as Source Name."""
+	frappe.has_permission(JOB_APPLICANT, "create", throw=True)
+	applicants, referrals = json_list(applicants), json_list(referrals)
+	if len(applicants) + len(referrals) > MAX_BATCH:
+		frappe.throw(_("Send at most {0} candidates at a time").format(MAX_BATCH))
 	rows = []
-	for name in _list(applicants)[:MAX_BATCH]:
+	for name in applicants:
 		frappe.has_permission(JOB_APPLICANT, "read", doc=name, throw=True)
 		old = frappe.get_doc(JOB_APPLICANT, name)
 		rows.append(
@@ -289,7 +315,7 @@ def add_from_pool(
 				**{key: old.get(field) for key, field in ROW_FIELDS.items() if key != "notes"},
 			}
 		)
-	for name in _list(referrals)[: MAX_BATCH - len(rows)]:
+	for name in referrals:
 		frappe.has_permission(EMPLOYEE_REFERRAL, "read", doc=name, throw=True)
 		referral = frappe.get_doc(EMPLOYEE_REFERRAL, name)
 		rows.append(
@@ -310,6 +336,7 @@ def add_from_pool(
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def count_referral_recipients(
 	job: str, departments: str | list | None = None, employees: str | list | None = None
 ) -> dict:
@@ -317,7 +344,7 @@ def count_referral_recipients(
 	cannot be emailed (no email address). Needs what sending needs."""
 	frappe.has_permission(JOB_OPENING, "write", doc=job, throw=True)
 	frappe.has_permission(EMPLOYEE, "read", throw=True)
-	people = _referral_people(_names(departments), _names(employees))
+	people = _referral_people(as_list(departments), as_list(employees))
 	return {
 		"count": sum(1 for row in people if row.email),
 		"no_email": [row.employee_name for row in people if not row.email][:10],
@@ -342,7 +369,7 @@ def send_referral_request(
 	if not (message or "").strip():
 		frappe.throw(_("Write a message"))
 
-	people = [person for person in _referral_people(_names(departments), _names(employees)) if person.email]
+	people = [person for person in _referral_people(as_list(departments), as_list(employees)) if person.email]
 	if len(people) > MAX_REFERRAL_RECIPIENTS:
 		frappe.throw(_("Pick at most {0} people at a time").format(MAX_REFERRAL_RECIPIENTS))
 	recent = _recently_asked(job, [person.email for person in people])
@@ -375,23 +402,27 @@ def duplicates(job: str | None, emails: list[str]) -> dict[str, dict]:
 	if not emails:
 		return {}
 	found = {}
-	for row in frappe.get_list(
-		JOB_APPLICANT,
-		fields=["name", "email_id", "applicant_name", "job_title", "custom_nh_stage", "status"],
-		filters=[["email_id", "in", emails]],
-		order_by="creation desc",
-		limit=len(emails) * 5,
-	):
-		item = found.setdefault(row.email_id.lower(), {"in_job": None, "elsewhere": []})
-		if job and row.job_title == job:
-			item["in_job"] = {
+	fields = ["name", "email_id", "applicant_name", "job_title", "custom_nh_stage", "status"]
+	if job:
+		for row in frappe.get_list(
+			JOB_APPLICANT, fields=fields, filters=[["email_id", "in", emails], ["job_title", "=", job]]
+		):
+			found.setdefault(row.email_id.lower(), {"in_job": None, "elsewhere": []})["in_job"] = {
 				"name": row.name,
 				"applicant_name": row.applicant_name,
 				"stage": row.custom_nh_stage or row.status,
 			}
-		elif row.job_title:
+	for row in frappe.get_list(
+		JOB_APPLICANT,
+		fields=fields,
+		filters=[["email_id", "in", emails], *([["job_title", "!=", job]] if job else [])],
+		order_by="creation desc",
+		limit=len(emails) * 5,
+	):
+		item = found.setdefault(row.email_id.lower(), {"in_job": None, "elsewhere": []})
+		if row.job_title:
 			item["elsewhere"].append(row.job_title)
-	titles = _job_titles({title for item in found.values() for title in item["elsewhere"]})
+	titles = job_titles({title for item in found.values() for title in item["elsewhere"]})
 	for item in found.values():
 		item["elsewhere"] = list(dict.fromkeys(titles.get(name, name) for name in item["elsewhere"]))
 	return found
@@ -467,7 +498,16 @@ def _pool_applicants(job: str, txt: str, in_job: set[str]) -> list[dict]:
 	# A prefix match uses the indexes; `%txt%` scans every past applicant.
 	pattern = like_pattern(txt, inside=False)
 	or_filters = [["applicant_name", "like", pattern], ["email_id", "like", pattern]] if txt else None
-	fields = ["name", "applicant_name", "email_id", "job_title", "status", "creation", "custom_nh_stage"]
+	fields = [
+		"name",
+		"applicant_name",
+		"email_id",
+		"job_title",
+		"status",
+		"creation",
+		"custom_nh_stage",
+		"custom_nh_rejection_reason",
+	]
 	# Silver medalists first, read on their own: HR kept them, so the window of the
 	# latest applications must not leave them out.
 	reasons = frappe.get_all(REJECTION_REASON, filters={"talent_pool": 1}, pluck="name")
@@ -497,9 +537,11 @@ def _pool_applicants(job: str, txt: str, in_job: set[str]) -> list[dict]:
 		if email and email not in in_job and email not in latest:
 			latest[email] = row
 	rows = list(latest.values())
-	names = [row.name for row in rows]
-	silver = _silver_medalists(names)
-	titles = _job_titles({row.job_title for row in rows})
+	# Rejected for a reason marked Talent pool: HR chose to keep them for later jobs.
+	silver = {
+		row.name: row.custom_nh_rejection_reason for row in rows if row.custom_nh_rejection_reason in reasons
+	}
+	titles = job_titles({row.job_title for row in rows})
 	return [
 		{
 			"kind": "applicant",
@@ -523,25 +565,6 @@ def _pool_applicants(job: str, txt: str, in_job: set[str]) -> list[dict]:
 		}
 		for row in rows
 	]
-
-
-def _silver_medalists(names: list[str]) -> dict[str, str]:
-	"""Applicants rejected for a reason marked Talent pool (Rejection Reason), with the
-	reason: HR chose to keep them for later jobs."""
-	if not names:
-		return {}
-	reasons = set(frappe.get_all(REJECTION_REASON, filters={"talent_pool": 1}, pluck="name"))
-	if not reasons:
-		return {}
-	return {
-		row.name: row.custom_nh_rejection_reason
-		for row in frappe.get_list(
-			JOB_APPLICANT,
-			fields=["name", "custom_nh_rejection_reason"],
-			filters=[["name", "in", names], ["custom_nh_rejection_reason", "in", list(reasons)]],
-			limit_page_length=0,
-		)
-	}
 
 
 def _pool_referrals(txt: str, in_job: set[str]) -> list[dict]:
@@ -658,17 +681,6 @@ def _with_parameter(url: str, parameter: str, value: str) -> str:
 	return urlunsplit(parts._replace(query=urlencode(query)))
 
 
-def _job_titles(names: set[str]) -> dict[str, str]:
-	names = {name for name in names if name}
-	if not names:
-		return {}
-	return dict(
-		frappe.get_all(
-			JOB_OPENING, filters={"name": ["in", list(names)]}, fields=["name", "job_title"], as_list=True
-		)
-	)
-
-
 def _suggest(header: str) -> str:
 	key = re.sub(r"[^a-z]", "", (header or "").lower())
 	for field, aliases in IMPORT_ALIASES.items():
@@ -687,18 +699,4 @@ def _cell(value) -> str:
 
 def _error_text(error: Exception) -> str:
 	text = str(error) or error.__class__.__name__
-	return re.sub(r"<[^>]+>", "", text).strip()
-
-
-def _names(value) -> list[str]:
-	"""Record names from a JSON list: non-empty strings only, so a value cannot become a
-	filter condition or match the records with no department."""
-	return [item for item in _list(value) if isinstance(item, str) and item.strip()]
-
-
-def _list(value) -> list:
-	if not value:
-		return []
-	if isinstance(value, str):
-		value = json.loads(value)
-	return list(value)
+	return strip_html(text).strip()

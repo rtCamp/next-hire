@@ -396,7 +396,7 @@ const moreActions = computed(() => [
 				</TabTrigger>
 				<TabTrigger value="plan" label="Hiring plan" />
 				<TabTrigger value="posting" label="Posting" />
-				<TabTrigger value="activity" label="Activity" />
+				<TabTrigger v-if="job.data.can_write" value="activity" label="Activity" />
 			</TabList>
 
 			<TabPanel value="candidates" :class="PANEL">
@@ -411,7 +411,11 @@ const moreActions = computed(() => [
 			<TabPanel value="posting" :class="[PANEL, 'overflow-y-auto']">
 				<PostingTab :job="job.data" :can-edit="canEdit" @edit="edit('description')" />
 			</TabPanel>
-			<TabPanel value="activity" :class="[PANEL, 'overflow-y-auto']">
+			<TabPanel
+				v-if="job.data.can_write"
+				value="activity"
+				:class="[PANEL, 'overflow-y-auto']"
+			>
 				<ActivityTab :job="job.data.name" />
 			</TabPanel>
 		</Tabs>

@@ -1,12 +1,10 @@
 """Daily overdue-stage reminders and hourly feedback reminders."""
 
-from collections import defaultdict
-from datetime import timedelta
-
 import frappe
 from frappe import _
 from frappe.utils import cint, now_datetime
 
+from next_hire.utils import overdue_criterion
 from next_hire.utils.constants import (
 	COMMUNICATION,
 	HR_SETTINGS,
@@ -18,7 +16,7 @@ from next_hire.utils.constants import (
 )
 from next_hire.utils.email import send_template
 from next_hire.utils.feedback import due_reminders, reminder_context
-from next_hire.utils.pipeline import email_context, stage_team
+from next_hire.utils.pipeline import email_context, split_emails
 from next_hire.utils.settings import closed_statuses
 
 # A failed send leaves no Communication behind that would hold back the next try for a day.
@@ -35,60 +33,68 @@ def send_overdue_reminders() -> None:
 	if not jobs:
 		return
 	templates = {job.name: job.template for job in jobs}
-	limits = defaultdict(dict)
+	limits, teams = {}, {}
 	for row in frappe.get_all(
 		JOB_OPENING_STAGE,
-		fields=["parent", "stage", "time_limit"],
+		fields=["parent", "stage", "time_limit", "team"],
 		filters={"parent": ["in", list(templates)], "parenttype": JOB_OPENING, "time_limit": [">", 0]},
 	):
-		limits[row.parent][row.stage] = cint(row.time_limit)
+		if team := split_emails(row.team):
+			limits[(row.parent, row.stage)] = cint(row.time_limit)
+			teams[(row.parent, row.stage)] = team
+	if not limits:
+		return
 
-	now = now_datetime()
-	for job, stages in limits.items():
-		for stage, days in stages.items():
-			team = stage_team(job, stage)
-			if not team:
-				continue
-			for name, since in frappe.get_all(
+	applicant = frappe.qb.DocType(JOB_APPLICANT)
+	overdue = (
+		frappe.qb.from_(applicant)
+		.select(
+			applicant.name, applicant.job_title, applicant.custom_nh_stage, applicant.custom_nh_stage_since
+		)
+		.where(overdue_criterion(applicant, limits, now_datetime()))
+		.where(applicant.status.notin(closed_statuses()))
+		.run(as_dict=True)
+	)
+	if not overdue:
+		return
+	last_sent = {}
+	for row in frappe.get_all(
+		COMMUNICATION,
+		filters={
+			"reference_doctype": JOB_APPLICANT,
+			"reference_name": ["in", [row.name for row in overdue]],
+			"email_template": ["in", list(set(templates.values()))],
+		},
+		fields=["reference_name", "email_template", "creation"],
+		order_by="creation asc",
+	):
+		last_sent[(row.reference_name, row.email_template)] = row.creation
+
+	for row in overdue:
+		template = templates[row.job_title]
+		if (sent := last_sent.get((row.name, template))) and sent >= row.custom_nh_stage_since:
+			continue
+		frappe.db.savepoint(REMINDER_SAVEPOINT)
+		try:
+			doc = frappe.get_doc(JOB_APPLICANT, row.name)
+			send_template(
+				template,
+				teams[(row.job_title, row.custom_nh_stage)],
+				email_context(doc, None),
 				JOB_APPLICANT,
-				filters={
-					"job_title": job,
-					"custom_nh_stage": stage,
-					"custom_nh_stage_since": ["<", now - timedelta(days=days)],
-					"status": ["not in", closed_statuses()],
-				},
-				fields=["name", "custom_nh_stage_since"],
-				as_list=True,
-			):
-				if frappe.db.exists(
-					COMMUNICATION,
-					{
-						"reference_doctype": JOB_APPLICANT,
-						"reference_name": name,
-						"email_template": templates[job],
-						"creation": [">=", since],
-					},
-				):
-					continue
-				doc = frappe.get_doc(JOB_APPLICANT, name)
-				try:
-					send_template(
-						templates[job],
-						team,
-						email_context(doc, None),
-						JOB_APPLICANT,
-						name,
-						check_permission=False,
-					)
-				except Exception:
-					frappe.log_error(f"Next Hire: overdue reminder for {name}")
+				row.name,
+				check_permission=False,
+			)
+		except Exception:
+			frappe.db.rollback(save_point=REMINDER_SAVEPOINT)
+			frappe.log_error(f"Next Hire: overdue reminder for {row.name}")
 
 
 def send_feedback_reminders() -> None:
 	"""Every hour: remind the interviewers who owe feedback on a Pending interview that
 	ended at least REMIND_AFTER ago, held in the last REMIND_DAYS days. Each gets HR
 	Settings' feedback reminder template at most once a day per interview, a Remind
-	click included (`reminded_recently`). Off unless HR Settings sends feedback reminders."""
+	click included. Off unless HR Settings sends feedback reminders."""
 	settings = frappe.db.get_value(
 		HR_SETTINGS,
 		None,
@@ -100,7 +106,7 @@ def send_feedback_reminders() -> None:
 	template = settings.feedback_reminder_notification_template
 	if not template:
 		return
-	for interview, emails in due_reminders(now_datetime(), template).items():
+	for interview, emails in due_reminders(now_datetime()).items():
 		frappe.db.savepoint(REMINDER_SAVEPOINT)
 		try:
 			doc = frappe.get_doc(INTERVIEW, interview)

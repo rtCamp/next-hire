@@ -1,3 +1,5 @@
+from urllib.parse import quote
+
 import frappe
 from frappe import _
 from frappe.sessions import get_csrf_token
@@ -21,8 +23,12 @@ no_cache = 1
 
 def get_context(context):
 	if frappe.session.user == GUEST:
-		path = frappe.local.request.path.lstrip("/")
-		frappe.local.flags.redirect_location = f"{LOGIN_ROUTE}?redirect-to=/{path}"
+		request = frappe.local.request
+		# The query string too: a shared link keeps its filters after login.
+		target = "/" + request.path.lstrip("/")
+		if query := request.query_string.decode("utf-8", "replace"):
+			target += f"?{query}"
+		frappe.local.flags.redirect_location = f"{LOGIN_ROUTE}?redirect-to={quote(target, safe='/')}"
 		redirect = frappe.Redirect()
 		redirect.http_status_code = REDIRECT_STATUS
 		raise redirect
@@ -46,7 +52,7 @@ def get_context_for_dev() -> dict:
 
 def check_app_access() -> None:
 	if not has_app_access():
-		frappe.throw(_("You do not have permission to access"), frappe.PermissionError)
+		frappe.throw(_("You do not have permission to access Next Hire"), frappe.PermissionError)
 
 
 def has_app_access() -> bool:

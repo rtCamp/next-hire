@@ -133,6 +133,8 @@ export type Job = {
   summary: JobSummary;
   /** Null when Next Hire Settings has no careers site. */
   careers: JobCareers | null;
+  /** Write permission on this job, which its Timeline and Activity need. */
+  can_write: boolean;
   approval: JobApproval | null;
 };
 

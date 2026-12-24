@@ -8,6 +8,7 @@ import { useCachedCall } from "../../../data/call";
 import { plural } from "../../../data/format";
 import { showError } from "../../../data/notify";
 import {
+	ADD_BATCH,
 	SOURCING_API,
 	useAddContext,
 	type AddResult,
@@ -88,18 +89,25 @@ async function add() {
 	const rows = [...selected.value.values()];
 	if (!rows.length) return;
 	saving.value = true;
+	const result: AddResult = { added: [], skipped: [], failed: [] };
 	try {
-		const result = await call<AddResult>(SOURCING_API + "add_from_pool", {
-			job: props.job,
-			applicants: JSON.stringify(
-				rows.filter((row) => row.kind === "applicant").map((row) => row.id)
-			),
-			referrals: JSON.stringify(
-				rows.filter((row) => row.kind === "referral").map((row) => row.id)
-			),
-			stage: target.value.stage,
-			send_emails: target.value.sendEmails ? 1 : 0,
-		});
+		for (let start = 0; start < rows.length; start += ADD_BATCH) {
+			const batch = rows.slice(start, start + ADD_BATCH);
+			const part = await call<AddResult>(SOURCING_API + "add_from_pool", {
+				job: props.job,
+				applicants: JSON.stringify(
+					batch.filter((row) => row.kind === "applicant").map((row) => row.id)
+				),
+				referrals: JSON.stringify(
+					batch.filter((row) => row.kind === "referral").map((row) => row.id)
+				),
+				stage: target.value.stage,
+				send_emails: target.value.sendEmails ? 1 : 0,
+			});
+			result.added.push(...part.added);
+			result.skipped.push(...part.skipped);
+			result.failed.push(...part.failed);
+		}
 		if (result.added.length) {
 			toast.success(`${plural(result.added.length, "candidate")} added`, {
 				description: [
@@ -115,6 +123,7 @@ async function add() {
 			showError(result.failed.map((row) => row.error).join(" "), "Some could not be added");
 		else open.value = false;
 	} catch (error) {
+		if (result.added.length) emit("added");
 		showError(error, "Could not add them");
 	} finally {
 		saving.value = false;

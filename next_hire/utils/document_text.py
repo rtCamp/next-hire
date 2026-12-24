@@ -12,6 +12,8 @@ ODT_LINE_END = re.compile(r"</text:(?:p|h)>|<text:line-break\s*/>")
 ODT_TAB = re.compile(r"<text:tab\s*/>")
 ODT_SPACES = re.compile(r'<text:s(?:\s+text:c="(\d+)")?\s*/>')
 TAGS = re.compile(r"<[^>]+>")
+# The most a file inside a DOCX or ODT may expand to: a small zip can hold gigabytes.
+MAX_UNZIPPED_BYTES = 20 * 1024 * 1024
 
 # RTF groups whose text is not part of the document (fonts, colours, styles, metadata,
 # pictures). A group starting with "\*" is one to skip as well.
@@ -57,9 +59,20 @@ RTF_TOKEN = re.compile(
 )
 
 
-def odt_text(content: bytes) -> str:
+def read_zip_member(content: bytes, name: str) -> bytes:
+	"""One file of a zip archive. Raises ValueError when it expands past MAX_UNZIPPED_BYTES."""
 	with zipfile.ZipFile(io.BytesIO(content)) as archive:
-		xml = archive.read("content.xml").decode("utf-8", "ignore")
+		if archive.getinfo(name).file_size > MAX_UNZIPPED_BYTES:
+			raise ValueError(f"{name} is larger than {MAX_UNZIPPED_BYTES} bytes unzipped")
+		with archive.open(name) as member:
+			data = member.read(MAX_UNZIPPED_BYTES + 1)
+	if len(data) > MAX_UNZIPPED_BYTES:
+		raise ValueError(f"{name} is larger than {MAX_UNZIPPED_BYTES} bytes unzipped")
+	return data
+
+
+def odt_text(content: bytes) -> str:
+	xml = read_zip_member(content, "content.xml").decode("utf-8", "ignore")
 	xml = ODT_LINE_END.sub("\n", xml)
 	xml = ODT_TAB.sub("\t", xml)
 	xml = ODT_SPACES.sub(lambda match: " " * int(match.group(1) or 1), xml)
@@ -73,12 +86,13 @@ def rtf_text(content: bytes | str) -> str:
 
 
 class _RtfReader:
-	"""Walks the RTF tokens and keeps the text outside skipped groups. `\\ucN` sets how
-	many fallback characters follow a `\\uN` character; they are dropped."""
+	"""Walks the RTF tokens and keeps the text outside skipped groups and hidden text (`\\v`).
+	`\\ucN` sets how many fallback characters follow a `\\uN` character; they are dropped."""
 
 	def __init__(self):
 		self.stack = []
 		self.skipping = False
+		self.hidden = False
 		self.fallback = 1
 		self.to_drop = 0
 		self.out = []
@@ -99,9 +113,9 @@ class _RtfReader:
 
 	def _brace(self, brace: str) -> None:
 		if brace == "{":
-			self.stack.append((self.skipping, self.fallback))
+			self.stack.append((self.skipping, self.fallback, self.hidden))
 		elif self.stack:
-			self.skipping, self.fallback = self.stack.pop()
+			self.skipping, self.fallback, self.hidden = self.stack.pop()
 		self.to_drop = 0
 
 	def _symbol(self, symbol: str) -> None:
@@ -117,6 +131,10 @@ class _RtfReader:
 	def _word(self, word: str, arg: str) -> None:
 		if word in RTF_SKIPPED:
 			self.skipping = True
+		elif word == "v":
+			self.hidden = arg != "0"
+		elif word == "plain":
+			self.hidden = False
 		elif word == "uc":
 			self.fallback = int(arg or 1)
 		elif word == "u" and arg:
@@ -132,5 +150,6 @@ class _RtfReader:
 		if self.to_drop:
 			self.to_drop -= 1
 			return
-		if not self.skipping:
+		# Hidden text keeps its line breaks, so the lines around it stay apart.
+		if not self.skipping and not (self.hidden and not text.isspace()):
 			self.out.append(text)

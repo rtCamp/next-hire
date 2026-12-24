@@ -43,6 +43,7 @@ All `GET` in `next_hire.api.dashboard`. Period cards take `from_date` and `to_da
 
 ## Rules
 
+- HR staff only: the route has `hrOnly` and every endpoint uses `requires_hr_staff`.
 - Each endpoint checks read on the doctypes it counts. A tile is `null` when the user cannot read its doctype.
 - Read through `frappe.get_list`, or `frappe.qb.get_query(..., ignore_permissions=False)` when `get_list` cannot express the query. Never use `frappe.get_all` or `frappe.qb.from_`: they skip permissions.
 - Never read every applicant in a range. Group in SQL and keep every list bounded ([docs/performance.md](../../../../docs/performance.md)).

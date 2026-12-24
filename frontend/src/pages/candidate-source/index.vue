@@ -28,13 +28,13 @@ const data = useCachedCall<CandidateSourceAnalytics>(
 const summary = computed(() => data.data?.summary);
 const rows = computed(() => data.data?.rows ?? []);
 
-const GRAY_SOURCES = ["Other", "Not set"];
+const GRAY_SOURCES = ["other", "not_set"];
 const colors = computed(() => {
 	let next = 0;
 	return Object.fromEntries(
 		rows.value.map((row) => [
-			row.source,
-			GRAY_SOURCES.includes(row.source)
+			row.key,
+			GRAY_SOURCES.includes(row.key)
 				? OTHER_COLOR
 				: SERIES_COLORS[next++ % SERIES_COLORS.length],
 		])
@@ -98,14 +98,14 @@ const shares = computed(() =>
 	rows.value.map((row) => {
 		const applicants = share(row.applied, totals.value?.applied);
 		const hires = share(row.hired, totals.value?.hired);
-		return { source: row.source, applicants, hires, gap: hires - applicants };
+		return { key: row.key, source: row.source, applicants, hires, gap: hires - applicants };
 	})
 );
 const standout = computed(() => {
 	const best = [...shares.value]
-		.filter((row) => !GRAY_SOURCES.includes(row.source))
+		.filter((row) => !GRAY_SOURCES.includes(row.key))
 		.sort((a, b) => b.gap - a.gap)[0];
-	const row = rows.value.find((item) => item.source === best?.source);
+	const row = rows.value.find((item) => item.key === best?.key);
 	return best && best.gap > 0 && row ? { ...best, rate: row.hire_rate } : null;
 });
 
@@ -113,10 +113,10 @@ const standout = computed(() => {
 const weekLabels = computed(() => (data.data?.weeks ?? []).map((week, index) => `W${index + 1}`));
 const weekSeries = computed(() =>
 	rows.value.map((row) => ({
-		key: row.source,
+		key: row.key,
 		label: row.source,
-		color: colors.value[row.source],
-		values: (data.data?.weeks ?? []).map((week) => week.counts[row.source] ?? 0),
+		color: colors.value[row.key],
+		values: (data.data?.weeks ?? []).map((week) => week.counts[row.key] ?? 0),
 	}))
 );
 
@@ -252,11 +252,11 @@ const NUMBER = "px-2 py-2.5 text-right tabular-nums";
 							>
 								<span
 									v-for="row in shares.filter((item) => item[bar.key] > 0)"
-									:key="row.source"
+									:key="row.key"
 									class="flex items-center justify-center text-xs text-white"
 									:style="{
 										width: `${row[bar.key]}%`,
-										background: colors[row.source],
+										background: colors[row.key],
 									}"
 									:title="`${row.source}: ${row[bar.key]}%`"
 									>{{ row[bar.key] >= 9 ? `${row[bar.key]}%` : "" }}</span
@@ -274,13 +274,13 @@ const NUMBER = "px-2 py-2.5 text-right tabular-nums";
 								</div>
 								<div
 									v-for="row in shares"
-									:key="row.source"
+									:key="row.key"
 									class="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)_minmax(0,1fr)_4.5rem] items-center gap-3 border-t border-outline-gray-1 py-2"
 								>
 									<span class="flex min-w-0 items-center gap-2 text-ink-gray-8">
 										<span
 											class="size-2.5 shrink-0 rounded-1"
-											:style="{ background: colors[row.source] }"
+											:style="{ background: colors[row.key] }"
 										/>
 										<span class="truncate">{{ row.source }}</span>
 									</span>
@@ -448,14 +448,14 @@ const NUMBER = "px-2 py-2.5 text-right tabular-nums";
 						<tbody>
 							<tr
 								v-for="row in rows"
-								:key="row.source"
+								:key="row.key"
 								class="border-b border-outline-gray-1"
 							>
 								<td class="py-2.5">
 									<span class="flex items-center gap-2 text-ink-gray-9">
 										<span
 											class="size-2.5 shrink-0 rounded-1"
-											:style="{ background: colors[row.source] }"
+											:style="{ background: colors[row.key] }"
 										/>
 										{{ row.source }}
 									</span>
