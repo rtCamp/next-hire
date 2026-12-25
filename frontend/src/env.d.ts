@@ -14,6 +14,7 @@ interface Window {
   time_zone?: string;
   hr_staff?: boolean;
   frappe_appointment?: boolean;
+  frappe_comment_xt?: boolean;
   default_layouts?: Partial<
     Record<import("./data/layouts").LayoutPage, import("./data/layouts").Layout>
   >;

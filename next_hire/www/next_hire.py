@@ -16,7 +16,7 @@ from next_hire.utils.constants import (
 	SYSTEM_USER,
 	USER,
 )
-from next_hire.utils.integrations import frappe_appointment
+from next_hire.utils.integrations import frappe_appointment, frappe_comment_xt
 
 no_cache = 1
 
@@ -78,6 +78,7 @@ def get_boot() -> dict:
 			# Interview times are in the site's time zone, whatever the browser's is.
 			"time_zone": get_system_timezone(),
 			"frappe_appointment": frappe_appointment.installed(),
+			"frappe_comment_xt": frappe_comment_xt.installed(),
 			"hr_staff": is_hr_staff(),
 			"default_layouts": default_layouts(),
 		}

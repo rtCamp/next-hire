@@ -412,6 +412,28 @@ class TestAIMatch(IntegrationTestCase):
 		details = frappe.db.get_value(JOB_APPLICANT, applicant, "custom_nh_match_details")
 		self.assertIn(ai.PROVIDER, [result["provider"] for result in json.loads(details)])
 
+	def test_tests_never_touch_the_sites_count(self):
+		self.assertIn("test_ai_calls", ai._calls_key().decode())
+
+	def test_the_sites_count_survives_clear_cache(self):
+		prefixes = [key.rstrip("*") for key in frappe.get_hooks("persistent_cache_keys")]
+		self.assertTrue(any(ai.CALLS_KEY.startswith(prefix) for prefix in prefixes))
+
+	def test_a_pass_without_a_call_is_not_counted(self):
+		with patch("next_hire.utils.ai.daily_limit", return_value=1):
+			frappe.flags.next_hire_no_ai_call = True
+			try:
+				_result, complete = self._scored(_applicant())
+			finally:
+				frappe.flags.next_hire_no_ai_call = False
+			complete.assert_not_called()
+			self.assertTrue(frappe.flags.pop("next_hire_ai_skipped", None))
+			self.assertEqual(ai.calls_today(), 0)
+
+			# The job of its own then makes the one call the limit allows.
+			_result, complete = self._scored(_applicant())
+			self.assertEqual((complete.call_count, ai.calls_today()), (1, 1))
+
 
 class TestRematchWrites(IntegrationTestCase):
 	def test_a_rematch_writes_only_a_changed_result(self):
