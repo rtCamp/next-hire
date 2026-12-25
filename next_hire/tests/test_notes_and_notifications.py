@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import frappe
 from frappe.desk.form.utils import add_comment
 from frappe.tests import IntegrationTestCase
@@ -13,6 +15,7 @@ from next_hire.utils.constants import (
 	NOTIFICATION_MENTION,
 	USER,
 )
+from next_hire.utils.integrations import frappe_comment_xt
 from next_hire.utils.notifications import set_page_link
 
 WRITER = "nh-notes-writer@example.com"
@@ -165,6 +168,99 @@ class TestNotes(IntegrationTestCase):
 			candidate.delete_note(other.name)
 
 
+class TestNoteReplies(IntegrationTestCase):
+	"""Replies and visibility come from frappe_comment_xt. Without it, notes stay flat."""
+
+	def setUp(self):
+		for user in (WRITER, TAGGED, LATER, OTHER):
+			make_user(user, HR_ROLES)
+		self.applicant = make_applicant()
+		frappe.set_user(WRITER)
+		self.note = add_comment(JOB_APPLICANT, self.applicant, "<p>First</p>", WRITER, WRITER).name
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback()
+
+	def reply(self, to: str, content: str = "<p>Reply</p>", visibility: str = "Visible to everyone") -> str:
+		if not frappe_comment_xt.installed():
+			self.skipTest("frappe_comment_xt is not installed")
+		from frappe_comment_xt.overrides.whitelist.comment import add_comment_override
+
+		return add_comment_override(
+			JOB_APPLICANT, self.applicant, content, "", "", custom_visibility=visibility, custom_reply_to=to
+		).name
+
+	def notes(self) -> list[dict]:
+		activity = candidate.get_activity(self.applicant)
+		self.people = activity["people"]
+		return [item for item in activity["items"] if item["kind"] == "note"]
+
+	def test_replies_nest_under_their_note(self):
+		frappe.set_user(OTHER)
+		first = self.reply(self.note)
+		frappe.set_user(WRITER)
+		second = self.reply(first)
+
+		notes = self.notes()
+		self.assertEqual([note["name"] for note in notes], [self.note])
+		self.assertEqual([reply["name"] for reply in notes[0]["replies"]], [first])
+		self.assertEqual([reply["name"] for reply in notes[0]["replies"][0]["replies"]], [second])
+		self.assertFalse(notes[0]["replies"][0]["can_edit"])
+		self.assertIn(OTHER, self.people)
+
+	def test_hidden_comments_stay_hidden(self):
+		frappe.set_user(OTHER)
+		private_reply = self.reply(self.note, "<p>Mine</p>", "Visible to only you")
+		frappe.db.set_value(
+			COMMENT,
+			add_comment(JOB_APPLICANT, self.applicant, "<p>Own</p>", OTHER, OTHER).name,
+			"custom_visibility",
+			"Visible to only you",
+		)
+
+		self.assertEqual(len(self.notes()), 2)
+		self.assertEqual([reply["name"] for reply in self.notes()[-1]["replies"]], [private_reply])
+		frappe.set_user(WRITER)
+		notes = self.notes()
+		self.assertEqual([note["name"] for note in notes], [self.note])
+		self.assertEqual(notes[0]["replies"], [])
+
+	def test_delete_removes_the_thread(self):
+		frappe.set_user(OTHER)
+		first = self.reply(self.note)
+		second = self.reply(first)
+		frappe.set_user(WRITER)
+		candidate.delete_note(self.note)
+		for name in (self.note, first, second):
+			self.assertFalse(frappe.db.exists(COMMENT, name))
+
+	def test_edit_keeps_mention_rows_in_step(self):
+		first = self.reply(self.note)
+		candidate.update_note(first, f"<p>{mention(LATER)}</p>")
+		mentioned = [row.user for row in frappe.get_doc(COMMENT, first).custom_mentions]
+		self.assertEqual(mentioned, [LATER])
+
+	def test_thread_notification_links_to_the_reply(self):
+		frappe.set_user(OTHER)
+		first = self.reply(self.note)
+		link = frappe.db.get_value(
+			NOTIFICATION_LOG, {"for_user": WRITER, "document_name": self.applicant}, "link"
+		)
+		self.assertTrue(link.endswith(f"?tab=activity&activity=notes&note={first}"))
+
+		frappe.set_user(WRITER)
+		item = notifications.get_notifications()["items"][0]
+		self.assertTrue(item["reply"])
+		self.assertTrue(item["path"].endswith(f"&note={first}"))
+
+	def test_without_the_app_notes_stay_flat(self):
+		with patch.object(frappe_comment_xt, "installed", return_value=False):
+			notes = self.notes()
+		self.assertEqual([note["name"] for note in notes], [self.note])
+		self.assertNotIn("replies", notes[0])
+
+
 class TestNotifications(IntegrationTestCase):
 	def setUp(self):
 		for user in (WRITER, TAGGED):
@@ -212,6 +308,7 @@ class TestNotifications(IntegrationTestCase):
 			f"/next-hire/candidates/{self.applicant}?tab=activity&activity=notes&note={self.note}",
 		)
 		self.assertIn("@", item["quote"])
+		self.assertFalse(item["reply"])
 		self.assertEqual(data["unread"], 1)
 		self.assertIn(WRITER, data["people"])
 

@@ -220,6 +220,9 @@ scheduler_events = {
 # `ai_match` scores nothing until scoring with AI is on in Next Hire Settings (next_hire/utils/ai.py).
 next_hire_match_providers = ["next_hire.utils.matching.skill_match", "next_hire.utils.ai.ai_match"]
 
+# Today's model call count (`utils/ai.py`) survives clear-cache and migrate, so the daily limit holds.
+persistent_cache_keys = ["next_hire:ai_calls:*"]
+
 # Functions called with (text, file_url) that read Add candidate fields from a resume:
 # return {"values": {...}, "check": [...]} or a dict of values. See next_hire/utils/resume_fields.py.
 # next_hire_resume_parsers = ["my_app.recruiting.parse_resume"]

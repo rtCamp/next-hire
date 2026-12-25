@@ -27,6 +27,7 @@ The UI checks only keep the screen clean. The real guard is on the server: any u
 - `can_read`, `can_write`, `can_create`, `can_delete`, `can_submit`, `can_cancel`: Frappe's own boot lists, cut down to `APP_DOCTYPES`,
 - `hr_staff`: the user has an HR role (System Manager, HR Manager or HR User),
 - `frappe_appointment`: the app is installed,
+- `frappe_comment_xt`: the app is installed (replies to notes),
 - `time_zone`: the site's time zone, which every interview time uses.
 
 The frontend reads it through `src/data/boot.ts`: `canRead`, `canWrite`, `canCreate`, `canReadAll`. On the dev server, `main.ts` gets the same data from `get_context_for_dev` (developer mode only).
@@ -43,6 +44,7 @@ The frontend reads it through `src/data/boot.ts`: `canRead`, `canWrite`, `canCre
 - A job's Timeline and Activity, with approval notes, need write permission on the job.
 - Field permission levels apply. The Candidate page sends expected salary only to users who can read its level, and email and phone only to users with the email permission on the applicant.
 - Add candidate, the talent pool and their reads need create on Job Applicant. Schedule interview and its options need write on Interview and on the Job Applicant.
+- With frappe_comment_xt, a note or reply follows its visibility (everyone, mentioned users, or only the writer), as in Desk.
 - Stage Log and Status Log follow their Job Applicant: a user reads a log only when they can read its applicant (`permissions.py`, `query_permissions.py`). They are deleted with the applicant.
 - Job Opening is not an entry doctype, because many sites give it Guest read for a job board.
 - Job Applicant's `source_name` ignores user permissions, so HR can open candidates referred by any employee.

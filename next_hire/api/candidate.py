@@ -77,6 +77,7 @@ from next_hire.utils.field_layout import (
 	preview_context,
 	unreadable_fields,
 )
+from next_hire.utils.integrations import frappe_comment_xt
 from next_hire.utils.offer import existing_offer, offer_defaults, offer_exists_message
 from next_hire.utils.pipeline import (
 	email_context,
@@ -420,7 +421,7 @@ def get_activity(name: str, limit: int = 50, kinds: str | list | None = None) ->
 
 	items.sort(key=lambda item: str(item["on"]), reverse=True)
 	items = items[:limit]
-	return {"items": items, "people": user_info(item["by"] for item in items)}
+	return {"items": items, "people": user_info(_authors(items))}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -429,14 +430,20 @@ def update_note(name: str, content: str) -> None:
 	note = _note(name)
 	doc = frappe.get_doc(COMMENT, note.name)
 	doc.content = content
+	if frappe_comment_xt.installed():
+		frappe_comment_xt.set_mentions(doc)
 	doc.save(ignore_permissions=True)
 
 
 @frappe.whitelist(methods=["POST"])
 def delete_note(name: str) -> None:
-	"""Delete the user's own note (a System Manager deletes anyone's)."""
+	"""Delete the user's own note (a System Manager deletes anyone's), with its replies."""
 	note = _note(name, deleting=True)
-	frappe.delete_doc(COMMENT, note.name, ignore_permissions=True)
+	names = [note.name]
+	if frappe_comment_xt.installed():
+		names += frappe_comment_xt.thread(JOB_APPLICANT, note.reference_name, note.name)
+	for comment in names:
+		frappe.delete_doc(COMMENT, comment, ignore_permissions=True)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -880,33 +887,49 @@ def _reminder_templates() -> dict[str, str]:
 
 
 def _notes(name: str, limit: int) -> list[dict]:
-	"""Comments on the candidate. Read like the Desk form timeline (`get_comments`).
-	`html` keeps the @mentions. It is sanitized again here, JSON-looking text too, since
+	"""Comments on the candidate. Read like the Desk form timeline (`get_comments`). With
+	frappe_comment_xt, only the notes the user may see, each with its replies nested."""
+	fields = ["name", "creation", "modified", "owner", "content"]
+	filters = {"reference_doctype": JOB_APPLICANT, "reference_name": name, "comment_type": COMMENT_NOTE}
+	if not frappe_comment_xt.installed():
+		rows = frappe.get_all(COMMENT, fields=fields, filters=filters, order_by="creation desc", limit=limit)
+		return [_note_item(row) for row in rows]
+
+	filters["custom_reply_to"] = ["is", "not set"]
+	rows = frappe.get_all(
+		COMMENT,
+		fields=[*fields, *frappe_comment_xt.REPLY_FIELDS],
+		filters=filters,
+		order_by="creation desc",
+		limit=limit,
+	)
+	replies = frappe_comment_xt.replies(JOB_APPLICANT, name, fields)
+	return [_note_item(row, replies) for row in frappe_comment_xt.visible(rows)]
+
+
+def _note_item(row, replies: dict[str, list] | None = None) -> dict:
+	"""`html` keeps the @mentions. It is sanitized again here, JSON-looking text too, since
 	the page shows it as HTML and a row may not have gone through Comment's `validate`."""
-	return [
-		{
-			"kind": "note",
-			"name": row.name,
-			"on": row.creation,
-			"by": row.owner,
-			"text": _text(row.content),
-			"html": sanitize_html(row.content or "", always_sanitize=True),
-			"edited": row.modified > row.creation,
-			"can_edit": _may_change_note(row.owner),
-			"can_delete": _may_change_note(row.owner, deleting=True),
-		}
-		for row in frappe.get_all(
-			COMMENT,
-			fields=["name", "creation", "modified", "owner", "content"],
-			filters={
-				"reference_doctype": JOB_APPLICANT,
-				"reference_name": name,
-				"comment_type": COMMENT_NOTE,
-			},
-			order_by="creation desc",
-			limit=limit,
-		)
-	]
+	item = {
+		"kind": "note",
+		"name": row.name,
+		"on": row.creation,
+		"by": row.owner,
+		"text": _text(row.content),
+		"html": sanitize_html(row.content or "", always_sanitize=True),
+		"edited": row.modified > row.creation,
+		"can_edit": _may_change_note(row.owner),
+		"can_delete": _may_change_note(row.owner, deleting=True),
+	}
+	if replies is not None:
+		item["replies"] = [_note_item(reply, replies) for reply in replies.get(row.name, [])]
+	return item
+
+
+def _authors(items: list[dict]):
+	for item in items:
+		yield item["by"]
+		yield from _authors(item.get("replies", []))
 
 
 def _may_change_note(owner: str, deleting: bool = False) -> bool:

@@ -315,24 +315,28 @@ export type Documents = {
   rows: Document[];
 };
 
+export type Note = {
+  kind: "note";
+  /** The Comment. */
+  name: string;
+  on: string;
+  by: string;
+  text: string | null;
+  /** The note as saved, with its @ mentions; sanitized on the server. */
+  html: string;
+  edited: boolean;
+  /** Only the writer edits a note; the writer or a System Manager deletes it. */
+  can_edit: boolean;
+  can_delete: boolean;
+  /** Oldest first; only with frappe_comment_xt. */
+  replies?: Note[];
+};
+
 export type ActivityItem =
   | { kind: "applied"; on: string; by: string }
   | { kind: "status"; on: string; by: string; from: string; to: string }
   | { kind: "stage"; on: string; by: string; from: string; to: string }
-  | {
-      kind: "note";
-      /** The Comment. */
-      name: string;
-      on: string;
-      by: string;
-      text: string | null;
-      /** The note as saved, with its @ mentions; sanitized on the server. */
-      html: string;
-      edited: boolean;
-      /** Only the writer edits a note; the writer or a System Manager deletes it. */
-      can_edit: boolean;
-      can_delete: boolean;
-    }
+  | Note
   | Email
   | {
       kind: "interview";

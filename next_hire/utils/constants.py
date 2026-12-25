@@ -167,6 +167,9 @@ APPOINTMENT_GROUP_MEMBER = "Members"
 USER_APPOINTMENT_AVAILABILITY = "User Appointment Availability"
 # A booking page's public path, followed by the Appointment Group's name.
 BOOKING_PAGE_ROUTE = "/schedule/gr/"
+
+# Optional app for note replies and visibility
+FRAPPE_COMMENT_XT = "frappe_comment_xt"
 JOB_APPLICANT_OPEN = "Open"
 # HRMS sets the applicant to the offer status when the offer is accepted or rejected.
 JOB_APPLICANT_HIRED = "Accepted"
