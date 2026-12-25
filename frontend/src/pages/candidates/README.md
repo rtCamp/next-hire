@@ -52,7 +52,8 @@ All in `next_hire.api.candidates`, unless named.
 
 ## Rules
 
-- Every endpoint checks read on Job Applicant. `get_job_options` also needs read on Job Opening.
+- Every endpoint checks read on Job Applicant.
+- `get_job_options` and `get_top_matches` also need read on Job Opening. Without it the job menu offers only open or all jobs, Top matches is off, the Job filter is hidden and the job is plain text. Job titles are read on the server.
 - Only users with write on Job Applicant can move cards. A move is optimistic and rolls back on error. A move to Rejected opens the Reject dialog first.
 - Search matches name or email as typed: `%` and `_` are plain characters.
 - Menus and filters show no counts: counting on every open is too slow.

@@ -1,6 +1,6 @@
 from next_hire.utils import job_approval
 from next_hire.utils.pipeline import plain_text, validate_job_opening
-from next_hire.utils.resume import on_job_update
+from next_hire.utils.rematch import on_job_update
 
 
 def before_insert(doc, method=None):

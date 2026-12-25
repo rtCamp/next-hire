@@ -19,9 +19,8 @@ from next_hire.utils.constants import (
 	JOB_APPLICANT,
 	JOB_OPENING,
 	JOB_OPENING_CLOSED,
-	NEXT_HIRE_SETTINGS,
 )
-from next_hire.utils.settings import closed_statuses
+from next_hire.utils.settings import closed_statuses, get_settings
 
 PROVIDER = "ai"
 LABEL = "AI assessment"
@@ -40,7 +39,7 @@ FALLBACK_BETA = "server-side-fallback-2026-07-01"
 # The longest text sent for one field. A resume is a few pages.
 MAX_VALUE_LENGTH = 20_000
 # A phone number to redact: digits with spaces, brackets, dots or dashes, on one line
-# (`resume.PHONE_PATTERN` spans lines, which would join two numbers into one).
+# (`resume_fields.PHONE_PATTERN` spans lines, which would join two numbers into one).
 REDACT_PHONE = re.compile(r"\+?\d[\d ().-]{8,}\d")
 # The answer kept on the applicant: requirements met and missing, their length, and the
 # quote that backs a requirement met.
@@ -155,28 +154,28 @@ def ai_match(applicant) -> dict | None:
 	job = _job(applicant.job_title)
 	if not job:
 		return None
-	candidate = document_data(applicant, settings.candidate_fields, redact=_redactor(applicant))
-	job_data = document_data(job, settings.job_fields)
-	if not job_data or not _has_text(applicant, settings.candidate_fields):
+	data, prompt = _request(applicant, job, settings)
+	if not data["job"] or not _has_text(applicant, settings.candidate_fields):
 		return None
 
-	prompt = json.dumps({"job": job_data, "candidate": candidate}, indent=1, ensure_ascii=False)
 	input_hash = _input_hash(settings, prompt)
 	stored = stored_result(applicant)
 	if stored and stored.get("input_hash") == input_hash:
 		# The same words went to the model, but the flags may have changed since: the
 		# reasons to check the answer are worked out again.
 		return _weighted({**stored, "check": check_reasons(applicant)}, settings)
+	kept = _weighted(stored, settings) if stored else None
 	closed = applicant.get("status") in closed_statuses() or job.status == JOB_OPENING_CLOSED
 	if (closed and not frappe.flags.next_hire_force_ai) or frappe.cache.get_value(PAUSE_KEY):
-		return _weighted(stored, settings) if stored else None
+		return kept
 	if frappe.flags.next_hire_no_ai_call:
 		# Asked in a job of its own (`applicant_jobs`); the score keeps the old answer until then.
-		frappe.flags.next_hire_ai_skipped = True
-		return _weighted(stored, settings) if stored else None
+		if not _limit_reached():
+			frappe.flags.next_hire_ai_skipped = True
+		return kept
 	# Counted only here, just before the call, so a pass that makes none costs nothing.
 	if not _within_daily_limit():
-		return _weighted(stored, settings) if stored else None
+		return kept
 
 	# For `rematch_job`: a model answer is committed as soon as it is in.
 	frappe.flags.next_hire_ai_called = True
@@ -186,13 +185,13 @@ def ai_match(applicant) -> dict | None:
 		# The API is down or refuses: pause it, log once, keep what the candidate had.
 		frappe.cache.set_value(PAUSE_KEY, 1, expires_in_sec=PAUSE_SECONDS)
 		frappe.log_error(title=_("Next Hire: scoring with AI paused: {0}").format(error)[:140])
-		return _weighted(stored, settings) if stored else None
+		return kept
 	except ValueError as error:
 		# The model declined this candidate or did not answer in shape: this one only.
 		frappe.log_error(
 			title=_("Next Hire: no AI assessment for {0}: {1}").format(applicant.name, error)[:140]
 		)
-		return _weighted(stored, settings) if stored else None
+		return kept
 	result = {
 		"provider": PROVIDER,
 		"label": LABEL,
@@ -219,11 +218,7 @@ def check_reasons(applicant) -> list[str]:
 
 
 def resume_flags(applicant) -> list[dict]:
-	try:
-		flags = frappe.parse_json(applicant.get("custom_nh_resume_flags") or "[]") or []
-	except ValueError:
-		return []
-	return [flag for flag in flags if isinstance(flag, dict)]
+	return frappe.parse_json(applicant.get("custom_nh_resume_flags") or "[]") or []
 
 
 def _weighted(result: dict, settings: frappe._dict) -> dict:
@@ -244,42 +239,39 @@ def request_preview(applicant: str) -> dict:
 	job = _job(doc.job_title) if doc.job_title else None
 	if not job:
 		return {"error": "The candidate has no job"}
-	data = {
-		"job": document_data(job, settings.job_fields),
-		"candidate": document_data(doc, settings.candidate_fields, redact=_redactor(doc)),
-	}
-	prompt = json.dumps(data, indent=1, ensure_ascii=False)
+	data, prompt = _request(doc, job, settings)
+	input_hash = _input_hash(settings, prompt)
 	stored = stored_result(doc)
 	return {
 		"provider": settings.provider,
 		"model": settings.model,
 		"system": SYSTEM_PROMPT,
 		"user": data,
-		"input_hash": _input_hash(settings, prompt),
-		"would_reuse_stored_answer": bool(
-			stored and stored.get("input_hash") == _input_hash(settings, prompt)
-		),
+		"input_hash": input_hash,
+		"would_reuse_stored_answer": bool(stored and stored.get("input_hash") == input_hash),
 		"flags": resume_flags(doc),
 	}
 
 
+def _request(applicant, job, settings: frappe._dict) -> tuple[dict, str]:
+	data = {
+		"job": document_data(job, settings.job_fields),
+		"candidate": document_data(applicant, settings.candidate_fields, redact=_redactor(applicant)),
+	}
+	return data, json.dumps(data, indent=1, ensure_ascii=False)
+
+
 def stored_result(applicant) -> dict | None:
 	"""The AI assessment stored on the applicant from the last match, if any."""
-	try:
-		results = frappe.parse_json(applicant.get("custom_nh_match_details") or "[]") or []
-	except ValueError:
-		return None
-	return next(
-		(result for result in results if isinstance(result, dict) and result.get("provider") == PROVIDER),
-		None,
-	)
+	results = frappe.parse_json(applicant.get("custom_nh_match_details") or "[]") or []
+	return next((result for result in results if result.get("provider") == PROVIDER), None)
 
 
 @frappe.request_cache
 def daily_limit() -> int | None:
 	"""The limit of model calls a day (Next Hire Settings), or None for no limit. Read once
 	per request or background job, from the cached settings."""
-	limit = cint(frappe.get_cached_doc(NEXT_HIRE_SETTINGS).ai_daily_limit)
+	limit = cint(get_settings().ai_daily_limit)
 	return limit if limit > 0 else None
 
 
@@ -294,6 +286,11 @@ def calls_today() -> int:
 def _calls_key() -> str:
 	key = TEST_CALLS_KEY if frappe.in_test else CALLS_KEY
 	return frappe.cache.make_key(key.format(frappe.utils.today()))
+
+
+def _limit_reached() -> bool:
+	limit = daily_limit()
+	return limit is not None and calls_today() >= limit
 
 
 def _within_daily_limit() -> bool:
@@ -312,7 +309,7 @@ def ai_settings() -> frappe._dict | None:
 	"""The API to call and the fields to send, or None while scoring with AI is off or not
 	set up. Read once per request or background job: the API key is a query of its own,
 	and a rematch asks for every candidate."""
-	settings = frappe.get_cached_doc(NEXT_HIRE_SETTINGS)
+	settings = get_settings()
 	if not cint(settings.ai_match) or not settings.ai_model:
 		return None
 	provider = settings.ai_provider or AI_PROVIDER_ANTHROPIC
@@ -410,6 +407,11 @@ def test_connection(settings: frappe._dict) -> None:
 		_json_object(content)
 	except ValueError as error:
 		raise AIMatchError(_("The model did not answer with JSON: {0}").format(error)) from error
+
+
+def ai_paused() -> bool:
+	"""Scoring with AI is on but paused after an API failure."""
+	return bool(ai_settings() and frappe.cache.get_value(PAUSE_KEY))
 
 
 def resume_pause() -> None:
@@ -533,8 +535,8 @@ def _has_text(applicant, fieldnames: list[str]) -> bool:
 def _redactor(applicant):
 	"""A function that removes the candidate's name, email, phone and flagged passages from a text.
 	The resume's first line can hold a longer name than the record."""
-	from next_hire.utils.resume import EMAIL_PATTERN, PHONE_DIGITS
 	from next_hire.utils.resume_check import clean_text
+	from next_hire.utils.resume_fields import EMAIL_PATTERN, PHONE_DIGITS
 
 	flags = resume_flags(applicant)
 
@@ -565,7 +567,7 @@ def _redactor(applicant):
 def _header_name(text: str) -> str | None:
 	"""The name on a resume's first line, before any title or place. Only the first line, so a later
 	sentence does not pass for a name."""
-	from next_hire.utils.resume import NAME_WORD
+	from next_hire.utils.resume_fields import NAME_WORD
 
 	first = next((line.strip() for line in text.splitlines() if line.strip()), "")
 	words = re.split(r"\s+[-\u2013\u2014|\u2022\u00b7]\s+|[,|]", first)[0].split()

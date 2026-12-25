@@ -95,8 +95,7 @@ def send_template(
 	"""Render the template and email it to each recipient separately, logged as one Communication.
 	Never sent from the user who triggered it: a website applicant is Guest. System emails pass
 	`check_permission=False`."""
-	recipients = sorted({email.strip() for email in recipients if email and email.strip()})
-	if not recipients:
+	if not any((email or "").strip() for email in recipients):
 		return None
 	if check_permission:
 		frappe.has_permission(reference_doctype, "email", doc=reference_name, throw=True)

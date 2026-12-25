@@ -17,10 +17,13 @@ from next_hire.utils.constants import (
 	INTERVIEW_STAGE,
 	INTERVIEW_TYPE,
 	JOB_APPLICANT,
+	JOB_OFFER,
 	JOB_OPENING,
 	JOB_OPENING_OPEN,
 	SKILL,
+	USER,
 )
+from next_hire.utils.offer import offer_defaults
 
 # The stages of a test job. The second is an interview stage.
 TEST_STAGES = ("nh-test Applied", "nh-test Interview", "nh-test Offer")
@@ -45,6 +48,20 @@ def unique(prefix: str) -> str:
 
 def company() -> str:
 	return frappe.defaults.get_global_default("company") or frappe.db.get_value(COMPANY, {}, "name")
+
+
+def make_user(email: str, roles: list[str] | tuple[str, ...] = (), enabled: int = 1) -> str:
+	"""A user with exactly `roles`."""
+	if not frappe.db.exists(USER, email):
+		frappe.get_doc(
+			{"doctype": USER, "email": email, "first_name": email.split("@")[0], "send_welcome_email": 0}
+		).insert(ignore_permissions=True)
+	user = frappe.get_doc(USER, email)
+	user.enabled = enabled
+	user.flags.ignore_permissions = True
+	user.set("roles", [])
+	user.add_roles(*roles)
+	return email
 
 
 def make_skill(name: str = TEST_SKILL) -> str:
@@ -153,5 +170,13 @@ def make_employee(**values) -> str:
 			**values,
 		}
 	)
+	doc.insert(ignore_permissions=True)
+	return doc.name
+
+
+def make_offer(applicant: str | None = None) -> str:
+	"""A draft Job Offer to `applicant` (a new one with a designation by default)."""
+	applicant = applicant or make_applicant(designation=make_designation()).name
+	doc = frappe.get_doc({"doctype": JOB_OFFER, **offer_defaults(applicant)})
 	doc.insert(ignore_permissions=True)
 	return doc.name

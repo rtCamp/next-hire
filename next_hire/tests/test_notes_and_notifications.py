@@ -6,6 +6,7 @@ from frappe.tests import IntegrationTestCase
 
 from next_hire.api import candidate, notifications
 from next_hire.api.candidate import journey_steps
+from next_hire.tests.utils import make_user
 from next_hire.utils.constants import (
 	COMMENT,
 	JOB_APPLICANT,
@@ -22,15 +23,6 @@ TAGGED = "nh-notes-tagged@example.com"
 LATER = "nh-notes-later@example.com"
 OTHER = "nh-notes-other@example.com"
 HR_ROLES = ("HR User",)
-
-
-def make_user(email: str) -> str:
-	if not frappe.db.exists(USER, email):
-		user = frappe.get_doc(
-			{"doctype": USER, "email": email, "first_name": email.split("@")[0], "send_welcome_email": 0}
-		).insert(ignore_permissions=True)
-		user.add_roles(*HR_ROLES)
-	return email
 
 
 def make_applicant() -> str:
@@ -65,7 +57,7 @@ def mentions_of(user: str, applicant: str) -> int:
 class TestNotes(IntegrationTestCase):
 	def setUp(self):
 		for user in (WRITER, TAGGED, LATER, OTHER):
-			make_user(user)
+			make_user(user, HR_ROLES)
 		self.applicant = make_applicant()
 		frappe.set_user(WRITER)
 		self.note = add_comment(
@@ -181,7 +173,7 @@ class TestNoteReplies(IntegrationTestCase):
 
 	def setUp(self):
 		for user in (WRITER, TAGGED, LATER, OTHER):
-			make_user(user)
+			make_user(user, HR_ROLES)
 		self.applicant = make_applicant()
 		frappe.set_user(WRITER)
 		self.note = add_comment(JOB_APPLICANT, self.applicant, "<p>First</p>", WRITER, WRITER).name
@@ -272,7 +264,7 @@ class TestNoteReplies(IntegrationTestCase):
 class TestNotifications(IntegrationTestCase):
 	def setUp(self):
 		for user in (WRITER, TAGGED):
-			make_user(user)
+			make_user(user, HR_ROLES)
 		self.applicant = make_applicant()
 		frappe.set_user(WRITER)
 		self.note = add_comment(
@@ -297,6 +289,11 @@ class TestNotifications(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		# Each test starts clean: its notes and notifications would show in the next one.
 		frappe.db.rollback()
+
+	def test_unread_count_counts_own_hiring_notifications_only(self):
+		self.assertEqual(notifications.get_unread_count(), 1)
+		notifications.mark_read()
+		self.assertEqual(notifications.get_unread_count(), 0)
 
 	def test_sheet_shows_own_hiring_notifications(self):
 		data = notifications.get_notifications()

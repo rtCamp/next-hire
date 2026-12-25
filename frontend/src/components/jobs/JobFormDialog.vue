@@ -396,6 +396,7 @@ async function save() {
 			const name = (await call(UPDATE_JOB, {
 				name: props.job,
 				values: changedValues(),
+				modified: form.data?.modified ?? undefined,
 			})) as string | null;
 			toast.success("Job saved");
 			emit("saved", name || props.job);

@@ -100,7 +100,7 @@ class TestRescoreToast(IntegrationTestCase):
 		settings = frappe.get_single(NEXT_HIRE_SETTINGS)
 		settings.update(values)
 		with (
-			patch("next_hire.utils.resume.enqueue_rematch_open_jobs"),
+			patch("next_hire.utils.rematch.enqueue_rematch_open_jobs"),
 			patch("next_hire.utils.ai.resume_pause"),
 		):
 			settings.save(ignore_permissions=True)

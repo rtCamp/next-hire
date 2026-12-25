@@ -9,7 +9,7 @@ import frappe
 from frappe.utils import cint, strip_html
 
 from next_hire.api.candidate import journey_steps
-from next_hire.utils import page_size, user_info
+from next_hire.utils import STAGES_FIELD, page_size, user_info
 from next_hire.utils.constants import (
 	APP_NAME,
 	APP_ROUTE,
@@ -29,6 +29,7 @@ TABS = ("all", "unread", "mention")
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_notifications(tab: str = "all", limit: int = 20, offset: int = 0) -> dict:
 	"""Newest first, `limit` at a time. `tab` is all, unread or mention."""
 	if tab not in TABS:
@@ -53,13 +54,15 @@ def get_notifications(tab: str = "all", limit: int = 20, offset: int = 0) -> dic
 		filters=_filters(tab),
 		order_by="creation desc",
 		limit=limit + 1,
-		start=max(cint(offset), 0),
+		offset=max(cint(offset), 0),
 	)
 	has_more = len(rows) > limit
 	rows = rows[:limit]
 	titles = _titles(rows)
-	return {
-		"items": [
+	items = []
+	for row in rows:
+		title = titles.get((row.document_type, row.document_name), {})
+		items.append(
 			{
 				"name": row.name,
 				"type": row.type,
@@ -68,20 +71,18 @@ def get_notifications(tab: str = "all", limit: int = 20, offset: int = 0) -> dic
 				"by": row.from_user,
 				"doctype": row.document_type,
 				"docname": row.document_name,
-				"title": titles.get((row.document_type, row.document_name), {}).get("title")
-				or row.document_name,
-				"subtitle": titles.get((row.document_type, row.document_name), {}).get("subtitle"),
-				"journey": titles.get((row.document_type, row.document_name), {}).get("journey")
-				if row.type == NOTIFICATION_MENTION
-				else None,
+				"title": title.get("title") or row.document_name,
+				"subtitle": title.get("subtitle"),
+				"journey": title.get("journey") if row.type == NOTIFICATION_MENTION else None,
 				"text": _plain(row.subject),
 				"quote": _quote(row.email_content) if row.type == NOTIFICATION_MENTION else None,
 				"path": page_path(row.document_type, row.document_name, row.type, _note(row))
 				or _app_path(row.link),
 				"reply": _is_reply(row),
 			}
-			for row in rows
-		],
+		)
+	return {
+		"items": items,
 		"has_more": has_more,
 		"people": user_info(row.from_user for row in rows),
 		"unread": _unread(),
@@ -89,6 +90,7 @@ def get_notifications(tab: str = "all", limit: int = 20, offset: int = 0) -> dic
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_unread_count() -> int:
 	return _unread()
 
@@ -100,11 +102,13 @@ def mark_read(names: str | list | None = None, read: int = 1) -> int:
 	if frappe.flags.read_only:
 		return _unread()
 	filters = {"for_user": frappe.session.user, "app": APP_NAME}
-	if names:
-		names = frappe.parse_json(names) if isinstance(names, str) else names
+	if names is not None:
+		names = frappe.parse_json(names)
 		# A list of names only: a dict here would reach the query as a filter.
 		if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
 			frappe.throw(frappe._("Pass a list of notification names"), frappe.ValidationError)
+		if not names:
+			return _unread()
 		filters["name"] = ["in", names]
 	else:
 		filters["read"] = 0
@@ -237,7 +241,7 @@ def _journey_data(applicants: list) -> tuple[dict[str, list[str]], dict[str, dic
 			filters={
 				"parent": ["in", jobs],
 				"parenttype": JOB_OPENING,
-				"parentfield": "custom_nh_stages",
+				"parentfield": STAGES_FIELD,
 			},
 			order_by="parent asc, idx asc",
 		)

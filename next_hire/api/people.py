@@ -12,6 +12,7 @@ SEARCH_LIMIT = 10
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def search_users(
 	txt: str = "",
 	limit: int = SEARCH_LIMIT,
@@ -51,6 +52,7 @@ def search_users(
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def search_employees(txt: str = "", limit: int = SEARCH_LIMIT) -> list[dict]:
 	"""Active employees matching `txt`, for the Referred by picker. Ignores user permissions, as the
 	Source Name link in Desk does."""
@@ -107,11 +109,12 @@ def _users(txt: str, limit: int, holders=None, exclude: bool = False, name: str 
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_people_by_email(emails: str | list) -> dict[str, dict]:
 	"""The name and photo behind each address, for the Team picker of a stage. Needs the
 	select permission on User, as the other people pickers."""
 	frappe.has_permission(USER, "select", throw=True)
-	emails = frappe.parse_json(emails) if isinstance(emails, str) else emails
+	emails = frappe.parse_json(emails)
 	if not isinstance(emails, list) or not all(isinstance(email, str) for email in emails):
 		frappe.throw(_("Send the email addresses as a list"), frappe.ValidationError)
 	return people_by_email(set(emails[: SEARCH_LIMIT * 5]))

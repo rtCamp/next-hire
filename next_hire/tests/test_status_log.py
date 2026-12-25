@@ -8,7 +8,7 @@ from next_hire.api.candidate import _status_history
 from next_hire.install import INTERVIEW_TIME_FIELDS, make_property_setters
 from next_hire.patches import fill_status_log
 from next_hire.tests import utils
-from next_hire.tests.test_boot import make_user
+from next_hire.tests.utils import make_user
 from next_hire.utils.constants import (
 	ALWAYS_CLOSED_STATUSES,
 	INTERVIEW,

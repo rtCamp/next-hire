@@ -10,6 +10,7 @@ from next_hire.utils.constants import JOB_APPLICANT, JOB_OPENING
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_filter_meta(doctype: str) -> dict:
 	"""`fields`: the Filter menu's fields, each with its operators."""
 	if doctype not in (JOB_OPENING, JOB_APPLICANT, *form_doctypes()):

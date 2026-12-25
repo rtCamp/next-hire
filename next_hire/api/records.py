@@ -4,16 +4,19 @@ place. Fields follow the doctype meta, as in Desk. Saves go through the document
 
 import frappe
 from frappe import _
-from frappe.utils import cint
+from frappe.utils import cint, flt
 
 from next_hire.utils import (
 	MAX_LIST_ROWS,
 	as_time,
+	check_modified,
 	field_filters,
 	like_pattern,
 	list_count,
+	merge_rows,
 	page_size,
 	paged,
+	table_rows,
 )
 from next_hire.utils.constants import (
 	APPOINTMENT_GROUP,
@@ -52,8 +55,6 @@ FORM_DOCTYPES = (*RECORD_DOCTYPES, *IN_PLACE_DOCTYPES, STAFFING_PLAN)
 GROUP_TYPES = ("Section Break", "Tab Break")
 LAYOUT_TYPES = (*GROUP_TYPES, "Column Break")
 TABLE_TYPES = ("Table", "Table MultiSelect")
-# Plural labels that are not the label plus "s".
-PLURALS = {BRANCH: "Branches"}
 # Field types that hold no value of their own.
 NO_VALUE_TYPES = (*LAYOUT_TYPES, "HTML", "Button", "Image", "Fold", "Heading")
 
@@ -83,6 +84,7 @@ LIST_COLUMN_TYPES = (
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_records(
 	doctype: str,
 	search: str | None = None,
@@ -122,6 +124,7 @@ def get_records(
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_records_count(
 	doctype: str, search: str | None = None, conditions: str | list | None = None, exact: bool = False
 ) -> dict:
@@ -179,6 +182,7 @@ def _list_columns(meta, title: str | None) -> list[dict]:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_record_form(doctype: str, name: str | None = None, defaults: str | dict | None = None) -> dict:
 	"""The form of a record, or of a new one, with its fields in Desk's order and its values.
 	`defaults` fills a new record's editable fields."""
@@ -186,6 +190,7 @@ def get_record_form(doctype: str, name: str | None = None, defaults: str | dict 
 	if name:
 		frappe.has_permission(doctype, "read", doc=name, throw=True)
 		doc = frappe.get_doc(doctype, name)
+		doc.apply_fieldlevel_read_permissions()
 	else:
 		frappe.has_permission(doctype, "create", throw=True)
 		doc = frappe.new_doc(doctype)
@@ -204,14 +209,21 @@ def get_record_form(doctype: str, name: str | None = None, defaults: str | dict 
 		if field["fieldtype"] in TABLE_TYPES:
 			columns = field["columns"]
 			values[fieldname] = [
-				{column["fieldname"]: _form_value(column, row.get(column["fieldname"])) for column in columns}
-				for row in doc.get(fieldname)
+				{
+					**({"name": row.name} if name else {}),
+					**{
+						column["fieldname"]: _form_value(column, row.get(column["fieldname"]))
+						for column in columns
+					},
+				}
+				for row in doc.get(fieldname) or []
 			]
 		else:
 			values[fieldname] = _form_value(field, doc.get(fieldname))
 	draft = not name or doc.docstatus == 0
 	return {
 		"name": doc.name if name else None,
+		"modified": str(doc.modified) if name else None,
 		"fields": fields,
 		"values": values,
 		"needs_name": not name and (meta.autoname or "").lower() == "prompt",
@@ -255,7 +267,11 @@ def _apply_defaults(doc, fields: list[dict], defaults: dict) -> None:
 
 @frappe.whitelist(methods=["POST"])
 def save_record(
-	doctype: str, values: str | dict, name: str | None = None, new_name: str | None = None
+	doctype: str,
+	values: str | dict,
+	name: str | None = None,
+	new_name: str | None = None,
+	modified: str | None = None,
 ) -> str:
 	"""Create the record, or save `name`, from the form's values, and return its name.
 	Only fields the form shows and the user may change are set. `new_name` names a new
@@ -263,7 +279,9 @@ def save_record(
 	_check_doctype(doctype)
 	values = frappe.parse_json(values) if isinstance(values, str) else values
 	if name:
+		frappe.has_permission(doctype, "write", doc=name, throw=True)
 		doc = frappe.get_doc(doctype, name)
+		check_modified(doc, modified)
 	else:
 		frappe.has_permission(doctype, "create", throw=True)
 		doc = frappe.new_doc(doctype)
@@ -280,9 +298,9 @@ def save_record(
 		value = values[fieldname]
 		if field["fieldtype"] in TABLE_TYPES:
 			columns = [column["fieldname"] for column in field["columns"] if not column["read_only"]]
-			rows = [row for row in (value or []) if any(row.get(column) for column in columns)]
+			rows = [row for row in table_rows(value) if any(row.get(column) for column in columns)]
 			_check_required_cells(field, rows)
-			doc.set(fieldname, [{column: row.get(column) for column in columns} for row in rows])
+			merge_rows(doc, fieldname, rows, columns)
 		else:
 			doc.set(fieldname, value)
 	if doctype in BEFORE_SAVE:
@@ -331,21 +349,13 @@ def amend_record(doctype: str, name: str) -> str:
 	return amended.name
 
 
-def _staffing_counts(doc) -> None:
-	"""Each row's current employees and open jobs of its designation, as Desk's form
-	fills them when a designation is picked. HRMS adds them to the planned vacancies."""
-	from hrms.hr.doctype.staffing_plan.staffing_plan import get_designation_counts
-
+def _staffing_costs(doc) -> None:
 	for row in doc.get("staffing_details") or []:
-		counts = (
-			get_designation_counts(row.designation, doc.company) if row.designation and doc.company else None
-		)
-		row.current_count = cint(counts.get("employee_count")) if counts else 0
-		row.current_openings = cint(counts.get("job_openings")) if counts else 0
+		row.total_estimated_cost = cint(row.vacancies) * flt(row.estimated_cost_per_position)
 
 
 # Fills read-only values before a save.
-BEFORE_SAVE = {STAFFING_PLAN: _staffing_counts}
+BEFORE_SAVE = {STAFFING_PLAN: _staffing_costs}
 
 
 def form_doctypes() -> tuple[str, ...]:
@@ -393,7 +403,12 @@ def _form_fields(meta, doc) -> list[dict]:
 	seen = set()
 	for df in meta.fields:
 		# A Button runs Desk form code, which Next Hire does not have.
-		if df.hidden or df.fieldtype in ("Column Break", "Button") or df.fieldname in seen:
+		if (
+			df.hidden
+			or df.fieldtype in ("Column Break", "Button")
+			or df.fieldname in seen
+			or not doc.has_permlevel_access_to(df.fieldname, df)
+		):
 			continue
 		seen.add(df.fieldname)
 		if df.fieldtype in GROUP_TYPES:

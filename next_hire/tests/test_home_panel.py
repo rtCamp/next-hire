@@ -6,10 +6,9 @@ from frappe.tests import IntegrationTestCase, set_user
 from frappe.utils import getdate, today
 
 from next_hire.api import home
-from next_hire.tests.test_boot import make_user
-from next_hire.tests.utils import make_interview
+from next_hire.tests.utils import make_interview, make_offer, make_user
 from next_hire.utils import COUNT, is_hr_staff
-from next_hire.utils.constants import INTERVIEW, JOB_APPLICANT
+from next_hire.utils.constants import INTERVIEW, JOB_APPLICANT, JOB_OFFER, JOB_OFFER_AWAITING
 
 
 class TestHomeForPanelMembers(IntegrationTestCase):
@@ -92,17 +91,18 @@ class TestHomeViewAll(IntegrationTestCase):
 		rows = [_interview(f"INT-{index}", 1) for index in range(held)]
 		counted = []
 
-		def get_list(doctype, fields=None, limit_start=0, limit_page_length=None, **_kwargs):
+		def get_list(doctype, fields=None, offset=0, limit=None, **_kwargs):
 			if fields == [COUNT]:
 				counted.append(doctype)
 				return [frappe._dict(count=held)]
-			return rows[limit_start : limit_start + limit_page_length]
+			return rows[offset : offset + limit]
 
 		with (
 			patch("next_hire.api.home.check_read"),
 			patch("next_hire.api.home.frappe.get_list", side_effect=get_list),
 			patch("next_hire.api.home.submitted_feedback", return_value=set()),
 			patch("next_hire.api.home.interview_panels", return_value={}),
+			patch("next_hire.api.home.set_job_titles", side_effect=lambda rows: rows),
 		):
 			return home.get_evaluations(**kwargs), counted
 
@@ -118,3 +118,57 @@ class TestHomeViewAll(IntegrationTestCase):
 		page, counted = self._evaluations(3, limit=5)
 		self.assertEqual((page["total"], page["has_more"]), (3, False))
 		self.assertEqual(counted, [])
+
+
+class TestHomeCalendarAndOffers(IntegrationTestCase):
+	def setUp(self):
+		self.hr = make_user("nh-home-hr@example.com", ["HR User"])
+		self.panel = make_user("nh-home-panel@example.com", ["Interviewer"])
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		super().tearDown()
+
+	def test_interview_days_count_the_panel_member_s_own_only(self):
+		day = "2031-03-03"
+		for panel in ([self.panel], ["Administrator"]):
+			# An installed app may clear the date on insert.
+			frappe.db.set_value(INTERVIEW, make_interview(panel=panel), "scheduled_on", day)
+		with set_user(self.panel):
+			self.assertEqual(home.get_interview_days(day, day), {"days": {day: 1}})
+		with set_user(self.hr):
+			self.assertEqual(home.get_interview_days(day, day), {"days": {day: 2}})
+
+	def test_time_off_is_empty_for_a_user_who_is_not_an_employee(self):
+		with set_user(self.hr):
+			self.assertEqual(home.get_time_off(), {"employee": None, "rows": []})
+
+	def nudge(self, offer: str, template: str | None = "nh-test-template"):
+		with (
+			patch.object(home, "get_settings", return_value=frappe._dict(offer_reminder_template=template)),
+			patch.object(home, "send_template") as send,
+		):
+			home.nudge_offer(offer)
+		return send
+
+	def test_hr_nudges_a_candidate_about_a_submitted_offer(self):
+		offer = frappe.get_doc(JOB_OFFER, make_offer())
+		offer.submit()
+		# An installed app may give a submitted offer a status of its own.
+		frappe.db.set_value(JOB_OFFER, offer.name, "status", JOB_OFFER_AWAITING)
+		with set_user(self.hr):
+			send = self.nudge(offer.name)
+		self.assertEqual(send.call_args.args[:2], ("nh-test-template", [offer.applicant_email]))
+
+	def test_a_draft_offer_is_not_nudged(self):
+		with set_user(self.hr), self.assertRaisesRegex(frappe.ValidationError, "waiting for a reply"):
+			self.nudge(make_offer())
+
+	def test_a_nudge_needs_the_reminder_template(self):
+		with set_user(self.hr), self.assertRaisesRegex(frappe.ValidationError, "Reminder Template"):
+			self.nudge(make_offer(), template=None)
+
+	def test_a_panel_member_cannot_nudge(self):
+		offer = make_offer()
+		with set_user(self.panel), self.assertRaises(frappe.PermissionError):
+			self.nudge(offer)

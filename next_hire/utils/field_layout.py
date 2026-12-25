@@ -13,7 +13,7 @@ from frappe import _
 from frappe.utils import cint
 
 from next_hire.utils import plain_text
-from next_hire.utils.constants import CANDIDATE_FIELD_LAYOUT, JOB_APPLICANT
+from next_hire.utils.constants import CANDIDATE_FIELD_LAYOUT, JOB_APPLICANT, JOB_OPENING
 
 DEFAULT_SECTIONS = [
 	{"label": "Personal info", "fields": ["email_id", "phone_number", "country"]},
@@ -83,6 +83,8 @@ EDITABLE_TYPES = (
 	"Check",
 	"Small Text",
 )
+UTM_PARTS = ("source", "medium", "campaign", "term", "content")
+UTM_FIELDS = tuple(f"custom_nh_utm_{part}" for part in UTM_PARTS)
 # Shown elsewhere on the page (header, journey, Overview, Campaign), or through a special row.
 SHOWN_ELSEWHERE = {
 	"applicant_name",
@@ -95,7 +97,7 @@ SHOWN_ELSEWHERE = {
 	"custom_nh_assignment_link",
 	"custom_nh_match_score",
 	"custom_nh_skills",
-	*(f"custom_nh_utm_{part}" for part in ("source", "medium", "campaign", "term", "content")),
+	*UTM_FIELDS,
 }
 # Sent only to users who may email the candidate. See `get_candidate`.
 CONTACT_FIELDS = ("email_id", "phone_number")
@@ -122,11 +124,10 @@ def layout_fields() -> list[dict]:
 	return fields
 
 
-def user_sections(user: str | None = None) -> tuple[list[dict], bool]:
+def user_sections() -> tuple[list[dict], bool]:
 	"""The user's sections, and whether they are the default ones. Fields that no
 	longer exist, or that the user may not read, are left out."""
-	user = user or frappe.session.user
-	stored = frappe.db.get_value(CANDIDATE_FIELD_LAYOUT, {"user": user}, "sections")
+	stored = frappe.db.get_value(CANDIDATE_FIELD_LAYOUT, {"user": frappe.session.user}, "sections")
 	sections = _parse(stored) if stored else None
 	if not sections:
 		return default_sections(), True
@@ -179,6 +180,27 @@ def panel_sections(name: str, can_email: bool, can_see_salary: bool, can_write: 
 	return result
 
 
+def unreadable_fields() -> set[str]:
+	"""Job Applicant fields on a permission level the user may not read."""
+	meta = frappe.get_meta(JOB_APPLICANT)
+	levels = meta.get_permlevel_access("read")
+	return {df.fieldname for df in meta.fields if df.permlevel not in levels}
+
+
+def preview_context(context: dict, doc) -> dict:
+	"""Drop what this user cannot read from a previewed email. The email that is sent still renders
+	in full."""
+	hidden = unreadable_fields()
+	for fieldname in hidden:
+		context.pop(fieldname, None)
+	context["job_applicant"] = frappe._dict(
+		{field: value for field, value in doc.as_dict().items() if field not in hidden}
+	)
+	if context.get("job_opening") and not frappe.has_permission(JOB_OPENING, "read", doc=doc.job_title):
+		context["job_opening"] = None
+	return context
+
+
 def editable_in(sections: list[dict]) -> list[str]:
 	"""The fields of `panel_sections` the panel can edit in place, by their type."""
 	return [
@@ -197,7 +219,7 @@ def clean_sections(value) -> str:
 		frappe.throw(_("Add at least one section"))
 	if len(sections) > MAX_SECTIONS:
 		frappe.throw(_("A layout can have at most {0} sections").format(MAX_SECTIONS))
-	known = {field["key"] for field in _all_fields()}
+	known = _all_fields()
 	seen = set()
 	clean = []
 	for section in sections:
@@ -222,11 +244,9 @@ def clean_sections(value) -> str:
 	return json.dumps(clean)
 
 
-def _all_fields() -> list[dict]:
+def _all_fields() -> set[str]:
 	"""Every field a layout can hold, whatever the user may read: for checking a save."""
-	return [{"key": key} for key in SPECIAL_FIELDS] + [
-		{"key": df.fieldname} for df in _pickable(frappe.get_meta(JOB_APPLICANT))
-	]
+	return {*SPECIAL_FIELDS, *(df.fieldname for df in _pickable(frappe.get_meta(JOB_APPLICANT)))}
 
 
 def _pickable(meta) -> list:
@@ -259,5 +279,5 @@ def _label(df) -> str:
 
 def _options(df) -> str | list[str] | None:
 	if df.fieldtype == "Select":
-		return [option for option in (df.options or "").split("\n")]
+		return (df.options or "").split("\n")
 	return df.options or None

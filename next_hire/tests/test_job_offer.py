@@ -1,9 +1,11 @@
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
 from next_hire.tests.utils import make_applicant, make_job
 from next_hire.utils import offer
-from next_hire.utils.constants import JOB_OFFER, JOB_OFFER_AWAITING, JOB_OPENING
+from next_hire.utils.constants import JOB_OFFER, JOB_OFFER_AWAITING, JOB_OPENING, TERMS_AND_CONDITIONS
 
 
 class TestJobOffer(IntegrationTestCase):
@@ -30,6 +32,17 @@ class TestJobOffer(IntegrationTestCase):
 			self.assertIn(field, defaults)
 		self.assertIsInstance(defaults["offer_terms"], list)
 		self.assertIsNone(offer.existing_offer(self.applicant.name))
+
+	def test_disabled_terms_of_the_last_offer_are_not_reused(self):
+		terms = frappe.get_doc(
+			{"doctype": TERMS_AND_CONDITIONS, "title": "nh-test-old-terms", "hr": 1, "disabled": 1}
+		).insert(ignore_permissions=True, ignore_if_duplicate=True)
+		last = frappe._dict(
+			name=None, job_offer_term_template=None, select_terms=terms.name, letter_head=None
+		)
+		with patch("next_hire.utils.offer._last_offer", return_value=last):
+			defaults = offer.offer_defaults(self.applicant.name)
+		self.assertNotEqual(defaults["select_terms"], terms.name)
 
 	def test_second_open_offer_is_refused(self):
 		first = self._offer().insert(ignore_permissions=True)

@@ -41,6 +41,7 @@ export type RecordValues = Record<string, unknown>;
 
 export type RecordForm = {
   name: string | null;
+  modified: string | null;
   fields: RecordField[];
   values: RecordValues;
   /** A new record whose doctype asks for its name (Email Template). */

@@ -58,7 +58,7 @@ const meta = computed(() =>
 		</SectionCard>
 
 		<div class="flex flex-col gap-4">
-			<TimelineCard :job="job.name" />
+			<TimelineCard v-if="job.can_write" :job="job.name" />
 			<SectionCard v-if="job.assignment.required" title="Assignment">
 				<div class="flex flex-col gap-3">
 					<p class="text-p-sm text-ink-gray-6">

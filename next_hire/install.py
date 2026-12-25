@@ -17,6 +17,7 @@ from next_hire.utils.constants import (
 	INTERVIEW,
 	INTERVIEW_FEEDBACK,
 	INTERVIEW_TYPE,
+	INTERVIEWER,
 	JOB_APPLICANT,
 	JOB_OPENING,
 	JOB_OPENING_APPROVED,
@@ -36,10 +37,9 @@ PRIVATE_JOB_FIELDS = (
 	"custom_nh_reminder_email_template",
 	HIRING_MANAGERS_FIELD,
 )
-# Roles that get level 1 on Job Opening, and whether they may write it.
-JOB_LEVEL_1_ROLES = {"System Manager": True, "HR Manager": True, "HR User": True, "Interviewer": False}
+JOB_LEVEL_1_ROLES = {"System Manager": True, "HR Manager": True, "HR User": True}
 # Panel members read candidates and jobs to give feedback in Next Hire, no email permission so contact details stay hidden.
-READ_ROLES = {JOB_APPLICANT: ("Interviewer",), JOB_OPENING: ("Interviewer",)}
+READ_ROLES = {JOB_APPLICANT: (INTERVIEWER,), JOB_OPENING: (INTERVIEWER,)}
 
 
 INDEXES = {
@@ -67,9 +67,9 @@ def after_install():
 
 	set_candidate_email_templates.execute()
 	fill_required_skills()
-	from next_hire.utils.resume import enqueue_rematch_active
+	from next_hire.utils.rematch import enqueue_rematch_open_jobs
 
-	enqueue_rematch_active()
+	enqueue_rematch_open_jobs(active_only=True)
 
 
 def fill_required_skills():

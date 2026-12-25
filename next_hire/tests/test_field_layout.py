@@ -4,8 +4,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from next_hire.api import candidate, field_layout
-from next_hire.tests.test_list_layouts import make_user
-from next_hire.tests.utils import make_applicant
+from next_hire.tests.utils import make_applicant, make_user
 from next_hire.utils.constants import CANDIDATE_FIELD_LAYOUT, COMMUNICATION, JOB_APPLICANT
 from next_hire.utils.field_layout import DEFAULT_SECTIONS, editable_in, panel_sections
 
@@ -19,8 +18,8 @@ def save(sections):
 
 class TestFieldLayout(IntegrationTestCase):
 	def setUp(self):
-		make_user(OWNER, "HR User")
-		make_user(OTHER, "HR User")
+		make_user(OWNER, ["HR User"])
+		make_user(OTHER, ["HR User"])
 		frappe.set_user(OWNER)
 
 	def tearDown(self):

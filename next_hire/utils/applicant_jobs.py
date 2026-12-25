@@ -1,7 +1,7 @@
 """Background work on a Job Applicant after a save, in one job with its steps in order.
 
 1. The stage emails (`pipeline.send_stage_emails`).
-2. The resume read and the match score without a new AI answer (`resume.process_applicant`).
+2. The resume read and the match score without a new AI answer (`applicant_match.process_applicant`).
 3. Only when scoring with AI has to ask the model: a job of its own on the long queue,
    queued once step 2 is committed, that adds the AI assessment.
 
@@ -51,8 +51,8 @@ def _enqueue(applicant: str) -> None:
 
 
 def run_steps(applicant: str, steps: dict) -> None:
+	from next_hire.utils.applicant_match import done_reading, enqueue_ai, process_applicant
 	from next_hire.utils.pipeline import send_stage_emails
-	from next_hire.utils.resume import done_reading, enqueue_ai, process_applicant
 
 	if STAGE_EMAILS in steps:
 		_step(send_stage_emails, applicant=applicant, **steps[STAGE_EMAILS])
@@ -68,8 +68,6 @@ def run_steps(applicant: str, steps: dict) -> None:
 
 
 def _step(method, **kwargs) -> None:
-	# The method's own retry (`utils.retry_on_conflict`) would run the whole job again.
-	method = getattr(method, "__wrapped__", method)
 	for attempt in range(1, ATTEMPTS + 1):
 		try:
 			method(**kwargs)

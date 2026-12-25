@@ -8,7 +8,7 @@ from datetime import date
 import frappe
 from frappe import _
 from frappe.query_builder import functions as fn
-from frappe.utils import cint, getdate, now_datetime, today
+from frappe.utils import cint, create_batch, getdate, now_datetime, today
 
 from next_hire.next_hire.doctype.recruitment_funnel.recruitment_funnel import funnel_steps
 from next_hire.utils import (
@@ -24,6 +24,7 @@ from next_hire.utils import (
 	page_size,
 	posted_filters,
 	posted_on,
+	requires_hr_staff,
 )
 from next_hire.utils.constants import (
 	EMPLOYEE,
@@ -50,6 +51,8 @@ IN_FILTER_CHUNK = 1000
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+@requires_hr_staff
 def get_summary(from_date: str | None = None, to_date: str | None = None) -> dict:
 	"""KPI tiles. A tile is None when the user cannot read its doctype."""
 	check_read(JOB_APPLICANT)
@@ -78,6 +81,8 @@ def get_summary(from_date: str | None = None, to_date: str | None = None) -> dic
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+@requires_hr_staff
 def get_applications(from_date: str | None = None, to_date: str | None = None) -> dict:
 	"""Applications per week (short periods) or per month."""
 	check_read(JOB_APPLICANT)
@@ -101,6 +106,8 @@ def get_applications(from_date: str | None = None, to_date: str | None = None) -
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+@requires_hr_staff
 def get_funnel(from_date: str | None = None, to_date: str | None = None) -> list[dict]:
 	"""Of the candidates who applied in the period, how many reached each step: Applied,
 	each step of the Recruitment Funnel in its order, and Joined. See `_stage_funnel`.
@@ -116,6 +123,8 @@ def get_funnel(from_date: str | None = None, to_date: str | None = None) -> list
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+@requires_hr_staff
 def get_applicant_sources(from_date: str | None = None, to_date: str | None = None) -> dict:
 	"""Applicants per source. Each applicant counts once, see `_source_key`."""
 	check_read(JOB_APPLICANT)
@@ -129,6 +138,8 @@ def get_applicant_sources(from_date: str | None = None, to_date: str | None = No
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+@requires_hr_staff
 def get_hire_sources(from_date: str | None = None, to_date: str | None = None) -> dict:
 	"""Hires and applicants per source. `hired_applicants` are the period's applicants who joined,
 	so the hire rate cannot pass 100%."""
@@ -153,6 +164,8 @@ def get_hire_sources(from_date: str | None = None, to_date: str | None = None) -
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+@requires_hr_staff
 def get_hires_by_department(from_date: str | None = None, to_date: str | None = None) -> dict:
 	"""Hires per department, ordered by the open positions each department still has.
 
@@ -192,6 +205,8 @@ def get_hires_by_department(from_date: str | None = None, to_date: str | None = 
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+@requires_hr_staff
 def get_hiring_plan(from_date: str | None = None, to_date: str | None = None) -> dict:
 	"""Planned hires from the Staffing Plans against actual hires, per month.
 
@@ -225,6 +240,8 @@ def get_hiring_plan(from_date: str | None = None, to_date: str | None = None) ->
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+@requires_hr_staff
 def get_time_to_hire(from_date: str | None = None, to_date: str | None = None) -> dict:
 	"""Average days to hire per department, and the open positions each department still has."""
 	check_read(JOB_APPLICANT, EMPLOYEE, JOB_OPENING)
@@ -257,6 +274,8 @@ def get_time_to_hire(from_date: str | None = None, to_date: str | None = None) -
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+@requires_hr_staff
 def get_job_pipeline(
 	search: str | None = None, department: str | None = None, limit: int = 5, offset: int = 0
 ) -> dict:
@@ -318,10 +337,20 @@ def _stage_funnel(period: Period, steps: list[dict]) -> list[dict]:
 	reached = defaultdict(lambda: -1)
 	# Without read on Stage Log, a candidate counts only by their current stage.
 	if stages and frappe.has_permission(STAGE_LOG, "read"):
+		cohort_scope = frappe.qb.get_query(
+			JOB_APPLICANT,
+			fields=["name"],
+			filters=[period.datetime_filter("creation")],
+			ignore_permissions=False,
+		)
 		for row in frappe.get_list(
 			STAGE_LOG,
 			fields=["applicant", "to_stage"],
-			filters=[*since, ["to_stage", "in", stages]],
+			filters=[
+				*since,
+				["to_stage", "in", stages],
+				frappe.qb.DocType(STAGE_LOG).applicant.isin(cohort_scope),
+			],
 			order_by=None,
 		):
 			reached[row.applicant] = max(reached[row.applicant], stage_step[row.to_stage])
@@ -595,14 +624,11 @@ def _applied_in(period: Period, names: set[str], fields: list[str] | None = None
 	IN_FILTER_CHUNK names, so the cost follows the names passed in."""
 	names = sorted(name for name in names if name)
 	found = {}
-	for start in range(0, len(names), IN_FILTER_CHUNK):
+	for batch in create_batch(names, IN_FILTER_CHUNK):
 		for row in frappe.get_list(
 			JOB_APPLICANT,
 			fields=fields or ["name"],
-			filters=[
-				["name", "in", names[start : start + IN_FILTER_CHUNK]],
-				period.datetime_filter("creation"),
-			],
+			filters=[["name", "in", batch], period.datetime_filter("creation")],
 			order_by=None,
 		):
 			found[row.name] = row

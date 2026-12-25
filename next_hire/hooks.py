@@ -96,7 +96,7 @@ after_migrate = "next_hire.migrate.after_migrate"
 # Uninstallation
 # ------------
 
-# before_uninstall = "next_hire.uninstall.before_uninstall"
+before_uninstall = "next_hire.uninstall.before_uninstall"
 # after_uninstall = "next_hire.uninstall.after_uninstall"
 
 # Integration Setup
@@ -172,6 +172,9 @@ doc_events = {
 	"Job Offer": {
 		"before_validate": "next_hire.doc_events.job_offer.before_validate",
 	},
+	"Interview": {
+		"validate": "next_hire.doc_events.interview.validate",
+	},
 	"Interview Feedback": {
 		"on_submit": "next_hire.doc_events.interview_feedback.on_submit",
 	},
@@ -197,7 +200,10 @@ scheduler_events = {
 		"next_hire.tasks.exports.delete_old_exports",
 	],
 	"cron": {
-		"*/10 * * * *": ["next_hire.tasks.invite_replies.sync_upcoming"],
+		"*/10 * * * *": [
+			"next_hire.tasks.invite_replies.sync_upcoming",
+			"next_hire.tasks.matching.resume_paused_rematches",
+		],
 		"0 4 * * *": ["next_hire.tasks.assignments.reject_missed_assignments"],
 		"30 9 * * *": [
 			"next_hire.tasks.job_approval.send_approval_reminders",
@@ -217,7 +223,7 @@ next_hire_match_providers = ["next_hire.utils.matching.skill_match", "next_hire.
 persistent_cache_keys = ["next_hire:ai_calls:*"]
 
 # Functions called with (text, file_url) that read Add candidate fields from a resume:
-# return {"values": {...}, "check": [...]} or a dict of values. See next_hire/utils/resume.py.
+# return {"values": {...}, "check": [...]} or a dict of values. See next_hire/utils/resume_fields.py.
 # next_hire_resume_parsers = ["my_app.recruiting.parse_resume"]
 
 # Functions called with (applicant, from_stage, to_stage) after a stage change.

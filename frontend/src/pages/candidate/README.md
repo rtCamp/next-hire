@@ -85,6 +85,7 @@ flowchart LR
 - Email, phone and emails in Activity go only to users with the email permission (`can_email`).
 - Expected salary goes only to users who can read its permission level (`can_see_salary`).
 - A field is editable only with write on the candidate, its permission level, and select on a linked doctype (`editable`).
+- Schedule interview shows only with write on Interview and on the candidate (`can_write`), the same as the Calendar.
 - Field saves run one after another, so two saves never clash.
 - `validate_applicant`, `validate_salary_range` and `validate_assignment_links` in `next_hire.utils.pipeline` run on every save, in the app and in Desk. The name is plain text.
 - A legacy .doc resume cannot be read (`validate_resume_type` in `next_hire.utils.resume`).
