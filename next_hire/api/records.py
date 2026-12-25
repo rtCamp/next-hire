@@ -182,7 +182,6 @@ def _list_columns(meta, title: str | None) -> list[dict]:
 
 
 @frappe.whitelist(methods=["GET"])
-@frappe.read_only()
 def get_record_form(doctype: str, name: str | None = None, defaults: str | dict | None = None) -> dict:
 	"""The form of a record, or of a new one, with its fields in Desk's order and its values.
 	`defaults` fills a new record's editable fields."""

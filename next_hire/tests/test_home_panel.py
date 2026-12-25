@@ -122,6 +122,7 @@ class TestHomeViewAll(IntegrationTestCase):
 
 class TestHomeCalendarAndOffers(IntegrationTestCase):
 	def setUp(self):
+		super().setUp()
 		self.hr = make_user("nh-home-hr@example.com", ["HR User"])
 		self.panel = make_user("nh-home-panel@example.com", ["Interviewer"])
 
@@ -131,13 +132,17 @@ class TestHomeCalendarAndOffers(IntegrationTestCase):
 
 	def test_interview_days_count_the_panel_member_s_own_only(self):
 		day = "2031-03-03"
+		before = {}
+		for user in (self.panel, self.hr):
+			with set_user(user):
+				before[user] = home.get_interview_days(day, day)["days"].get(day, 0)
 		for panel in ([self.panel], ["Administrator"]):
 			# An installed app may clear the date on insert.
 			frappe.db.set_value(INTERVIEW, make_interview(panel=panel), "scheduled_on", day)
 		with set_user(self.panel):
-			self.assertEqual(home.get_interview_days(day, day), {"days": {day: 1}})
+			self.assertEqual(home.get_interview_days(day, day)["days"][day], before[self.panel] + 1)
 		with set_user(self.hr):
-			self.assertEqual(home.get_interview_days(day, day), {"days": {day: 2}})
+			self.assertEqual(home.get_interview_days(day, day)["days"][day], before[self.hr] + 2)
 
 	def test_time_off_is_empty_for_a_user_who_is_not_an_employee(self):
 		with set_user(self.hr):

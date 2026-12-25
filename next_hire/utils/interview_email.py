@@ -7,7 +7,15 @@ from zoneinfo import ZoneInfo
 
 import frappe
 from frappe import _
-from frappe.utils import escape_html, format_date, get_datetime, get_system_timezone, now_datetime
+from frappe.email.doctype.email_account.email_account import EmailAccount
+from frappe.utils import (
+	escape_html,
+	format_date,
+	get_datetime,
+	get_system_timezone,
+	now_datetime,
+	parse_addr,
+)
 
 from next_hire.utils import clock_time, interview_rounds, round_of
 from next_hire.utils.constants import (
@@ -18,11 +26,12 @@ from next_hire.utils.constants import (
 	JOB_APPLICANT,
 	JOB_OPENING,
 )
-from next_hire.utils.email import send_template
+from next_hire.utils.email import default_sender, send_template
 from next_hire.utils.settings import get_settings
 
 SCHEDULED = "scheduled"
 RESCHEDULED = "rescheduled"
+NEW_LINK = "new_link"
 CANCELLED = "cancelled"
 # A slot the candidate booked replaced a time HR scheduled.
 REPLACED = "replaced"
@@ -66,18 +75,16 @@ DEFAULT_TEMPLATES = {
 def email_candidate(doc, kind: str, event=None, note: str | None = None, slot=None) -> str | None:
 	"""Email the candidate about their interview, with an .ics. `slot` is the time when it is not
 	the interview's own. None without an address."""
-	applicant = frappe.db.get_value(
-		JOB_APPLICANT, doc.job_applicant, ["applicant_name", "email_id"], as_dict=True
-	)
-	if not applicant or not applicant.email_id:
+	candidate = _candidate(doc)
+	if not candidate:
 		return None
-	round_ = round_of(doc, interview_rounds([doc])) or doc.interview_type
-	job = frappe.db.get_value(JOB_OPENING, doc.job_opening, "job_title") if doc.job_opening else None
+	applicant, round_, job = candidate
 	link = meeting_link(event)
 	slot = slot or (doc.scheduled_on, doc.from_time, doc.to_time)
 	status = {
 		SCHEDULED: _("is scheduled"),
 		RESCHEDULED: _("has moved"),
+		NEW_LINK: _("has a new meeting link"),
 		CANCELLED: _("is cancelled"),
 		REPLACED: _("has a new time"),
 	}[kind]
@@ -89,11 +96,13 @@ def email_candidate(doc, kind: str, event=None, note: str | None = None, slot=No
 			name=applicant.applicant_name,
 			round=round_,
 			job=job,
-			when=_when_text(*slot),
+			when=when_text(*slot),
 		),
 		"note": escape_html(note.strip()) if (note or "").strip() else None,
 	}
-	ics = calendar_file(doc, round_, job, link, slot, cancelled=kind in (CANCELLED, REPLACED))
+	ics = calendar_file(
+		doc, round_, job, link, slot, cancelled=kind in (CANCELLED, REPLACED), attendee=applicant.email_id
+	)
 	return _send(
 		INTERVIEW_TEMPLATE_FIELD,
 		context,
@@ -110,8 +119,17 @@ def email_replaced(doc, starts_on, ends_on) -> str | None:
 
 def email_booking_link(doc, link: str) -> str | None:
 	"""Email the candidate the round's booking link again. The caller checks permission."""
-	if not _is_web_link(link):
+	if not is_web_link(link):
 		frappe.throw(_("The booking link must start with http:// or https://"))
+	candidate = _candidate(doc)
+	if not candidate:
+		return None
+	applicant, round_, job = candidate
+	context = _values(link=link, name=applicant.applicant_name, round=round_, job=job)
+	return _send(BOOKING_LINK_TEMPLATE_FIELD, context, applicant.email_id, doc.job_applicant)
+
+
+def _candidate(doc) -> tuple | None:
 	applicant = frappe.db.get_value(
 		JOB_APPLICANT, doc.job_applicant, ["applicant_name", "email_id"], as_dict=True
 	)
@@ -119,8 +137,7 @@ def email_booking_link(doc, link: str) -> str | None:
 		return None
 	round_ = round_of(doc, interview_rounds([doc])) or doc.interview_type
 	job = frappe.db.get_value(JOB_OPENING, doc.job_opening, "job_title") if doc.job_opening else None
-	context = _values(link=link, name=applicant.applicant_name, round=round_, job=job)
-	return _send(BOOKING_LINK_TEMPLATE_FIELD, context, applicant.email_id, doc.job_applicant)
+	return applicant, round_, job
 
 
 def template_of(field: str) -> str | None:
@@ -155,7 +172,7 @@ def _values(link: str | None = None, **values) -> dict:
 	for key, value in values.items():
 		out[key] = escape_html(value) if value else value
 		out[f"{key}_text"] = " ".join(str(value).split()) if value else value
-	out["link"] = escape_html(link) if _is_web_link(link) else None
+	out["link"] = escape_html(link) if is_web_link(link) else None
 	return out
 
 
@@ -165,7 +182,7 @@ def default_template(field: str) -> dict:
 	return {"name": name, "subject": subject, "use_html": 1, "response_html": body}
 
 
-def _is_web_link(link: str | None) -> bool:
+def is_web_link(link: str | None) -> bool:
 	return bool(link) and link.strip().lower().startswith(("http://", "https://"))
 
 
@@ -179,13 +196,22 @@ def meeting_link(event) -> str | None:
 	)
 	zoom = event.get("custom_meet_link")
 	location = values.location or ""
-	return values.google_meet_link or zoom or (location if _is_web_link(location) else None)
+	return values.google_meet_link or zoom or (location if is_web_link(location) else None)
 
 
-def calendar_file(doc, round_: str, job: str | None, link: str | None, slot, cancelled: bool = False) -> str:
+def calendar_file(
+	doc,
+	round_: str,
+	job: str | None,
+	link: str | None,
+	slot,
+	cancelled: bool = False,
+	attendee: str | None = None,
+) -> str:
 	"""An .ics file with the interview alone: its time (`slot`: day, from, to) in UTC,
 	its title and how to join. The same UID each time, so a calendar app replaces the
-	old time with the new one, or removes it when cancelled."""
+	old time with the new one. A cancel is METHOD:CANCEL with the ORGANIZER and the
+	`attendee` RFC 5546 asks for, so Gmail and Outlook remove the event."""
 	day, from_time, to_time = slot
 	start = _utc(day, from_time)
 	end = _utc(day, to_time)
@@ -194,7 +220,7 @@ def calendar_file(doc, round_: str, job: str | None, link: str | None, slot, can
 		"BEGIN:VCALENDAR",
 		"VERSION:2.0",
 		"PRODID:-//Next Hire//Interview//EN",
-		"METHOD:PUBLISH",
+		f"METHOD:{'CANCEL' if cancelled else 'PUBLISH'}",
 		"BEGIN:VEVENT",
 		f"UID:{doc.name}@{frappe.local.site}",
 		# Newer copies win in calendar apps.
@@ -205,19 +231,32 @@ def calendar_file(doc, round_: str, job: str | None, link: str | None, slot, can
 		f"SUMMARY:{_escape(summary)}",
 		f"STATUS:{'CANCELLED' if cancelled else 'CONFIRMED'}",
 	]
+	if cancelled:
+		if organizer := _organizer():
+			lines.append(f"ORGANIZER:mailto:{organizer}")
+		if attendee:
+			lines.append(f"ATTENDEE:mailto:{attendee}")
 	if link:
 		lines += [f"LOCATION:{_escape(link)}", f"URL:{_escape(link)}"]
 	lines += ["END:VEVENT", "END:VCALENDAR"]
 	return "\r\n".join(lines) + "\r\n"
 
 
-def _when_text(day, from_time, to_time) -> str:
-	"""'Mon, 30 Nov 2026, 10:00 to 11:00 (Asia/Kolkata)'."""
+def _organizer() -> str | None:
+	"""The address the candidate's email goes out from."""
+	if sender := default_sender():
+		return parse_addr(sender)[1]
+	account = EmailAccount.find_default_outgoing()
+	return account.email_id if account else None
+
+
+def when_text(day, from_time=None, to_time=None) -> str:
+	"""'Mon, 30 Nov 2026, 10:00 to 11:00 (Asia/Kolkata)', or the day alone without times."""
+	date = format_date(day, "EEE, d MMM yyyy")
+	if not (from_time and to_time):
+		return date
 	return _("{0}, {1} to {2} ({3})").format(
-		format_date(day, "EEE, d MMM yyyy"),
-		clock_time(from_time),
-		clock_time(to_time),
-		get_system_timezone(),
+		date, clock_time(from_time), clock_time(to_time), get_system_timezone()
 	)
 
 

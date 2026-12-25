@@ -106,9 +106,8 @@ def get_add_context(job: str) -> dict:
 		JOB_OPENING, job, ["name", "job_title", "status", "route", "designation"], as_dict=True
 	)
 	links = careers_links(row.name, row.route)
-	sees_stages = frappe.get_doc(JOB_OPENING, job).has_permlevel_access_to(
-		STAGES_FIELD, permission_type="read"
-	)
+	meta = frappe.get_meta(JOB_OPENING)
+	sees_stages = meta.get_field(STAGES_FIELD).permlevel in meta.get_permlevel_access("read")
 	return {
 		"job": row.name,
 		"title": row.job_title or row.name,

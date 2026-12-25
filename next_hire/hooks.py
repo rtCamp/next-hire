@@ -186,6 +186,7 @@ doc_events = {
 		"validate": "next_hire.doc_events.notification_log.validate",
 	},
 	"Event": {
+		"before_insert": "next_hire.doc_events.event.before_insert",
 		"after_insert": "next_hire.doc_events.event.after_insert",
 		"before_save": "next_hire.doc_events.event.before_save",
 		"on_update": "next_hire.doc_events.event.on_update",

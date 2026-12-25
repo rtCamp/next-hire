@@ -156,7 +156,6 @@ def export_list(
 
 
 @frappe.whitelist(methods=["GET"])
-@frappe.read_only()
 def get_export(export_id: str) -> dict:
 	cached = frappe.cache.get_value(_cache_key(export_id))
 	if not cached or (cached["status"] == READY and not _file_exists(cached["file_url"])):

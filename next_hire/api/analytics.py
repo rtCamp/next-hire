@@ -13,11 +13,11 @@ from frappe.query_builder.functions import Max
 from frappe.utils import cint, create_batch, flt, getdate, now_datetime, today
 from frappe.utils.caching import redis_cache
 
-from next_hire.api.dashboard import IN_FILTER_CHUNK, _source_key
 from next_hire.api.jobs import hiring_managers
 from next_hire.next_hire.doctype.recruitment_funnel.recruitment_funnel import funnel_steps
 from next_hire.utils import (
 	COUNT,
+	IN_FILTER_CHUNK,
 	STAGES_FIELD,
 	SUBMITTED,
 	Period,
@@ -27,6 +27,7 @@ from next_hire.utils import (
 	posted_on,
 	requires_hr_staff,
 	requires_read,
+	source_key,
 	user_info,
 )
 from next_hire.utils.constants import (
@@ -182,7 +183,7 @@ def get_candidate_sources(
 ) -> dict:
 	"""Which channels bring applicants and which bring hires: each source's share of
 	applicants and of hires, applicants per week, and how far each source's candidates
-	get. A candidate's source is their Source, else their UTM source (`_source_key`)."""
+	get. A candidate's source is their Source, else their UTM source (`source_key`)."""
 	period = Period.from_args(from_date, to_date)
 	jobs = _jobs(department, hiring_manager, open_only=False)
 	names = [job.name for job in jobs]
@@ -633,7 +634,7 @@ def _with_any(doctype: str, applicants, filters: list) -> set[str] | None:
 
 
 def _source_label(row) -> str:
-	source, kind = _source_key(row.source, row.custom_nh_utm_source)
+	source, kind = source_key(row.source, row.custom_nh_utm_source)
 	if not source:
 		return NOT_SET_SOURCE
 	label = source if kind != "campaign" else source.title()

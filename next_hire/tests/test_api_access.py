@@ -25,7 +25,6 @@ from next_hire.tests.utils import (
 	make_user,
 )
 from next_hire.utils.constants import (
-	GUEST,
 	INTERVIEW_PIPELINE_TEMPLATE,
 	JOB_APPLICANT,
 	JOB_OFFER,
@@ -37,7 +36,8 @@ from next_hire.utils.constants import (
 NO_ROLE_USER = "nh-access-nobody@example.com"
 # Methods that may take Guest requests. Adding one must be a conscious choice.
 ALLOW_GUEST = set()
-# The user's own account, notifications and calendar connection: for every signed-in user.
+# The user's own account, notifications, calendar connection and the people pickers: for every
+# signed-in user.
 EVERY_USER = {
 	"account.get_profile",
 	"account.save_profile",
@@ -45,11 +45,13 @@ EVERY_USER = {
 	"integrations.connect_google_calendar",
 	"integrations.disconnect_google_calendar",
 	"integrations.get_google",
+	"integrations.google_callback",
 	"integrations.sync_google_calendar",
 	"integrations.update_google_calendar",
 	"notifications.get_notifications",
 	"notifications.get_unread_count",
 	"notifications.mark_read",
+	"people.get_people_by_email",
 	"people.search_users",
 }
 # They follow Job Opening read, which a site may give to every user (as a Guest read for
@@ -64,6 +66,15 @@ JOB_READS = {
 	"jobs.get_jobs",
 	"jobs.get_jobs_count",
 	"jobs.get_summary",
+}
+
+# Bulk actions report each refused row instead of raising; the home page shows the user's own
+# ToDos and leaves out the numbers of doctypes they cannot read.
+RETURNS_NOTHING = {
+	"candidates.bulk_update",
+	"home.get_summary",
+	"home.get_tasks",
+	"jobs.set_state",
 }
 
 
@@ -93,6 +104,7 @@ class TestApiAccess(IntegrationTestCase):
 		cls.methods = whitelisted_methods()
 
 	def setUp(self):
+		super().setUp()
 		job = make_job()
 		applicant = make_applicant(job, designation=make_designation())
 		interview = make_interview(applicant.name)
@@ -165,7 +177,7 @@ class TestApiAccess(IntegrationTestCase):
 			"candidate.update_note": {"name": self.note(applicant.name)},
 			"home.nudge_offer": {"name": offer},
 			"jobs.get_pipeline_template": {"name": self.pipeline_template()},
-			"jobs.set_state": {"names": [job]},
+			"jobs.set_state": {"names": [job], "state": "closed"},
 			"layouts.delete_layout": {"name": self.layout()},
 			"records.amend_record": {"doctype": JOB_OFFER, "name": offer},
 			"records.cancel_record": {"doctype": JOB_OFFER, "name": offer},
@@ -181,14 +193,6 @@ class TestApiAccess(IntegrationTestCase):
 		guest_methods = {key for key, fn in self.methods.items() if fn in frappe.guest_methods}
 		self.assertEqual(guest_methods, ALLOW_GUEST)
 
-	def test_a_guest_is_refused(self):
-		# Only frappe.handler refuses a Guest, through is_whitelisted: a direct call skips it.
-		for key, fn in self.methods.items():
-			if key in ALLOW_GUEST:
-				continue
-			with self.subTest(method=key), set_user(GUEST), self.assertRaises(frappe.PermissionError):
-				frappe.is_whitelisted(fn)
-
 	def test_a_user_without_a_hiring_role_is_refused(self):
 		reads_jobs = frappe.has_permission(JOB_OPENING, "read", user=self.user)
 		for key, fn in self.methods.items():
@@ -196,7 +200,10 @@ class TestApiAccess(IntegrationTestCase):
 				continue
 			with self.subTest(method=key):
 				refused, result = self.call(fn, self.kwargs(key))
-				self.assertTrue(refused or is_nothing(result), f"{key} returned {result!r}")
+				if key in RETURNS_NOTHING:
+					self.assertTrue(refused or is_nothing(result), f"{key} returned {result!r}")
+				else:
+					self.assertTrue(refused, f"{key} returned {result!r}")
 
 	def required(self, key: str) -> list[str]:
 		parameters = inspect.signature(self.methods[key]).parameters.values()

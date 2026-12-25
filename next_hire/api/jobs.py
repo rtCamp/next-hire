@@ -505,7 +505,6 @@ NOT_COPIED = (
 
 
 @frappe.whitelist(methods=["GET"])
-@frappe.read_only()
 def get_job_form(name: str | None = None, copy_from: str | None = None) -> dict:
 	"""Values and field settings of the job form, for `name`, a copy of `copy_from`, or a new job.
 	`extra` lists required fields a site adds. `missing_tables` lists required tables the form

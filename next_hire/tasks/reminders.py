@@ -64,6 +64,8 @@ def send_overdue_reminders() -> None:
 			"reference_doctype": JOB_APPLICANT,
 			"reference_name": ["in", [row.name for row in overdue]],
 			"email_template": ["in", list(set(templates.values()))],
+			# A reminder sent before the candidate's stage started does not count.
+			"creation": [">=", min(row.custom_nh_stage_since for row in overdue)],
 		},
 		fields=["reference_name", "email_template", "creation"],
 		order_by="creation asc",

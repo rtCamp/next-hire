@@ -13,6 +13,7 @@ class TestJobOffer(IntegrationTestCase):
 	its own."""
 
 	def setUp(self):
+		super().setUp()
 		self.job = frappe.get_doc(JOB_OPENING, make_job())
 		self.applicant = make_applicant(self.job.name, designation=self.job.designation)
 		self.email = self.applicant.email_id
@@ -42,7 +43,10 @@ class TestJobOffer(IntegrationTestCase):
 		)
 		with patch("next_hire.utils.offer._last_offer", return_value=last):
 			defaults = offer.offer_defaults(self.applicant.name)
-		self.assertNotEqual(defaults["select_terms"], terms.name)
+		# The site's only enabled HR terms, if it has exactly one.
+		self.assertEqual(
+			defaults["select_terms"], offer._only(TERMS_AND_CONDITIONS, {"hr": 1, "disabled": 0})
+		)
 
 	def test_second_open_offer_is_refused(self):
 		first = self._offer().insert(ignore_permissions=True)

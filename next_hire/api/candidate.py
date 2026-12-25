@@ -21,6 +21,7 @@ from next_hire.utils import (
 	SUBMITTED,
 	accepted_invites,
 	applicant_status_options,
+	as_list,
 	candidate_replies,
 	clock_time,
 	feedback_reminders,
@@ -366,7 +367,7 @@ def get_activity(name: str, limit: int = 50, kinds: str | list | None = None) ->
 	only those kinds (the Activity tab's categories), still `limit` of them."""
 	_check_applicant(name)
 	limit = page_size(limit, MAX_ACTIVITY)
-	kinds = set(frappe.parse_json(kinds) if isinstance(kinds, str) else kinds or [])
+	kinds = set(as_list(kinds))
 	applicant = frappe.db.get_value(
 		JOB_APPLICANT, name, ["name", "creation", "owner", "status"], as_dict=True
 	)

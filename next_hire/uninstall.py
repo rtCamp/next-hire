@@ -10,7 +10,6 @@ from next_hire.install import (
 	PROPERTY_SETTERS,
 	custom_fields,
 )
-from next_hire.patches.remove_unused_indexes import _drop_index
 from next_hire.utils.constants import (
 	JOB_OPENING,
 	JOB_OPENING_APPROVED,
@@ -22,8 +21,6 @@ from next_hire.utils.constants import (
 def before_uninstall():
 	close_unapproved_jobs()
 	delete_customisations()
-	# DDL commits, so it runs last.
-	drop_indexes()
 
 
 def close_unapproved_jobs():
@@ -46,7 +43,6 @@ def delete_customisations():
 				"Custom Field",
 				f"{doctype}-{field['fieldname']}",
 				force=True,
-				ignore_permissions=True,
 				ignore_missing=True,
 			)
 	frappe.db.delete("Property Setter", {"name": ("in", property_setter_names())})
@@ -69,9 +65,3 @@ def property_setter_names() -> list[str]:
 		if len(fields) == 1
 	]
 	return names
-
-
-def drop_indexes():
-	for doctype, indexes in INDEXES.items():
-		for fields in indexes:
-			_drop_index(doctype, "_".join(fields) + "_index")

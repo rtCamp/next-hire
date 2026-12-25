@@ -1,6 +1,7 @@
 import html
 import re
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from functools import wraps
@@ -59,6 +60,8 @@ MAX_LIST_ROWS = 2500
 COUNT_LIMIT = 1000
 # Seconds an exact count may run on MariaDB before it gives up.
 COUNT_TIMEOUT = 5
+# Names per `in` filter, so a large cohort stays a reasonable query.
+IN_FILTER_CHUNK = 1000
 
 # A `frappe.get_list` field that counts rows. It keeps the doctype permissions.
 COUNT = {"COUNT": "*", "as": "count"}
@@ -284,7 +287,7 @@ def check_export(doctype: str) -> None:
 		frappe.throw(_("You are not allowed to export {0}").format(_(doctype)), frappe.PermissionError)
 
 
-def requires_hr_staff(fn):
+def requires_hr_staff(fn: Callable) -> Callable:
 	"""Decorator: refuse users without an HR role. Put it above a cache decorator."""
 
 	@wraps(fn)
@@ -374,6 +377,16 @@ def applicant_statuses(job_names: list[str]) -> dict[str, Counter]:
 	):
 		statuses[row.job_title][row.status] = row.count
 	return statuses
+
+
+def source_key(source: str | None, utm_source: str | None) -> tuple[str | None, str | None]:
+	"""The one source an applicant counts in: their `source` when set (an employee
+	referral sets it to Employee Referral), otherwise their UTM source, lowercased and
+	tagged "campaign", otherwise not set."""
+	if source:
+		return (source, None)
+	utm = (utm_source or "").strip().lower()
+	return (utm, "campaign") if utm else (None, None)
 
 
 def applicant_status_options() -> list[str]:

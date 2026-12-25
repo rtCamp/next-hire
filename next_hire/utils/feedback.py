@@ -228,7 +228,8 @@ def decider_scope(applicant: str, jobs: set[str]) -> tuple[bool, set[str]]:
 
 
 def validate_decision(doc) -> None:
-	"""Only those `decider_scope` allows may set an interview to Cleared or Rejected.Administrator (and scheduled jobs) and code saving with `ignore_permissions` may."""
+	"""Only those `decider_scope` allows may set an interview to Cleared or Rejected.
+	Administrator (and scheduled jobs) and code saving with `ignore_permissions` may too."""
 	if (
 		doc.status not in (INTERVIEW_CLEARED, INTERVIEW_REJECTED)
 		or not doc.has_value_changed("status")
@@ -326,7 +327,7 @@ def due_reminders(now) -> dict[str, list[str]]:
 			USER, filters={"name": ["in", list(users)], "enabled": 1}, fields=["name", "email"], as_list=True
 		)
 	)
-	sent = feedback_reminders(ended)
+	sent = feedback_reminders(ended, sent_after=now - timedelta(days=1))
 	due = {}
 	for interview in ended:
 		owing = [

@@ -14,7 +14,7 @@ import { showError } from "../../../data/notify";
 import { personOf, type Person } from "../../../data/people";
 import { typeColor } from "../../../data/typeColors";
 import { busyColors, busyHues } from "../../../data/avatarTheme";
-import { clock } from "../utils/slots";
+import { PASSED_TEXT, clock, hasPassed } from "../utils/slots";
 import {
 	getMatchScores,
 	meetingProblem,
@@ -214,6 +214,7 @@ const missing = computed(() => {
 	if (!options.data?.stages.length) return "This candidate's job has no interview stage";
 	if (!stage.value) return "Pick an interview";
 	if (start.value == null) return "Pick a time";
+	if (hasPassed(day.value, start.value)) return PASSED_TEXT;
 	if (!panel.value.length) return "Add an interviewer";
 	return meetingProblem(meetingType.value, meetingDetail.value, autoTypes.value);
 });

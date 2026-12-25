@@ -172,7 +172,7 @@ export type SchedulingSetup = {
   zoom: boolean;
   /** Next Hire Settings has a Candidate Interview Email: scheduled, moved, cancelled. */
   candidate_email: boolean;
-  /** Next Hire Settings has a Booking Link Email: Resend in Scheduling links. */
+  /** Next Hire Settings has a Booking Link Email: Send in Scheduling links. */
   booking_link_email: boolean;
 };
 
@@ -262,7 +262,7 @@ export function rescheduleInterview(params: {
   notify: boolean;
   meeting_type: MeetingType | null;
   location: string | null;
-}): Promise<{ interview: string; date: string }> {
+}): Promise<{ interview: string; date: string; moved: boolean }> {
   return call(API + "reschedule_interview", {
     ...params,
     interviewers: JSON.stringify(params.interviewers),
