@@ -2,10 +2,7 @@
 Event would push it to Google again.
 """
 
-from datetime import timedelta
-
 import frappe
-from frappe.utils import now_datetime
 
 from next_hire.api.integrations import connected_calendars
 from next_hire.utils.constants import EVENT, EVENT_PARTICIPANTS, GOOGLE_CALENDAR, INTERVIEW, USER

@@ -92,8 +92,8 @@ const NOTE_PLACEHOLDERS: Record<Decision, string> = {
 
 const money = (value: number | null | undefined) =>
 	value ? formatNumber(value, props.job.salary_format) : "";
-const band = (lower: number | null | undefined, upper: number) =>
-	[lower, upper].filter(Boolean).map(money).join(" – ");
+const band = (currency: string | null, lower: number | null, upper: number | null) =>
+	[currency, [lower, upper].filter(Boolean).map(money).join(" – ")].filter(Boolean).join(" ");
 
 const checks = computed(() => {
 	const check = approval.value?.plan_check;
@@ -127,14 +127,17 @@ const checks = computed(() => {
 	if (pay) {
 		rows.push({
 			label: "Pay per year",
-			text: `${pay.currency ?? ""} ${band(pay.job_lower, pay.job_upper)} · plan ${band(
+			text: `${band(pay.job_currency, pay.job_lower, pay.job_upper)} · plan ${band(
+				pay.plan_currency,
 				pay.plan_lower,
 				pay.plan_upper
-			)}`.trim(),
+			)}`,
 			badge: !pay.comparable
 				? { label: "Other currency", theme: "gray" }
 				: pay.over_by
 				? { label: `Over by ${money(pay.over_by)}`, theme: "red" }
+				: pay.under_by
+				? { label: `Below by ${money(pay.under_by)}`, theme: "red" }
 				: { label: "Inside plan", theme: "green" },
 		});
 	} else {

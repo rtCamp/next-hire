@@ -2,8 +2,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from next_hire.api import candidate, jobs
-from next_hire.tests.test_boot import make_user
-from next_hire.tests.utils import make_applicant
+from next_hire.tests.utils import make_applicant, make_user
 from next_hire.utils.constants import JOB_OPENING
 
 

@@ -372,10 +372,72 @@ class TestAIMatch(IntegrationTestCase):
 			)
 			self.assertEqual(ai.calls_today(), 1)
 
+	def test_a_save_queues_no_ai_job_once_the_daily_limit_is_used_up(self):
+		frappe.flags.next_hire_no_ai_call = True
+		self.addCleanup(frappe.flags.pop, "next_hire_no_ai_call", None)
+		self.addCleanup(frappe.flags.pop, "next_hire_ai_skipped", None)
+		with patch("next_hire.utils.ai.daily_limit", return_value=1):
+			self._scored(_applicant())
+			self.assertTrue(frappe.flags.pop("next_hire_ai_skipped", None))
+			frappe.cache.incr(ai._calls_key())
+			_, complete = self._scored(_applicant())
+		complete.assert_not_called()
+		self.assertFalse(frappe.flags.get("next_hire_ai_skipped"))
+
+	def test_a_save_counts_one_call_against_the_daily_limit(self):
+		from next_hire.utils import applicant_jobs, applicant_match
+		from next_hire.utils.applicant_jobs import RESUME
+
+		applicant = make_applicant(custom_nh_current_title="Backend Engineer").name
+		frappe.db.set_value(
+			JOB_APPLICANT,
+			applicant,
+			{"custom_nh_resume_text": "Python developer.", "custom_nh_resume_flags": "[]"},
+		)
+
+		def ai_job(applicant, force_ai=False, reading=None):
+			applicant_match.process_applicant(applicant, parse=False, new_transaction=True, force_ai=force_ai)
+
+		with (
+			patch("next_hire.utils.ai.daily_limit", return_value=1),
+			patch("next_hire.utils.ai.ai_settings", return_value=OPENAI),
+			patch("next_hire.utils.ai._job", return_value=_job()),
+			patch("next_hire.utils.ai.complete", return_value=json.dumps(ANSWER)) as complete,
+			patch("next_hire.utils.applicant_match.enqueue_ai", side_effect=ai_job),
+			patch("frappe.db.commit"),
+			patch("frappe.db.rollback"),
+		):
+			applicant_jobs.run_steps(applicant, {RESUME: {"parse": False}})
+		self.assertEqual((complete.call_count, ai.calls_today()), (1, 1))
+		details = frappe.db.get_value(JOB_APPLICANT, applicant, "custom_nh_match_details")
+		self.assertIn(ai.PROVIDER, [result["provider"] for result in json.loads(details)])
+
+	def test_tests_never_touch_the_sites_count(self):
+		self.assertIn("test_ai_calls", ai._calls_key().decode())
+
+	def test_the_sites_count_survives_clear_cache(self):
+		prefixes = [key.rstrip("*") for key in frappe.get_hooks("persistent_cache_keys")]
+		self.assertTrue(any(ai.CALLS_KEY.startswith(prefix) for prefix in prefixes))
+
+	def test_a_pass_without_a_call_is_not_counted(self):
+		with patch("next_hire.utils.ai.daily_limit", return_value=1):
+			frappe.flags.next_hire_no_ai_call = True
+			try:
+				_result, complete = self._scored(_applicant())
+			finally:
+				frappe.flags.next_hire_no_ai_call = False
+			complete.assert_not_called()
+			self.assertTrue(frappe.flags.pop("next_hire_ai_skipped", None))
+			self.assertEqual(ai.calls_today(), 0)
+
+			# The job of its own then makes the one call the limit allows.
+			_result, complete = self._scored(_applicant())
+			self.assertEqual((complete.call_count, ai.calls_today()), (1, 1))
+
 
 class TestRematchWrites(IntegrationTestCase):
 	def test_a_rematch_writes_only_a_changed_result(self):
-		from next_hire.utils import resume
+		from next_hire.utils import applicant_match
 
 		# One without resume text: a resume never checked for hidden text is read again.
 		applicant = make_applicant().name
@@ -386,21 +448,21 @@ class TestRematchWrites(IntegrationTestCase):
 		}
 		with (
 			patch("next_hire.utils.matching.calculate_match", return_value=same),
-			patch("next_hire.utils.resume.frappe.db.set_value") as set_value,
+			patch("next_hire.utils.applicant_match.frappe.db.set_value") as set_value,
 		):
-			resume.process_applicant(applicant, parse=False)
+			applicant_match.process_applicant(applicant, parse=False)
 		set_value.assert_not_called()
 		changed = {"score": 99.5, "providers": [{"provider": "skills", "score": 99.5, "weight": 1}]}
 		with (
 			patch("next_hire.utils.matching.calculate_match", return_value=changed),
-			patch("next_hire.utils.resume.frappe.db.set_value") as set_value,
+			patch("next_hire.utils.applicant_match.frappe.db.set_value") as set_value,
 		):
-			resume.process_applicant(applicant, parse=False)
+			applicant_match.process_applicant(applicant, parse=False)
 		set_value.assert_called_once()
 
 	def test_a_candidate_who_loses_their_score_gets_0_not_null(self):
 		"""The score column is NOT NULL: a job that lost its skills writes 0 and empty details."""
-		from next_hire.utils import resume
+		from next_hire.utils import applicant_match
 
 		# Scored, with the resume already checked, so no parse joins the write.
 		applicant = make_applicant().name
@@ -415,13 +477,37 @@ class TestRematchWrites(IntegrationTestCase):
 		)
 		with (
 			patch("next_hire.utils.matching.calculate_match", return_value={"score": None, "providers": []}),
-			patch("next_hire.utils.resume.frappe.db.set_value") as set_value,
+			patch("next_hire.utils.applicant_match.frappe.db.set_value") as set_value,
 		):
-			resume.process_applicant(applicant, parse=False)
+			applicant_match.process_applicant(applicant, parse=False)
 		set_value.assert_called_once()
 		self.assertEqual(
 			set_value.call_args.args[2], {"custom_nh_match_score": 0, "custom_nh_match_details": None}
 		)
+
+
+class TestRematchJob(IntegrationTestCase):
+	def _rematch(self, error: Exception):
+		from next_hire.utils import rematch
+
+		rows = [frappe._dict(name=name, creation="2026-01-01") for name in ("JA-1", "JA-2")]
+		with (
+			patch("next_hire.utils.rematch.frappe.get_all", return_value=rows),
+			patch("next_hire.utils.rematch.process_applicant", side_effect=[error, None]) as process,
+			patch("next_hire.utils.rematch.frappe.log_error") as log_error,
+			patch("next_hire.utils.ai.ai_paused", return_value=False),
+		):
+			rematch.rematch_job("JOB-TEST")
+		return process, log_error
+
+	def test_one_bad_candidate_does_not_stop_the_rematch(self):
+		process, log_error = self._rematch(ValueError("bad stored JSON"))
+		self.assertEqual([call.args[0] for call in process.call_args_list], ["JA-1", "JA-2"])
+		log_error.assert_called_once()
+
+	def test_a_deadlock_stops_the_rematch_so_the_job_is_tried_again(self):
+		with self.assertRaises(frappe.QueryDeadlockError):
+			self._rematch(frappe.QueryDeadlockError())
 
 
 class TestScoringAPI(IntegrationTestCase):
@@ -464,6 +550,36 @@ class TestScoringSettings(IntegrationTestCase):
 		doc = self._settings(ai_provider=AI_PROVIDER_OPENAI, ai_base_url="https://x.example.com/v1/")
 		doc.validate_ai_match()
 		self.assertEqual(doc.ai_base_url, "https://x.example.com/v1")
+
+	def test_a_new_key_of_the_same_length_scores_again(self):
+		doc = self._settings(ai_api_key="new")
+		doc.validate_ai_match()
+		self.assertTrue(doc.flags.ai_key_changed)
+		# Frappe stores the key as stars of its length before `on_update`.
+		doc.ai_api_key = "***"
+		before = frappe._dict(doc.as_dict())
+		for key_changed, calls in ((True, 1), (False, 0)):
+			doc.flags.ai_key_changed = key_changed
+			with (
+				patch.object(doc, "get_doc_before_save", return_value=before),
+				patch("next_hire.utils.ai.resume_pause"),
+				patch("next_hire.utils.rematch.enqueue_rematch_open_jobs") as rematch,
+			):
+				doc.rematch_on_ai_change()
+			self.assertEqual(rematch.call_count, calls)
+
+	def test_the_key_is_dropped_when_the_api_address_changes(self):
+		before = frappe._dict(ai_provider=AI_PROVIDER_ANTHROPIC, ai_base_url=None)
+		values = {"ai_match": 0, "ai_provider": AI_PROVIDER_OPENAI, "ai_base_url": "https://x.example.com/v1"}
+		doc = self._settings(**values, ai_api_key="*****")
+		with patch.object(doc, "get_doc_before_save", return_value=before):
+			doc.validate_ai_match()
+		self.assertIsNone(doc.ai_api_key)
+		# A new key given with the new address is kept.
+		doc = self._settings(**values, ai_api_key="new-key")
+		with patch.object(doc, "get_doc_before_save", return_value=before):
+			doc.validate_ai_match()
+		self.assertEqual(doc.ai_api_key, "new-key")
 
 	def test_contact_fields_cannot_be_sent_and_unknown_fields_are_dropped(self):
 		with self.assertRaises(frappe.ValidationError):

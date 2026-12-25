@@ -177,7 +177,7 @@ function saveInterviews() {
 				</SettingsField>
 				<SettingsField
 					label="Booking link email"
-					description="Sent by Resend in Scheduling links, with the candidate's own booking link. Empty turns Resend off."
+					description="Sent by Send in Scheduling links, with the candidate's own booking link. Empty turns Send off."
 				>
 					<LinkCombobox
 						v-model="form.settings.booking_link_template"

@@ -11,6 +11,7 @@ from frappe import _
 from frappe.utils import cint, flt
 
 from next_hire.utils import (
+	COUNT,
 	MAX_LIST_ROWS,
 	check_read,
 	field_filters,
@@ -28,7 +29,6 @@ from next_hire.utils.constants import (
 	STAFFING_PLAN_DETAIL,
 )
 
-STATES = ("draft", "submitted", "cancelled")
 DOCSTATUS = {"draft": 0, "submitted": DOCSTATUS_SUBMITTED, "cancelled": DOCSTATUS_CANCELLED}
 FIELDS = [
 	"name",
@@ -43,6 +43,7 @@ FIELDS = [
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_plans(
 	state: str | None = None,
 	search: str | None = None,
@@ -69,6 +70,7 @@ def get_plans(
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_plans_count(
 	state: str | None = None,
 	search: str | None = None,
@@ -81,7 +83,7 @@ def get_plans_count(
 
 
 def _filters(state: str | None, conditions: str | list | None = None) -> list:
-	if state and state not in STATES:
+	if state and state not in DOCSTATUS:
 		frappe.throw(_("Unknown state: {0}").format(state))
 	filters = [["docstatus", "=", DOCSTATUS[state]]] if state else []
 	rows = frappe.parse_json(conditions) if isinstance(conditions, str) else conditions
@@ -109,10 +111,11 @@ def _rows(plans: list[frappe._dict]) -> list[dict]:
 			positions[row.parent] += cint(row.vacancies)
 			designations[row.parent].append(row.designation)
 	jobs = defaultdict(int)
-	if names and frappe.has_permission(JOB_OPENING, "read"):
+	can_read_jobs = frappe.has_permission(JOB_OPENING, "read")
+	if names and can_read_jobs:
 		for row in frappe.get_list(
 			JOB_OPENING,
-			fields=["staffing_plan", {"COUNT": "*", "as": "count"}],
+			fields=["staffing_plan", COUNT],
 			filters=[["staffing_plan", "in", names]],
 			group_by="staffing_plan",
 			order_by=None,
@@ -134,7 +137,7 @@ def _rows(plans: list[frappe._dict]) -> list[dict]:
 			"number_format": formats[currency.get(plan.company)],
 			"positions": positions[plan.name],
 			"designations": designations[plan.name],
-			"jobs": jobs[plan.name] if frappe.has_permission(JOB_OPENING, "read") else None,
+			"jobs": jobs[plan.name] if can_read_jobs else None,
 			"state": next(state for state, value in DOCSTATUS.items() if value == plan.docstatus),
 			"modified": plan.modified,
 		}

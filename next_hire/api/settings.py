@@ -66,6 +66,7 @@ REMINDER_TEMPLATES = {"interview_enabled": "interview_template", "feedback_enabl
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_settings() -> dict:
 	"""Everything the dialog shows. A part is None when the user cannot read its doctype."""
 	frappe.has_permission(NEXT_HIRE_SETTINGS, "read", throw=True)
@@ -102,6 +103,7 @@ def get_settings() -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_stages(search: str = "", limit: int = 20, offset: int = 0) -> dict:
 	"""One page of Interview Stages, in the order they were added, with the number that match.
 	`search` matches part of the stage name."""
@@ -114,8 +116,8 @@ def get_stages(search: str = "", limit: int = 20, offset: int = 0) -> dict:
 			filters=filters,
 			fields=["name", "description"],
 			order_by="creation asc, name asc",
-			limit_start=max(cint(offset), 0),
-			limit_page_length=page_size(limit),
+			offset=max(cint(offset), 0),
+			limit=page_size(limit),
 		),
 	}
 
@@ -150,7 +152,7 @@ def save_settings(settings: str | dict | None = None, reminders: str | dict | No
 @frappe.whitelist(methods=["POST"])
 def save_funnel(steps: str | list) -> None:
 	"""Save the Recruitment Funnel steps, in the order given: [{"step_name", "stages": [...]}]."""
-	steps = frappe.parse_json(steps) if isinstance(steps, str) else steps
+	steps = frappe.parse_json(steps)
 	doc = frappe.get_doc(RECRUITMENT_FUNNEL)
 	doc.set(
 		"steps",

@@ -174,11 +174,19 @@ const questionError = computed(() => {
 	if (index >= 0) return `Question ${index + 1}: ${questionProblem(rows[index])}`;
 	return stagesError(values.value?.custom_nh_stages ?? []);
 });
+
+const rangeError = computed(() => {
+	const lower = Number(values.value?.lower_range) || 0;
+	const upper = Number(values.value?.upper_range) || 0;
+	return lower && upper && lower > upper
+		? `${label("lower_range")} cannot be above ${label("upper_range")}.`
+		: "";
+});
 const ready = computed(() => {
 	const data = values.value;
 	if (!data?.job_title?.trim() || !data.designation) return false;
 	if (!editing.value && (!company.value || missingTables.value.length)) return false;
-	return !extraMissing.value.length && !questionError.value;
+	return !extraMissing.value.length && !questionError.value && !rangeError.value;
 });
 const saving = ref(false);
 
@@ -368,6 +376,17 @@ function replaceStages() {
 	pendingTemplate.value = null;
 }
 
+function changedValues() {
+	const original: Record<string, unknown> = form.data?.values ?? {};
+	return Object.fromEntries(
+		Object.entries(values.value ?? {}).filter(([field, value]) =>
+			RICH_FIELDS.includes(field)
+				? richEdited.value.has(field) && value !== original[field]
+				: JSON.stringify(value) !== JSON.stringify(original[field])
+		)
+	);
+}
+
 async function save() {
 	if (!values.value || !ready.value) return;
 	saving.value = true;
@@ -376,7 +395,8 @@ async function save() {
 			// The name comes back: a site that names jobs by their title renames the job.
 			const name = (await call(UPDATE_JOB, {
 				name: props.job,
-				values: values.value,
+				values: changedValues(),
+				modified: form.data?.modified ?? undefined,
 			})) as string | null;
 			toast.success("Job saved");
 			emit("saved", name || props.job);
@@ -997,10 +1017,10 @@ async function save() {
 				<template v-else>
 					<span
 						class="text-sm"
-						:class="questionError ? 'text-ink-red-6' : 'text-ink-gray-5'"
+						:class="questionError || rangeError ? 'text-ink-red-6' : 'text-ink-gray-5'"
 						aria-live="polite"
 					>
-						{{ questionError || (changed ? "Unsaved changes" : "") }}
+						{{ questionError || rangeError || (changed ? "Unsaved changes" : "") }}
 					</span>
 					<div class="ml-auto flex gap-2">
 						<Button label="Cancel" :disabled="saving" @click="requestClose" />

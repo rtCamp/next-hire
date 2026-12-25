@@ -36,6 +36,7 @@ export type RecordValues = Record<string, unknown>;
 
 export type RecordForm = {
   name: string | null;
+  modified: string | null;
   fields: RecordField[];
   values: RecordValues;
   needs_name: boolean;

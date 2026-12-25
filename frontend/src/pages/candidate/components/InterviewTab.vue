@@ -10,7 +10,7 @@ import EmailReadDialog from "./EmailReadDialog.vue";
 import FeedbackCard from "./FeedbackCard.vue";
 import ReminderLine from "./ReminderLine.vue";
 import { DocType, INTERVIEW_UNDECIDED, InterviewStatus } from "../../../constants";
-import { boot, canWrite } from "../../../data/boot";
+import { boot } from "../../../data/boot";
 import { refreshAll } from "../../../data/call";
 import { showError } from "../../../data/notify";
 import { summaryTone, verdictOf, verdictSummary } from "../utils/evaluation";
@@ -25,6 +25,7 @@ const props = defineProps<{
 	candidateName: string;
 	interviews: Interviews | null;
 	loading: boolean;
+	canSchedule: boolean;
 }>();
 const emit = defineEmits<{ evaluate: [interview: string] }>();
 
@@ -144,13 +145,12 @@ async function setStatus(interview: Interview, status: string) {
 }
 
 const scheduleTo = computed(() => scheduleRoute(props.name));
-const canSchedule = canWrite(DocType.INTERVIEW);
 // Where a row opens. The Calendar lists only dated interviews that are not cancelled:
 // an undated one opens Schedule interview (for users who can schedule), a cancelled
 // one has nowhere to open.
 function rowRoute(interview: Interview) {
 	if (interview.status === InterviewStatus.CANCELLED) return null;
-	if (!interview.date) return canSchedule ? scheduleTo.value : null;
+	if (!interview.date) return props.canSchedule ? scheduleTo.value : null;
 	return interviewRoute(interview.name, interview.date);
 }
 

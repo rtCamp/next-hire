@@ -11,8 +11,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import flt
 
 from next_hire.api import offers as api
-from next_hire.api import records
-from next_hire.utils import offer, offer_approval
+from next_hire.utils import merge_rows, offer, offer_approval
 from next_hire.utils.constants import (
 	APPROVER_HIRING_MANAGERS,
 	APPROVER_ROLE,
@@ -469,14 +468,15 @@ class TestOfferApproval(IntegrationTestCase):
 		doc = frappe.new_doc(JOB_OFFER)
 		row = doc.append("ctc_breakup", {"fixed_components": "Gross Pay", "yearly": 100, "is_summary": 1})
 		row.name = "nh-row-1"
-		rows = records._table_rows(
+		merge_rows(
 			doc,
 			"ctc_breakup",
 			[{"name": "nh-row-1", "fixed_components": "Gross Pay", "yearly": 120}],
 			["fixed_components", "per_cycle", "yearly"],
 		)
-		self.assertEqual(rows[0].is_summary, 1)
-		self.assertEqual(rows[0].yearly, 120)
+		row = doc.get("ctc_breakup")[0]
+		self.assertEqual(row.is_summary, 1)
+		self.assertEqual(row.yearly, 120)
 
 	def test_waiting_list_agrees_with_can_decide(self):
 		"""The batched turn check of the waiting lists gives the same answer as `can_decide`."""
@@ -695,12 +695,13 @@ class TestOfferApproval(IntegrationTestCase):
 		self.assertTrue(api.get_offer(self.offer.name)["was_sent"])
 
 	def test_saved_rows_are_numbered_in_the_form_order(self):
-		"""Removing a row and adding one keeps the order: no two rows share a position."""
+		"""Removing a row and adding one keeps the order: no two rows share a position, and a
+		copied row (a name sent twice) becomes a new one."""
 		doc = frappe.new_doc(JOB_OFFER)
 		for name, term in (("nh-a", "A"), ("nh-b", "B"), ("nh-c", "C")):
 			row = doc.append("offer_terms", {"offer_term": term, "value": term})
 			row.name = name
-		rows = records._table_rows(
+		merge_rows(
 			doc,
 			"offer_terms",
 			[
@@ -711,8 +712,9 @@ class TestOfferApproval(IntegrationTestCase):
 			],
 			["offer_term", "value"],
 		)
-		self.assertEqual([row.get("idx") for row in rows], [1, 2, 3])
-		self.assertEqual([row.get("value") for row in rows], ["A", "C", "D"])
+		rows = doc.get("offer_terms")
+		self.assertEqual([row.get("idx") for row in rows], [1, 2, 3, 4])
+		self.assertEqual([row.get("value") for row in rows], ["A", "C", "C2", "D"])
 
 	def test_a_cancel_from_desk_reads_cancelled(self):
 		"""The status follows a plain cancel (Desk's Cancel), not only Next Hire's Withdraw."""

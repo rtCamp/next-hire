@@ -27,6 +27,7 @@ The UI checks only keep the screen clean. The real guard is on the server: any u
 - `can_read`, `can_write`, `can_create`, `can_delete`, `can_submit`, `can_cancel`: Frappe's own boot lists, cut down to `APP_DOCTYPES`,
 - `hr_staff`: the user has an HR role (System Manager, HR Manager or HR User),
 - `frappe_appointment`: the app is installed,
+- `frappe_comment_xt`: the app is installed (replies to notes),
 - `time_zone`: the site's time zone, which every interview time uses.
 
 The frontend reads it through `src/data/boot.ts`: `canRead`, `canWrite`, `canCreate`, `canReadAll`. On the dev server, `main.ts` gets the same data from `get_context_for_dev` (developer mode only).
@@ -35,8 +36,15 @@ The frontend reads it through `src/data/boot.ts`: `canRead`, `canWrite`, `canCre
 
 - Hide a card with `v-if="canRead(DocType.X)"` when it shows another doctype, so it never calls its API.
 - A user without an HR role is a panel member. Home shows them only the interviews they are on and the feedback they owe.
-- Next Hire gives the Interviewer role read on Job Applicant and Job Opening (`install.make_permissions`), so a panel member opens the candidate and gives feedback in the app. It has no email permission, so email and phone stay hidden. A site that already has an Interviewer rule keeps its own.
+- Next Hire gives the Interviewer role level 0 read on Job Applicant and Job Opening (`install.make_permissions`), so a panel member opens the candidate and gives feedback in the app. It has no email permission, so Next Hire's pages and APIs hide email and phone; Frappe's standard REST API still returns them, as they are level 0 fields. A site that already has an Interviewer rule keeps its own.
+- Next Hire gives the Interviewer role no permission level 1 rule, so panel members never see private job fields.
+- A user without Job Opening read sees no Jobs pages, job links, Job filter or Top matches.
+- Panel members see an interview's status. Only a System Manager, an HR Manager, the candidate's owner or a hiring manager of the job may set Cleared or Rejected (`utils/feedback.py`, `validate_decision`). In the app, only these users get the status menu.
+- The Dashboard and the Analytics pages are for HR staff only (HR User, HR Manager, System Manager): the route has `hrOnly` and the endpoints use `requires_hr_staff`.
+- A job's Timeline and Activity, with approval notes, need write permission on the job.
 - Field permission levels apply. The Candidate page sends expected salary only to users who can read its level, and email and phone only to users with the email permission on the applicant.
+- Add candidate, the talent pool and their reads need create on Job Applicant. Schedule interview and its options need write on Interview and on the Job Applicant.
+- With frappe_comment_xt, a note or reply follows its visibility (everyone, mentioned users, or only the writer), as in Desk.
 - Stage Log and Status Log follow their Job Applicant: a user reads a log only when they can read its applicant (`permissions.py`, `query_permissions.py`). They are deleted with the applicant.
 - `/offers` needs read on Job Offer. An offer's page opens for users who can read it, or who approve it.
 - Job Opening is not an entry doctype, because many sites give it Guest read for a job board.
@@ -59,4 +67,4 @@ Use the standard Frappe APIs for documents and lists when they can do the job. A
 
 `get_context_for_dev` is the only guest API.
 
-Tests: `test_boot.py` covers the page gates, `test_stage_log.py` and `test_status_log.py` the log permissions, `test_hooks.py` the whitelist rules.
+Tests: `test_boot.py` covers the page gates, `test_permissions.py` the panel member's candidates, `test_stage_log.py` and `test_status_log.py` the log permissions, `test_hooks.py` the whitelist rules.

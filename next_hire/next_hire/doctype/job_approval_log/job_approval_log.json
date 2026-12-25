@@ -9,8 +9,7 @@
   "event",
   "changed_by",
   "changed_on",
-  "note",
-  "changes"
+  "note"
  ],
  "fields": [
   {
@@ -54,17 +53,10 @@
    "label": "Note",
    "in_list_view": 1,
    "read_only": 1
-  },
-  {
-   "fieldname": "changes",
-   "fieldtype": "Small Text",
-   "label": "Changes",
-   "description": "Seats or pay changed, from what to what.",
-   "read_only": 1
   }
  ],
  "links": [],
- "modified": "2026-12-16 12:00:00.000000",
+ "modified": "2026-12-23 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Next Hire",
  "name": "Job Approval Log",

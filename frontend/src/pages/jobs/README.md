@@ -28,7 +28,7 @@ All in `next_hire.api.jobs`.
 - Filled: applicants with status Accepted.
 - Applicant status: applicants per status, except the Closed statuses of Next Hire Settings.
 - New: applicants created within `fresh_days` working days (Next Hire Settings).
-- Days open: from `custom_nh_opened_on` (set each time the job opens) to today, or to `closed_on` for a closed job.
+- Days open: from `custom_nh_opened_on` (set each time the job opens) to today, or to `closed_on` for a closed job. Draft and Approved jobs are not open: 0
 - Last activity: the later of the job's last change and its newest application.
 - Hiring team: the hiring managers, then each stage's team members, each once.
 

@@ -2,6 +2,7 @@
 record gets the app and its page link here; exports set their own.
 """
 
+import re
 from urllib.parse import quote
 
 from frappe.utils import get_url
@@ -19,6 +20,8 @@ from next_hire.utils.constants import (
 from next_hire.utils.integrations.frappe_appointment import without_default_port
 
 PAGE_PATHS = {JOB_APPLICANT: "candidates", JOB_OPENING: "jobs", JOB_OFFER: "offers"}
+# frappe_comment_xt links a thread reply's notification to `#comment-<name>` on the Desk form.
+DESK_COMMENT_ANCHOR = re.compile(r"#comment-(\w+)$")
 
 
 def set_page_link(doc, method=None) -> None:
@@ -28,6 +31,8 @@ def set_page_link(doc, method=None) -> None:
 		return
 	doc.app = APP_NAME
 	note = doc.source_name if doc.source_doctype == COMMENT else None
+	if not note and (anchor := DESK_COMMENT_ANCHOR.search(doc.link or "")):
+		note = anchor.group(1)
 	if path := page_path(doc.document_type, doc.document_name, doc.type, note):
 		doc.link = without_default_port(get_url(path))
 

@@ -37,43 +37,49 @@ class Field:
 
 def candidate_fields() -> list[Field]:
 	return [
-		Field("candidate", "Candidate", "candidate", lambda row: row["applicant_name"]),
-		Field("current_role", "Current role", "candidate", current_role),
-		Field("match", "Match %", "candidate", lambda row: percent(row["match_score"])),
-		Field("role", "Role", "role", lambda row: row["job_title"]),
-		Field("stage", "Stage", "stage", lambda row: row["stage"]),
-		Field("status", "Status", "status", lambda row: row["status"]),
-		Field("source", "Source", "source", lambda row: row["source"]),
-		Field("applied", "Applied", "applied", lambda row: as_date(row["applied_on"])),
-		Field("overdue_days", "Overdue days", "next_step", lambda row: row["overdue_days"]),
-		Field("next_step", "Next step", "next_step", lambda row: next_step(row["next_step"])),
+		Field("candidate", _("Candidate"), "candidate", lambda row: row["applicant_name"]),
+		Field("current_role", _("Current role"), "candidate", current_role),
+		Field("match", _("Match %"), "candidate", lambda row: percent(row["match_score"])),
+		Field("role", _("Role"), "role", lambda row: row["job_title"]),
+		Field("stage", _("Stage"), "stage", lambda row: row["stage"]),
+		Field("status", _("Status"), "status", lambda row: row["status"]),
+		Field("source", _("Source"), "source", lambda row: row["source"]),
+		Field("applied", _("Applied"), "applied", lambda row: as_date(row["applied_on"])),
+		Field("overdue_days", _("Overdue days"), "next_step", lambda row: row["overdue_days"]),
+		Field("next_step", _("Next step"), "next_step", lambda row: next_step(row["next_step"])),
 		Field(
-			"last_activity", "Last activity", "last_activity", lambda row: as_datetime(row["last_activity"])
+			"last_activity",
+			_("Last activity"),
+			"last_activity",
+			lambda row: as_datetime(row["last_activity"]),
 		),
-		Field("owner", "Owner", "owner", lambda row: (row["owner"] or {}).get("full_name")),
+		Field("owner", _("Owner"), "owner", lambda row: (row["owner"] or {}).get("full_name")),
 	]
 
 
 def job_fields() -> list[Field]:
 	return [
-		Field("title", "Job title", "title", lambda job: job["title"]),
-		Field("job_type", "Job type", "title", lambda job: job["job_type"]),
-		Field("department", "Department", "title", lambda job: job["department"]),
-		Field("location", "Location", "title", place),
-		Field("employment_type", "Employment type", "title", lambda job: job["employment_type"]),
-		Field("state", "Status", "state", lambda job: job["state"].title()),
-		Field("priority", "Priority", "priority", lambda job: job["priority"]),
-		Field("filled", "Filled", "openings", lambda job: job["filled"]),
-		Field("openings", "Openings", "openings", lambda job: job["vacancies"]),
+		Field("title", _("Job title"), "title", lambda job: job["title"]),
+		Field("job_type", _("Job type"), "title", lambda job: job["job_type"]),
+		Field("department", _("Department"), "title", lambda job: job["department"]),
+		Field("location", _("Location"), "title", place),
+		Field("employment_type", _("Employment type"), "title", lambda job: job["employment_type"]),
+		Field("state", _("Status"), "state", lambda job: job["state"].title()),
+		Field("priority", _("Priority"), "priority", lambda job: job["priority"]),
+		Field("filled", _("Filled"), "openings", lambda job: job["filled"]),
+		Field("openings", _("Openings"), "openings", lambda job: job["vacancies"]),
 		*(
-			Field(f"status:{status}", status, "statuses", status_count(status))
+			Field(f"status:{status}", _(status), "statuses", status_count(status))
 			for status in active_statuses()
 		),
-		Field("new", "New", "new", lambda job: job["new"]),
-		Field("days_open", "Days open", "days_open", lambda job: job["days_open"]),
-		Field("team", "Hiring team", "team", hiring_team),
+		Field("new", _("New"), "new", lambda job: job["new"]),
+		Field("days_open", _("Days open"), "days_open", lambda job: job["days_open"]),
+		Field("team", _("Hiring team"), "team", hiring_team),
 		Field(
-			"last_activity", "Last activity", "last_activity", lambda job: as_datetime(job["last_activity"])
+			"last_activity",
+			_("Last activity"),
+			"last_activity",
+			lambda job: as_datetime(job["last_activity"]),
 		),
 	]
 
@@ -157,11 +163,13 @@ def next_step(step: dict | None) -> str | None:
 	if not step:
 		return None
 	if step["kind"] == "offer":
-		return "Waiting for offer reply"
+		return _("Waiting for offer reply")
 	if step["kind"] == "feedback":
-		return " · ".join(filter(None, ["Feedback pending", step["label"]]))
+		return " · ".join(filter(None, [_("Feedback pending"), step["label"]]))
 	day = getdate(step["date"]) if step["date"] else None
-	return " · ".join(filter(None, [step["label"] or "Interview", day and f"{day:%a}, {day:%b} {day.day}"]))
+	return " · ".join(
+		filter(None, [step["label"] or _("Interview"), day and f"{day:%a}, {day:%b} {day.day}"])
+	)
 
 
 def place(job: dict) -> str:

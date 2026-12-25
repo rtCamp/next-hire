@@ -2,20 +2,12 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from next_hire.api import layouts
+from next_hire.tests.utils import make_user
 from next_hire.utils.constants import LIST_LAYOUT, USER
 
 OWNER = "nh-layout-owner@example.com"
 OTHER = "nh-layout-other@example.com"
 MANAGER = "nh-layout-manager@example.com"
-
-
-def make_user(email: str, *roles: str) -> str:
-	if not frappe.db.exists(USER, email):
-		user = frappe.get_doc(
-			{"doctype": USER, "email": email, "first_name": email.split("@")[0], "send_welcome_email": 0}
-		).insert(ignore_permissions=True)
-		user.add_roles(*roles)
-	return email
 
 
 def save(title="Screening", **kwargs):
@@ -30,9 +22,9 @@ def save(title="Screening", **kwargs):
 
 class TestListLayouts(IntegrationTestCase):
 	def setUp(self):
-		make_user(OWNER, "HR User")
-		make_user(OTHER, "HR User")
-		make_user(MANAGER, "HR Manager")
+		make_user(OWNER, ["HR User"])
+		make_user(OTHER, ["HR User"])
+		make_user(MANAGER, ["HR Manager"])
 		frappe.set_user(OWNER)
 
 	def tearDown(self):

@@ -1,5 +1,7 @@
 import html
+import re
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from functools import wraps
@@ -9,7 +11,18 @@ from frappe import _
 from frappe.model import no_value_fields, std_fields, table_fields
 from frappe.query_builder import Criterion
 from frappe.query_builder.functions import Count
-from frappe.utils import add_months, cint, get_datetime, getdate, now_datetime, sbool, strip_html, today
+from frappe.utils import (
+	add_months,
+	cint,
+	get_datetime,
+	getdate,
+	now_datetime,
+	parse_addr,
+	sbool,
+	split_emails,
+	today,
+)
+from frappe.utils.caching import request_cache
 from pypika.terms import Tuple
 
 from next_hire.utils.constants import (
@@ -47,11 +60,14 @@ MAX_LIST_ROWS = 2500
 COUNT_LIMIT = 1000
 # Seconds an exact count may run on MariaDB before it gives up.
 COUNT_TIMEOUT = 5
+# Names per `in` filter, so a large cohort stays a reasonable query.
+IN_FILTER_CHUNK = 1000
 
 # A `frappe.get_list` field that counts rows. It keeps the doctype permissions.
 COUNT = {"COUNT": "*", "as": "count"}
 NOT_CANCELLED = ["docstatus", "!=", DOCSTATUS_CANCELLED]
 SUBMITTED = ["docstatus", "=", DOCSTATUS_SUBMITTED]
+STAGES_FIELD = "custom_nh_stages"
 
 
 @dataclass(frozen=True)
@@ -157,6 +173,10 @@ def renamed_job(name: str) -> str:
 	return name
 
 
+# A tag starts with a letter after "<" or "</", so "< 1 year" and "> 3 years" stay text.
+HTML_TAG = re.compile(r"</?[a-zA-Z][^>]*>")
+
+
 def plain_text(value):
 	"""A string the user typed, as plain text: tags gone and `&amp;` back to `&`.
 	Frappe strips unsafe tags from a text field on save, and that escapes the
@@ -164,7 +184,7 @@ def plain_text(value):
 	Values that are not strings pass through."""
 	if not isinstance(value, str):
 		return value
-	return html.unescape(strip_html(value)) if "<" in value else value
+	return html.unescape(HTML_TAG.sub("", value)) if "<" in value else value
 
 
 def paged(rows: list, limit: int) -> dict:
@@ -267,6 +287,18 @@ def check_export(doctype: str) -> None:
 		frappe.throw(_("You are not allowed to export {0}").format(_(doctype)), frappe.PermissionError)
 
 
+def requires_hr_staff(fn: Callable) -> Callable:
+	"""Decorator: refuse users without an HR role. Put it above a cache decorator."""
+
+	@wraps(fn)
+	def wrapper(*args, **kwargs):
+		if not is_hr_staff():
+			frappe.throw(_("Only HR staff can see this"), frappe.PermissionError)
+		return fn(*args, **kwargs)
+
+	return wrapper
+
+
 def requires_read(*doctypes: str):
 	"""Decorator: `check_read` before the function runs. Put it above a cache decorator,
 	so the check runs on every call, also when the result comes from the cache."""
@@ -296,20 +328,6 @@ def overdue_criterion(applicant, limits: dict[tuple[str, str], int], now):
 	)
 
 
-def retry_on_conflict(fn):
-	"""Decorator for a background job: run it again when another job saved a row it read (MariaDB
-	error 1020). The retry rolls back first, so the job must be safe to run again."""
-
-	@wraps(fn)
-	def wrapper(*args, **kwargs):
-		try:
-			return fn(*args, **kwargs)
-		except frappe.QueryDeadlockError as e:
-			raise frappe.RetryBackgroundJobError from e
-
-	return wrapper
-
-
 def number_format(currency: str | None) -> str:
 	"""How a currency writes numbers ("#,##,###.##" for INR), as Desk does: the Currency's
 	`number_format`, else the site's."""
@@ -334,15 +352,14 @@ def opened_on(job: frappe._dict):
 
 
 def in_open_jobs(doctype: str, field: str = "job_title"):
-	"""A filter for rows whose `field` links an open job the user can read.
+	"""A filter for rows whose `field` links an open job. It skips Job Opening permissions,
+	which a panel member does not have: the rows' own permissions decide what the user sees.
 
 	It is a subquery, `field IN (SELECT name FROM tabJob Opening WHERE ...)`, so the job
 	names never travel to Python and the database plans both parts together. Frappe
 	takes it as one item of a filter list.
 	"""
-	jobs = frappe.qb.get_query(
-		JOB_OPENING, fields=["name"], filters=[["status", "=", JOB_OPENING_OPEN]], ignore_permissions=False
-	)
+	jobs = frappe.qb.get_query(JOB_OPENING, fields=["name"], filters=[["status", "=", JOB_OPENING_OPEN]])
 	return frappe.qb.DocType(doctype)[field].isin(jobs)
 
 
@@ -360,6 +377,16 @@ def applicant_statuses(job_names: list[str]) -> dict[str, Counter]:
 	):
 		statuses[row.job_title][row.status] = row.count
 	return statuses
+
+
+def source_key(source: str | None, utm_source: str | None) -> tuple[str | None, str | None]:
+	"""The one source an applicant counts in: their `source` when set (an employee
+	referral sets it to Employee Referral), otherwise their UTM source, lowercased and
+	tagged "campaign", otherwise not set."""
+	if source:
+		return (source, None)
+	utm = (utm_source or "").strip().lower()
+	return (utm, "campaign") if utm else (None, None)
 
 
 def applicant_status_options() -> list[str]:
@@ -450,7 +477,7 @@ def interview_rounds(rows) -> dict[tuple[str, str], str]:
 			filters={
 				"parent": ["in", list(jobs)],
 				"parenttype": JOB_OPENING,
-				"parentfield": "custom_nh_stages",
+				"parentfield": STAGES_FIELD,
 				"interview_type": ["is", "set"],
 			},
 			order_by="idx asc",
@@ -491,26 +518,69 @@ def reminded_recently(doctype: str, name: str, email: str, template: str) -> boo
 	Only an email sent with that reminder's `template` counts, not any other email
 	about the document (a reschedule, a stage email)."""
 	since = now_datetime() - timedelta(days=1)
-	return bool(
-		frappe.db.exists(
-			COMMUNICATION,
-			{
-				"reference_doctype": doctype,
-				"reference_name": name,
-				"email_template": template,
-				"sent_or_received": "Sent",
-				"recipients": ["like", f"%{email}%"],
-				"creation": [">=", since],
-			},
-		)
+	sent = frappe.get_all(
+		COMMUNICATION,
+		filters={
+			"reference_doctype": doctype,
+			"reference_name": name,
+			"email_template": template,
+			"sent_or_received": "Sent",
+			"recipients": ["like", f"%{email}%"],
+			"creation": [">=", since],
+		},
+		pluck="recipients",
+	)
+	# The LIKE also matches "joann@x.com" for "ann@x.com": compare whole addresses.
+	email = email.strip().lower()
+	return any(
+		parse_addr(address)[1].lower() == email
+		for recipients in sent
+		for address in split_emails(recipients or "")
 	)
 
 
-def feedback_reminders(interview_names: list[str]) -> dict[tuple[str, str], dict]:
+def check_modified(doc, modified: str | None) -> None:
+	if modified and get_datetime(modified) != get_datetime(doc.modified):
+		frappe.throw(
+			_(
+				"{0} {1} was saved by someone else after you opened it. Open it again to see their changes."
+			).format(_(doc.doctype), doc.name),
+			frappe.TimestampMismatchError,
+		)
+
+
+def table_rows(value) -> list[dict]:
+	"""The rows a form sent for a table. Anything but a list of rows is refused."""
+	rows = value or []
+	if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+		frappe.throw(_("Each row of a table must be a set of fields"))
+	return rows
+
+
+def merge_rows(doc, fieldname: str, rows: list[dict], columns) -> None:
+	# A row sent with its `name` updates that row, so the columns the form leaves out keep their values.
+	existing = {row.name: row for row in doc.get(fieldname) or []}
+	merged = []
+	for row in rows:
+		values = {column: row.get(column) for column in columns}
+		name = row.get("name")
+		child = existing.pop(name, None) if isinstance(name, str) and name else None
+		if child is not None:
+			child.update(values)
+		merged.append(values if child is None else child)
+	doc.set(fieldname, merged)
+	for idx, row in enumerate(doc.get(fieldname), start=1):
+		row.idx = idx
+
+
+def feedback_reminders(
+	interview_names: list[str], sent_after: datetime | None = None
+) -> dict[tuple[str, str], dict]:
 	"""The feedback reminders sent about each interview, per (interview, user): how many
 	(`count`), the last one's time (`last`) and Communication (`email`), and whether it
 	was sent in the last 24 hours (`recent`), which holds back the next. Counts the
-	emails sent with HR Settings' feedback reminder template, by hand or by the hourly job."""
+	emails sent with HR Settings' feedback reminder template, by hand or by the hourly job.
+	`sent_after` reads only the reminders sent since then."""
 	template = frappe.db.get_single_value(HR_SETTINGS, "feedback_reminder_notification_template")
 	if not (interview_names and template):
 		return {}
@@ -522,6 +592,7 @@ def feedback_reminders(interview_names: list[str]) -> dict[tuple[str, str], dict
 			"reference_name": ["in", interview_names],
 			"email_template": template,
 			"sent_or_received": "Sent",
+			**({"creation": [">=", sent_after]} if sent_after else {}),
 		},
 		order_by="creation asc",
 	)
@@ -669,6 +740,27 @@ def clock_time(value) -> str | None:
 	return parsed.strftime("%H:%M") if parsed else None
 
 
+def job_titles(names) -> dict[str, str]:
+	"""The title of each job, read without Job Opening permissions: pass only the jobs of
+	candidates or interviews the user may read. A panel member cannot read Job Opening."""
+	names = list({name for name in names if name})
+	if not names:
+		return {}
+	return dict(
+		frappe.get_all(
+			JOB_OPENING, fields=["name", "job_title"], filters={"name": ["in", names]}, as_list=True
+		)
+	)
+
+
+def set_job_titles(rows: list[frappe._dict]) -> list[frappe._dict]:
+	"""Set `job_title` on interview rows from their `job_opening` (`job_titles`)."""
+	titles = job_titles(row.job_opening for row in rows)
+	for row in rows:
+		row.job_title = titles.get(row.job_opening)
+	return rows
+
+
 def first_assignee(assign: str | None) -> str | None:
 	"""The first user a document is assigned to, from the standard `_assign` column."""
 	if not assign:
@@ -769,13 +861,10 @@ def filter_kind(fieldtype: str) -> str:
 	return {"Select": "select", "Link": "link", "Check": "check"}.get(fieldtype, "text")
 
 
+@request_cache
 def tree_doctypes() -> set[str]:
-	"""Doctypes stored as a tree, for the tree conditions. Cached for the request."""
-	if "next_hire_tree_doctypes" not in frappe.local.cache:
-		frappe.local.cache["next_hire_tree_doctypes"] = set(
-			frappe.get_all("DocField", {"fieldname": "lft"}, pluck="parent")
-		)
-	return frappe.local.cache["next_hire_tree_doctypes"]
+	"""Doctypes stored as a tree, for the tree conditions."""
+	return set(frappe.get_all("DocField", {"fieldname": "lft"}, pluck="parent"))
 
 
 def filter_conditions(fieldtype: str, options: str | None) -> tuple[str, ...]:
@@ -862,9 +951,11 @@ def field_filters(doctype: str, rows, skip: tuple = ()) -> list[list]:
 	operator is checked against `filter_fields`, so a URL edited by hand cannot filter on a level the user
 	cannot read. A child table field becomes a [child doctype, field, operator, value]
 	filter. Rows without a value are drafts."""
+	if not rows:
+		return []
 	allowed = {field["fieldname"]: field for field in filter_fields(doctype, skip)}
 	filters = []
-	for row in rows or []:
+	for row in rows:
 		if not isinstance(row, list | tuple) or len(row) != 3:
 			frappe.throw(_("A filter needs a field, an operator and a value"))
 		fieldname, operator, value = row
@@ -928,6 +1019,13 @@ def _date_filter(fieldname: str, fieldtype: str, operator: str, value) -> list:
 		"<": [fieldname, "<", start],
 		"<=": [fieldname, "<=", end],
 	}[operator]
+
+
+def json_list(value) -> list:
+	"""A list, or a JSON list as a request sends it."""
+	if not value:
+		return []
+	return list(frappe.parse_json(value) if isinstance(value, str) else value)
 
 
 def as_list(value) -> list[str]:

@@ -52,8 +52,7 @@ async function save() {
 <template>
 	<Dialog v-model:open="open" title="Cancel interview" :dismissible="!saving">
 		<Dialog.Description class="-mt-2 mb-3 text-p-base text-ink-gray-6">
-			{{ event.applicant_name }} · {{ event.round }}.
-			{{ event.invited ? "The panel gets a cancellation." : "" }}
+			{{ event.applicant_name }} · {{ event.round }}. The panel gets a cancellation.
 		</Dialog.Description>
 		<DialogBody>
 			<Textarea

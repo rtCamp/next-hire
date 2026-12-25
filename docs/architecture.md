@@ -32,7 +32,7 @@ next_hire/
 ├── tasks/                # scheduled jobs
 ├── utils/                # shared logic: pipeline, resume, matching, ai, email, feedback, offer, ...
 │   ├── constants.py      # doctype names, routes, fixed values
-│   └── integrations/     # frappe_appointment, Google Calendar push and invite replies
+│   └── integrations/     # frappe_appointment, frappe_comment_xt, Google Calendar push and invite replies
 ├── next_hire/doctype/    # Next Hire's own doctypes
 ├── patches/              # data patches
 ├── custom_fields.json    # custom fields on Frappe, ERPNext and HRMS doctypes
@@ -103,9 +103,10 @@ stateDiagram-v2
 
 - A property setter adds Draft and Approved to the Job Opening status. Only Open jobs take candidates.
 - HR Managers decide. The requester cannot approve their own job unless `job_self_approval` is on.
-- A job is approved and opened only inside a submitted Staffing Plan row for its designation: its seats and yearly pay band (`blockers`).
+- A job is approved and opened only inside a submitted Staffing Plan row for its designation: its seats and yearly pay band (`blockers`). Pay above the band's upper end or below its lower end blocks; a job with only one end of its range is checked on that end; a band in another currency is shown, not compared.
+- Opened On is set when a job opens and kept through a re-approval. A job that never opened has none and 0 days open. With approval off, Draft, Approved and Closed jobs get Open job; with it on, only a Closed job reopens (as Draft). Every job that is not Closed gets Close job. Undo of a close opens the job (approval off) or sends it to Draft (approval on).
 - Only an approver changes the guarded fields (seats, designation, department, plan, pay) of an Approved or Open job, and the change sends it back to Draft.
-- Every request, decision and status change is a Job Approval Log row. The approval state and the Job page Timeline are read from it.
+- Every request, decision and status change is a Job Approval Log row. The approval state and the Job page Timeline are read from it. The log keeps events and notes only, what a save changed, from what to what, is in its Version row (Track Changes).
 - Reminders are in-app only: approvers about jobs waiting for approval, and about open jobs to confirm they are still needed.
 - `OverrideJobOpening` skips HRMS's seat limit while approval is on, because the plan check above runs at approval.
 

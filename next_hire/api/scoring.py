@@ -4,6 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
+from next_hire.utils import as_list
 from next_hire.utils.ai import AIMatchError, calls_today, field_list, sendable_fields, test_connection
 from next_hire.utils.ai import daily_limit as model_calls_limit
 from next_hire.utils.ai import max_tokens as claude_max_tokens
@@ -20,6 +21,7 @@ PROVIDERS = (AI_PROVIDER_ANTHROPIC, AI_PROVIDER_OPENAI)
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_scoring() -> dict:
 	"""The Match scoring settings, whether an API key is saved (never the key), and the
 	Job Opening and Job Applicant fields that may be sent."""
@@ -122,5 +124,4 @@ def _provider(provider: str | None) -> str:
 
 
 def _list(value: str | list | None) -> list[str]:
-	values = frappe.parse_json(value) if isinstance(value, str) else value
-	return [str(item).strip() for item in values or [] if str(item).strip()]
+	return [item.strip() for item in as_list(value) if item.strip()]

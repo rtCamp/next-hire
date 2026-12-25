@@ -1,11 +1,67 @@
-from unittest.mock import patch
+import time
+from contextlib import contextmanager
+from unittest.mock import MagicMock, call, patch
 
 import frappe
-from frappe.tests import IntegrationTestCase
+from cryptography.fernet import Fernet
+from frappe.tests import IntegrationTestCase, set_user
+from frappe.utils import add_days, today
+from frappe.utils.password import encrypt, get_encryption_key
 
 from next_hire.api import filters, records
-from next_hire.utils.constants import APPOINTMENT_GROUP, INTERVIEW_TYPE
+from next_hire.tests.test_calendar import no_google
+from next_hire.tests.utils import make_interview, make_user
+from next_hire.utils.constants import (
+	APPOINTMENT_GROUP,
+	EVENT,
+	INTERVIEW,
+	INTERVIEW_CANCELLED,
+	INTERVIEW_TYPE,
+)
 from next_hire.utils.integrations import frappe_appointment
+
+
+def booked_event(
+	interview: str | None = None, token: str | None = None, before=None, **values
+) -> frappe._dict:
+	"""A booked Event as a guest's request makes it: link rows and `event_info` are the caller's.
+	`before` is the Event as it was stored before this save."""
+	event = frappe._dict(
+		name="nh-booked",
+		custom_appointment_group="nh-group",
+		custom_doctype_link_with_event=[
+			frappe._dict(reference_doctype=INTERVIEW, reference_docname=interview)
+		],
+		event_info={frappe_appointment.BOOKING_TOKEN: token} if token else {},
+		db_set=MagicMock(),
+		get_doc_before_save=lambda: before,
+	)
+	return event.update(values)
+
+
+def token(claim: str, issued: int | None = None) -> str:
+	"""A token as the site's key makes it, issued `issued` (a Unix time) or now."""
+	fernet = Fernet(get_encryption_key())
+	data = claim.encode()
+	return (fernet.encrypt_at_time(data, issued) if issued else fernet.encrypt(data)).decode()
+
+
+def interview_token(interview: str) -> str:
+	return token(f"{frappe_appointment.BOOKING_TOKEN_PREFIX}{interview}")
+
+
+@contextmanager
+def booking_steps(group: str | None = "nh-group"):
+	"""Booking with the Interview Type's booking page at `group`, its steps mocked."""
+	steps = MagicMock()
+	steps.drop.return_value = []
+	with (
+		patch.object(frappe_appointment, "installed", return_value=True),
+		patch.object(frappe_appointment, "group_of", return_value=group),
+		patch.object(frappe_appointment, "_set_interview_time", steps.set_time),
+		patch.object(frappe_appointment, "_drop_other_events", steps.drop),
+	):
+		yield steps
 
 
 class TestFrappeAppointment(IntegrationTestCase):
@@ -26,6 +82,152 @@ class TestFrappeAppointment(IntegrationTestCase):
 				filters.get_filter_meta(APPOINTMENT_GROUP)
 			# A plain Event is left alone.
 			frappe_appointment.link_booking(frappe._dict(custom_appointment_group="any"))
+
+	def test_a_booking_needs_the_interview_token(self):
+		interview = make_interview()
+		with booking_steps() as steps:
+			# Link rows alone are the caller's word.
+			frappe_appointment.link_booking(booked_event(interview))
+			frappe_appointment.link_booking(booked_event(interview, token="not-a-token"))
+			# Another token made with the site's key, such as frappe_appointment's Event token.
+			frappe_appointment.link_booking(booked_event(token=encrypt("nh-booked")))
+			steps.assert_not_called()
+			event = booked_event(token=interview_token(interview))
+			frappe_appointment.link_booking(event)
+		# The time is set before other Events are dropped.
+		self.assertEqual(
+			steps.mock_calls, [call.set_time(interview, event), call.drop(interview, "nh-booked")]
+		)
+		event.db_set.assert_called_once()
+
+	def test_a_token_binds_only_the_interview_types_booking_page(self):
+		interview = make_interview()
+		new, old = interview_token(interview), encrypt(interview)
+		with booking_steps(group="another-group") as steps:
+			for value in (new, old):
+				frappe_appointment.link_booking(booked_event(token=value))
+		steps.set_time.assert_not_called()
+		with booking_steps(group=None) as steps:
+			frappe_appointment.link_booking(booked_event(token=new, custom_appointment_group=None))
+		steps.set_time.assert_not_called()
+		# A link sent before the prefix still books on its own page.
+		with booking_steps() as steps:
+			frappe_appointment.link_booking(booked_event(token=old))
+		steps.set_time.assert_called_once()
+
+	def test_an_old_token_is_refused(self):
+		interview = make_interview()
+		issued = int(time.time()) - frappe_appointment.BOOKING_TOKEN_TTL - 60
+		old = token(f"{frappe_appointment.BOOKING_TOKEN_PREFIX}{interview}", issued)
+		with booking_steps() as steps:
+			frappe_appointment.link_booking(booked_event(token=old))
+		steps.set_time.assert_not_called()
+
+	def test_a_booking_leaves_a_decided_or_cancelled_interview(self):
+		submitted = make_interview()
+		frappe.db.set_value(INTERVIEW, submitted, "docstatus", 1)
+		cancelled = make_interview(status=INTERVIEW_CANCELLED)
+		with booking_steps() as steps:
+			for interview in (submitted, cancelled):
+				frappe_appointment.link_booking(booked_event(token=interview_token(interview)))
+				linked = {"reference_doctype": INTERVIEW, "reference_docname": interview}
+				frappe_appointment.link_booking(booked_event(before=booked_event(**linked), **linked))
+		steps.assert_not_called()
+
+	def test_a_closed_interview_refuses_a_booking_from_its_link(self):
+		open_ = make_interview()
+		cancelled = make_interview(status=INTERVIEW_CANCELLED)
+		submitted = make_interview()
+		frappe.db.set_value(INTERVIEW, submitted, "docstatus", 1)
+		# A booking page's Zoom meeting is found through its group, a frappe_appointment table.
+		has_app = frappe_appointment.installed()
+		zoom = {"custom_meeting_provider": "Zoom", "custom_meet_data": '{"id": 7}'} if has_app else {}
+		with booking_steps(), patch.object(frappe_appointment, "_delete_zoom") as delete_zoom:
+			for interview in (cancelled, submitted):
+				with self.assertRaisesRegex(frappe.ValidationError, "no longer open for booking"):
+					frappe_appointment.refuse_closed_booking(
+						booked_event(token=interview_token(interview), **zoom)
+					)
+			# The open interview's booking, and one without a valid token, are not refused.
+			frappe_appointment.refuse_closed_booking(booked_event(token=interview_token(open_)))
+			frappe_appointment.refuse_closed_booking(booked_event(cancelled, token="not-a-token"))
+			frappe_appointment.refuse_closed_booking(booked_event(token=encrypt(f"nh-interview:{open_}x")))
+		self.assertEqual([c.args[1] for c in delete_zoom.call_args_list], [7, 7] if has_app else [])
+
+	def test_a_linked_booking_moves_without_a_token(self):
+		interview = make_interview()
+		linked = {"reference_doctype": INTERVIEW, "reference_docname": interview}
+		with booking_steps() as steps:
+			frappe_appointment.link_booking(booked_event(before=booked_event(**linked), **linked))
+		steps.set_time.assert_called_once()
+		steps.drop.assert_not_called()
+
+	def test_a_link_set_by_the_saver_is_removed(self):
+		interview, other = make_interview(), make_interview()
+		linked = {"reference_doctype": INTERVIEW, "reference_docname": interview}
+		with booking_steps() as steps:
+			# A new Event, an Event linked to another interview, and one that was not booked.
+			for before in (
+				None,
+				booked_event(reference_doctype=INTERVIEW, reference_docname=other),
+				frappe._dict(linked),
+			):
+				event = booked_event(before=before, **linked)
+				frappe_appointment.link_booking(event)
+				event.db_set.assert_called_once_with(
+					{"reference_doctype": None, "reference_docname": None}, update_modified=False
+				)
+		steps.assert_not_called()
+
+	def test_a_desk_user_cannot_move_an_interview_with_an_event(self):
+		if not frappe_appointment.installed():
+			self.skipTest("frappe_appointment is not installed")
+		from frappe_appointment.overrides import event_override
+
+		interview = make_interview()
+		before = frappe.db.get_value(INTERVIEW, interview, ["scheduled_on", "from_time"])
+		# Only the row matters: the Event reads the group it names.
+		group = frappe.get_doc({"doctype": APPOINTMENT_GROUP, "group_name": "nh-test-desk"})
+		group.name = "nh-test-desk"
+		group.db_insert()
+		day = add_days(today(), 5)
+		with (
+			set_user(make_user("nh-booking-desk@example.com", ["Employee"])),
+			no_google(),
+			# frappe_appointment's own work on a booked Event: members, Meet, Google and emails.
+			patch.object(event_override.EventOverride, "before_insert"),
+			patch.object(event_override, "insert_event_in_google_calendar_override", return_value=(None, {})),
+			patch.object(event_override.frappe, "enqueue"),
+		):
+			event = frappe.get_doc(
+				{
+					"doctype": EVENT,
+					"subject": "nh-test",
+					"event_type": "Private",
+					"starts_on": f"{day} 08:00:00",
+					"ends_on": f"{day} 09:00:00",
+					"custom_appointment_group": group.name,
+					"reference_doctype": INTERVIEW,
+					"reference_docname": interview,
+				}
+			)
+			event.insert()
+			self.assertFalse(frappe.db.get_value(EVENT, event.name, "reference_docname"))
+			# A second save with the link set again is no proof either.
+			event.reload()
+			event.update({"reference_doctype": INTERVIEW, "reference_docname": interview})
+			event.starts_on = f"{day} 07:00:00"
+			event.save()
+		self.assertEqual(frappe.db.get_value(INTERVIEW, interview, ["scheduled_on", "from_time"]), before)
+		self.assertFalse(frappe.db.get_value(EVENT, event.name, "reference_docname"))
+
+	def test_booking_link_adds_the_token_once(self):
+		link = frappe_appointment.booking_link("https://site.test/schedule/gr/hr-call?a=1", "nh-int")
+		self.assertTrue(link.startswith("https://site.test/schedule/gr/hr-call?a=1&interview_token="))
+		self.assertEqual(frappe_appointment.booking_link(link, "nh-int"), link)
+		self.assertEqual(
+			frappe_appointment.booking_link("https://calendly.com/a", "nh-int"), "https://calendly.com/a"
+		)
 
 	def test_an_interview_keeps_one_event(self):
 		# Only the rows matter here: the interview name is not looked up.

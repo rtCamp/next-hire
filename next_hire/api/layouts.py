@@ -15,6 +15,7 @@ FIELDS = ["name", "title", "owner", "query", "columns"]
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_layouts(page: str) -> dict:
 	"""The user's own layouts, then the shared ones, by name."""
 	_check_page(page)
@@ -57,7 +58,7 @@ def save_layout(
 	doc.title = title
 	doc.query = query
 	doc.columns = columns
-	doc.save() if name else doc.insert()
+	doc.save()
 	if shared is not None:
 		set_docshare_permission(LIST_LAYOUT, doc.name, None, "read", value=cint(shared), everyone=1)
 	return _layout(frappe._dict(doc.as_dict()), _shared_names(), _can_edit_all())

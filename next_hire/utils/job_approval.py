@@ -12,13 +12,22 @@ from datetime import date
 import frappe
 from frappe import _
 from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
-from frappe.utils import add_days, add_months, cint, flt, get_fullname, get_url, getdate, now_datetime, today
+from frappe.utils import (
+	add_days,
+	cint,
+	flt,
+	get_datetime,
+	get_fullname,
+	get_url,
+	getdate,
+	now_datetime,
+	today,
+)
 from frappe.utils.user import get_users_with_role
 
 from next_hire.utils import user_info
 from next_hire.utils.constants import (
 	APP_NAME,
-	COMMENT,
 	HR_MANAGER,
 	JOB_APPLICANT,
 	JOB_APPLICANT_HIRED,
@@ -43,6 +52,7 @@ SUBMITTED = 1
 CANCELLED = 2
 # An approved job, live or not yet.
 LIVE = (JOB_OPENING_APPROVED, JOB_OPENING_OPEN)
+WAITING = (JOB_OPENING_DRAFT, JOB_OPENING_APPROVED)
 # The fields only an approver may change on an Approved or Open job: its seats and pay.
 GUARDED_FIELDS = (
 	"vacancies",
@@ -145,7 +155,7 @@ def _rows_by_job(jobs: list[str], events: tuple[str, ...] | None = None) -> dict
 	for row in frappe.get_all(
 		JOB_APPROVAL_LOG,
 		filters=filters,
-		fields=["name", "job", "event", "changed_by", "changed_on", "note", "changes"],
+		fields=["name", "job", "event", "changed_by", "changed_on", "note"],
 		order_by="creation asc",
 	):
 		rows.setdefault(row.job, []).append(row)
@@ -186,6 +196,29 @@ def _state(job, rows: list | None = None) -> frappe._dict:
 	)
 
 
+def never_opened(doc) -> bool:
+	"""A job made for approval (its first event is the request logged when it was created)
+	that has not opened yet. Its Opened On may still hold the posted date an earlier migrate filled in. With
+	approval off an opening is not in the audit trail, only in the Version rows."""
+	rows = log_rows(doc)
+	if not rows or rows[0].event != EVENT_REQUESTED or not _at_creation(doc, rows[0]):
+		return False
+	if any(row.event == EVENT_OPENED for row in rows):
+		return False
+	return not frappe.get_all(
+		VERSION,
+		filters={"ref_doctype": JOB_OPENING, "docname": doc.get("name")},
+		or_filters=[["data", "like", f'%"status","{status}","{JOB_OPENING_OPEN}"]%'] for status in WAITING],
+		limit=1,
+	)
+
+
+def _at_creation(doc, row) -> bool:
+	"""The event was logged when the job was created, not on a later save."""
+	created = doc.get("creation") or frappe.db.get_value(JOB_OPENING, doc.get("name"), "creation")
+	return bool(created) and abs((get_datetime(row.changed_on) - get_datetime(created)).total_seconds()) < 60
+
+
 def _skipped() -> bool:
 	return bool(frappe.flags.in_install or frappe.flags.in_migrate or frappe.flags.in_patch)
 
@@ -218,7 +251,7 @@ def validate_job(doc, method=None) -> None:
 		# A change to the seats or pay needs another approver's approval.
 		doc.status = JOB_OPENING_DRAFT
 		doc.flags.job_reapproval = changed
-		_log(doc, EVENT_REQUESTED, _("Changed {0}").format(", ".join(changed)), _change_lines(doc, before))
+		_log(doc, EVENT_REQUESTED, _("Changed {0}").format(", ".join(changed)))
 		return
 	if old != doc.status:
 		_check_move(doc, old, doc.status)
@@ -273,23 +306,10 @@ def _guarded_changes(doc, before) -> list[str]:
 	]
 
 
-def _change_lines(doc, before) -> str:
-	"""The guarded fields that changed, one per line: "Vacancies: 4 → 3"."""
-	lines = []
-	for field in GUARDED_FIELDS:
-		if doc.meta.has_field(field) and _changed(field, before.get(field), doc.get(field)):
-			df = doc.meta.get_field(field)
-			old, new = (
-				frappe.format_value(value, df, doc) or _("none")
-				for value in (before.get(field), doc.get(field))
-			)
-			lines.append(f"{_(df.label)}: {old} → {new}")
-	return "\n".join(lines)
-
-
-def _log(doc, event: str, note: str | None = None, changes: str | None = None) -> None:
-	"""Keep an approval event for `save_log`: a new job has no name before it is saved."""
-	doc.flags.approval_rows = [*(doc.flags.approval_rows or []), _row(event, note, changes)]
+def _log(doc, event: str, note: str | None = None) -> None:
+	"""Keep an approval event for `save_log`: a new job has no name before it is saved. The
+	fields a save changed are in its Version row, not here."""
+	doc.flags.approval_rows = [*(doc.flags.approval_rows or []), _row(event, note)]
 
 
 def save_log(doc, method=None) -> None:
@@ -304,13 +324,12 @@ def delete_log(doc, method=None) -> None:
 	frappe.db.delete(JOB_APPROVAL_LOG, {"job": doc.name})
 
 
-def _row(event: str, note: str | None = None, changes: str | None = None) -> dict:
+def _row(event: str, note: str | None = None) -> dict:
 	return {
 		"event": event,
 		"changed_by": frappe.session.user,
 		"changed_on": now_datetime(),
 		"note": note or None,
-		"changes": changes or None,
 	}
 
 
@@ -533,6 +552,12 @@ def blockers(job) -> list[str]:
 				"The pay is above the staffing plan's pay band. Ask an {0} to amend the plan, or lower the pay."
 			).format(_(approver_role()))
 		)
+	if pay and pay["comparable"] and pay["under_by"]:
+		reasons.append(
+			_(
+				"The pay is below the staffing plan's pay band. Ask an {0} to amend the plan, or raise the pay."
+			).format(_(approver_role()))
+		)
 	return reasons
 
 
@@ -646,7 +671,6 @@ def history(job, rows: list | None = None) -> list[dict]:
 			"event": row.event,
 			"title": title,
 			"note": row.note,
-			"changes": row.changes,
 			"by": None if row.event == EVENT_REMINDED else row.changed_by,
 			"person": None if row.event == EVENT_REMINDED else people.get(row.changed_by),
 			"at": str(row.changed_on),
@@ -704,22 +728,29 @@ def _hires(jobs: list[str]) -> dict[str, int]:
 
 
 def _pay(job, row) -> dict | None:
-	"""The job's pay band per year against the plan's yearly band. None when either has no
-	upper range; `comparable` is False when the currencies differ."""
-	upper = flt(row.custom_nh_upper_range)
-	if not upper or not flt(job.upper_range):
-		return None
+	"""The job's pay per year against the plan's yearly band, each in its own currency. None
+	when the job has no pay or the plan row no band. A job with one end of its range is
+	checked on that end. `comparable` is False when the currencies differ."""
 	per_year = PERIODS_PER_YEAR.get(job.salary_per or DEFAULT_PERIOD, PERIODS_PER_YEAR[DEFAULT_PERIOD])
-	job_upper = flt(job.upper_range) * per_year
-	same_currency = not (row.custom_nh_currency and job.currency) or row.custom_nh_currency == job.currency
+	job_lower, job_upper = (
+		flt(job.get(field)) * per_year or None for field in ("lower_range", "upper_range")
+	)
+	plan_lower, plan_upper = flt(row.custom_nh_lower_range) or None, flt(row.custom_nh_upper_range) or None
+	if not (job_lower or job_upper) or not (plan_lower or plan_upper):
+		return None
+	job_currency = job.currency or row.custom_nh_currency
+	plan_currency = row.custom_nh_currency or job.currency
+	comparable = job_currency == plan_currency
 	return {
-		"currency": row.custom_nh_currency or job.currency,
-		"job_lower": flt(job.lower_range) * per_year or None,
+		"job_currency": job_currency,
+		"plan_currency": plan_currency,
+		"job_lower": job_lower,
 		"job_upper": job_upper,
-		"plan_lower": flt(row.custom_nh_lower_range) or None,
-		"plan_upper": upper,
-		"comparable": same_currency,
-		"over_by": max(job_upper - upper, 0) if same_currency else None,
+		"plan_lower": plan_lower,
+		"plan_upper": plan_upper,
+		"comparable": comparable,
+		"over_by": max((job_upper or job_lower) - plan_upper, 0) if comparable and plan_upper else None,
+		"under_by": max(plan_lower - (job_lower or job_upper), 0) if comparable and plan_lower else None,
 	}
 
 
@@ -795,10 +826,24 @@ def _approval_steps(doc, state, rows: list) -> tuple[list[dict], str]:
 			live,
 		]
 		return steps, _("An {0} approves, sends back or rejects it").format(_(approver_role()))
-	if doc.status == JOB_OPENING_CLOSED and not opened:
-		steps.append({"key": "decision", "title": _("Rejected"), "state": REJECTED, **decision})
-		return steps, _("Rejected. Reopen it to ask for approval again")
 	approved = _("Self-approved") if state.self_approved else _("Approved")
+	closed_step = {
+		"key": "closed",
+		"title": _("Closed"),
+		"state": DONE,
+		"user": closed and closed.changed_by,
+		"at": closed and closed.changed_on,
+	}
+	if doc.status == JOB_OPENING_CLOSED and not opened:
+		if decided and state.decision.event == EVENT_REJECTED:
+			steps.append({"key": "decision", "title": _("Rejected"), "state": REJECTED, **decision})
+			return steps, _("Rejected. Reopen it to ask for approval again")
+		# Closed before it went live, after an approval, a send-back or no decision.
+		if decided:
+			title = approved if state.decision.event == EVENT_APPROVED else _(state.decision.event)
+			steps.append({"key": "decision", "title": title, "state": DONE, **decision})
+		steps.append(closed_step)
+		return steps, _("Closed. Reopen it to ask for approval again")
 	steps.append({"key": "decision", "title": approved, "state": DONE, **decision})
 	if doc.status == JOB_OPENING_APPROVED:
 		live.update(state=CURRENT, note=_("Waiting for an {0} to open it").format(_(approver_role())))
@@ -808,15 +853,7 @@ def _approval_steps(doc, state, rows: list) -> tuple[list[dict], str]:
 	)
 	steps.append(live)
 	if doc.status == JOB_OPENING_CLOSED:
-		steps.append(
-			{
-				"key": "closed",
-				"title": _("Closed"),
-				"state": DONE,
-				"user": closed and closed.changed_by,
-				"at": closed and closed.changed_on,
-			}
-		)
+		steps.append(closed_step)
 		return steps, _("Closed. Reopen it to ask for approval again")
 	return steps, _("Live and taking candidates")
 

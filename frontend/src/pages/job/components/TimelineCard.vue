@@ -209,13 +209,6 @@ function byline(step: TimelineStep | HistoryEntry): string {
 							<p v-if="entry.note" class="text-p-sm text-ink-gray-8">
 								{{ QUOTED.includes(entry.event) ? `“${entry.note}”` : entry.note }}
 							</p>
-							<p
-								v-for="line in entry.changes?.split('\n') ?? []"
-								:key="line"
-								class="text-p-sm text-ink-gray-6"
-							>
-								{{ line }}
-							</p>
 						</div>
 					</li>
 				</ol>

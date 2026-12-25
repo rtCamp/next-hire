@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils import today
 
 from next_hire.api import jobs
 from next_hire.tests.utils import make_job
@@ -193,7 +194,24 @@ class TestPlanCheck(IntegrationTestCase):
 		job = frappe._dict(currency="INR", lower_range=0, upper_range=0, salary_per="Year")
 		self.assertIsNone(job_approval._pay(job, self.row()))
 		job.upper_range = 2_000_000
-		self.assertIsNone(job_approval._pay(job, self.row(custom_nh_upper_range=0)))
+		self.assertIsNone(job_approval._pay(job, self.row(custom_nh_lower_range=0, custom_nh_upper_range=0)))
+
+	def test_each_band_keeps_its_own_currency(self):
+		job = frappe._dict(currency="USD", lower_range=200_000, upper_range=9_000_000, salary_per="Year")
+		pay = job_approval._pay(job, self.row())
+		self.assertEqual((pay["job_currency"], pay["plan_currency"]), ("USD", "INR"))
+
+	def test_a_band_below_the_plan_shows_by_how_much(self):
+		job = frappe._dict(currency="INR", lower_range=10_000, upper_range=50_000, salary_per="Year")
+		pay = job_approval._pay(job, self.row())
+		self.assertEqual((pay["over_by"], pay["under_by"]), (0, 1_190_000))
+
+	def test_one_end_of_the_range_is_still_checked(self):
+		job = frappe._dict(currency="INR", lower_range=2_500_000, upper_range=0, salary_per="Year")
+		pay = job_approval._pay(job, self.row())
+		self.assertEqual((pay["job_upper"], pay["over_by"], pay["under_by"]), (None, 500_000, 0))
+		job = frappe._dict(currency="INR", lower_range=0, upper_range=1_000_000, salary_per="Year")
+		self.assertEqual(job_approval._pay(job, self.row())["under_by"], 200_000)
 
 
 class TestPlanBlockers(IntegrationTestCase):
@@ -209,14 +227,25 @@ class TestPlanBlockers(IntegrationTestCase):
 
 	def test_seats_or_pay_over_the_plan_block(self):
 		seats = {"planned": 3, "taken": 2, "needed": 2, "over": 1}
-		pay = {"comparable": True, "over_by": 100}
+		pay = {"comparable": True, "over_by": 100, "under_by": 0}
 		self.assertEqual(
 			len(self.blockers({"plan": "Plan", "submitted": True, "seats": seats, "pay": pay})), 2
 		)
 
+	def test_pay_below_the_plan_blocks(self):
+		seats = {"planned": 3, "taken": 0, "needed": 1, "over": 0}
+		pay = {"comparable": True, "over_by": 0, "under_by": 100}
+		reasons = self.blockers({"plan": "Plan", "submitted": True, "seats": seats, "pay": pay})
+		self.assertEqual(len(reasons), 1)
+		self.assertIn("below", reasons[0])
+
 	def test_inside_the_plan_or_another_currency_passes(self):
 		seats = {"planned": 3, "taken": 0, "needed": 2, "over": 0}
-		for pay in (None, {"comparable": False, "over_by": None}, {"comparable": True, "over_by": 0}):
+		for pay in (
+			None,
+			{"comparable": False, "over_by": None, "under_by": None},
+			{"comparable": True, "over_by": 0, "under_by": 0},
+		):
 			self.assertEqual(
 				self.blockers({"plan": "Plan", "submitted": True, "seats": seats, "pay": pay}), []
 			)
@@ -274,14 +303,15 @@ class TestAuditTrail(IntegrationTestCase):
 			job_approval.validate_job(job)
 		self.assertEqual(_events(job), [])
 
-	def test_a_seat_change_is_logged_from_what_to_what(self):
+	def test_a_seat_change_is_logged_with_the_fields_it_changed(self):
 		job = _job(JOB_OPENING_OPEN, vacancies=3)
 		job._doc_before_save.vacancies = 4
 		with _as(APPROVER, True):
 			job_approval.validate_job(job)
 		[row] = job.flags.approval_rows
-		self.assertEqual(row["event"], job_approval.EVENT_REQUESTED)
-		self.assertIn("4 → 3", row["changes"])
+		self.assertEqual((row["event"], row["note"]), (job_approval.EVENT_REQUESTED, "Changed Vacancies"))
+		# From what to what is in the save's Version row only.
+		self.assertNotIn("changes", row)
 
 	def test_the_state_comes_from_the_rows(self):
 		rows = [
@@ -304,9 +334,7 @@ class TestAuditTrail(IntegrationTestCase):
 		self.assertEqual([entry["title"] for entry in history], ["Opened", "Self-approved", "Requested"])
 
 	def test_a_row_is_added_to_the_jobs_trail(self):
-		job = frappe.db.get_value(JOB_OPENING, {}, ["name", "owner"], as_dict=True)
-		if not job:
-			self.skipTest("No Job Opening on this site")
+		job = frappe.db.get_value(JOB_OPENING, make_job(), ["name", "owner"], as_dict=True)
 		job_approval._add_row(job.name, job_approval.EVENT_REMINDED)
 		job_approval._add_row(job.name, job_approval.EVENT_STILL_NEEDED)
 		state = job_approval._state(job)
@@ -316,9 +344,7 @@ class TestAuditTrail(IntegrationTestCase):
 
 class TestSaveLog(IntegrationTestCase):
 	def test_the_events_of_a_save_are_written_after_it(self):
-		job = frappe.db.get_value(JOB_OPENING, {}, ["name", "owner"], as_dict=True)
-		if not job:
-			self.skipTest("No Job Opening on this site")
+		job = frappe.db.get_value(JOB_OPENING, make_job(), ["name", "owner"], as_dict=True)
 		doc = frappe.get_doc(JOB_OPENING, job.name)
 		job_approval._log(doc, job_approval.EVENT_CLOSED, "Filled")
 		job_approval.save_log(doc)
@@ -326,9 +352,7 @@ class TestSaveLog(IntegrationTestCase):
 		self.assertEqual(doc.flags.approval_rows, [])
 
 	def test_a_job_is_deleted_with_its_trail(self):
-		job = frappe.db.get_value(JOB_OPENING, {}, "name")
-		if not job:
-			self.skipTest("No Job Opening on this site")
+		job = make_job()
 		job_approval._add_row(job, job_approval.EVENT_STILL_NEEDED)
 		job_approval.delete_log(frappe._dict(name=job))
 		self.assertFalse(frappe.db.exists(JOB_APPROVAL_LOG, {"job": job}))
@@ -338,9 +362,7 @@ class TestActivity(IntegrationTestCase):
 	def test_the_activity_lists_approval_events_edits_and_the_creation(self):
 		from next_hire.api.jobs import get_job_activity
 
-		job = frappe.db.get_value(JOB_OPENING, {}, "name")
-		if not job:
-			self.skipTest("No Job Opening on this site")
+		job = make_job()
 		job_approval._add_row(job, job_approval.EVENT_STILL_NEEDED)
 		kinds = {item["kind"] for item in get_job_activity(job)["items"]}
 		self.assertTrue({"approval", "created"} <= kinds)
@@ -349,12 +371,91 @@ class TestActivity(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			get_job_activity(job, kind="anything")
 
+	def test_an_edit_leaves_what_did_not_change(self):
+		job = make_job(currency="INR", upper_range=150000)
+		before = frappe.get_doc(JOB_OPENING, job)
+		doc = frappe.get_doc(JOB_OPENING, job)
+		jobs._set_values(doc, {**jobs.get_job_form(job)["values"], "upper_range": 100})
+		self.assertEqual(doc.upper_range, 100)
+		for field in jobs.TABLES:
+			self.assertEqual([row.name for row in doc.get(field)], [row.name for row in before.get(field)])
+		for field in jobs.HTML_FIELDS:
+			self.assertEqual(doc.get(field), before.get(field))
+		values = jobs.get_job_form(job)["values"]
+		for row in values[jobs.STAGES_FIELD]:
+			row["time_limit"] = row["time_limit"] or None
+		jobs._set_values(doc, values)
+		self.assertEqual(
+			[row.name for row in doc.get(jobs.STAGES_FIELD)],
+			[row.name for row in before.get(jobs.STAGES_FIELD)],
+		)
+
+	def test_unchanged_rich_text_is_not_saved_again(self):
+		html = "<p>Remote&nbsp;work</p>"
+		job = make_job(custom_nh_benefits=html)
+		doc = frappe.get_doc(JOB_OPENING, job)
+		jobs._set_values(doc, {"custom_nh_benefits": html})
+		self.assertEqual(doc.custom_nh_benefits, html)
+		jobs._set_values(doc, {"custom_nh_benefits": "<p>Remote&nbsp;work, gym</p>"})
+		self.assertEqual(doc.custom_nh_benefits, "<p>Remote work, gym</p>")
+
+	def test_the_trail_holds_events_not_field_values(self):
+		row = frappe._dict(
+			name="row",
+			event=job_approval.EVENT_REQUESTED,
+			changed_by=APPROVER,
+			changed_on=datetime(2026, 12, 23, 16, 11),
+			note="Changed Upper Range",
+		)
+		[entry] = job_approval.history(frappe._dict(name="job", owner=CREATOR), [row])
+		self.assertEqual(entry["note"], "Changed Upper Range")
+		self.assertNotIn("changes", entry)
+
+	def test_table_rows_replaced_with_the_same_values_are_no_change(self):
+		row = {"stage": "Applied", "time_limit": 0, "idx": 1}
+		data = {
+			"removed": [["custom_nh_stages", {**row, "name": "a"}]],
+			"added": [["custom_nh_stages", {**row, "name": "b", "time_limit": None}]],
+		}
+		self.assertTrue(jobs._replaced_alike(data, "custom_nh_stages"))
+		data["added"][0][1]["stage"] = "Screening"
+		self.assertFalse(jobs._replaced_alike(data, "custom_nh_stages"))
+		self.assertFalse(jobs._replaced_alike({"added": [["custom_nh_stages", row]]}, "custom_nh_stages"))
+
+	def test_the_low_end_of_the_pay_cannot_pass_the_high_end(self):
+		job = make_job(currency="INR", lower_range=100_000, upper_range=150_000)
+		with self.assertRaisesRegex(frappe.ValidationError, "Lower Range cannot be above Upper Range"):
+			jobs.update_job(job, {"upper_range": 100})
+		with self.assertRaises(frappe.ValidationError):
+			jobs.update_job(job, {"lower_range": 200_000})
+		jobs.update_job(job, {"lower_range": 150_000})
+		jobs.update_job(job, {"upper_range": 0, "lower_range": 900_000})
+		self.assertEqual(frappe.db.get_value(JOB_OPENING, job, "lower_range"), 900_000)
+
+	def test_a_plan_row_band_cannot_be_upside_down(self):
+		from next_hire.doc_events.staffing_plan import validate
+
+		plan = frappe.new_doc("Staffing Plan")
+		plan.append(
+			"staffing_details",
+			{"designation": "Engineer", "custom_nh_lower_range": 500_000, "custom_nh_upper_range": 100_000},
+		)
+		with self.assertRaisesRegex(frappe.ValidationError, "Row 1"):
+			validate(plan)
+		plan.staffing_details[0].custom_nh_upper_range = 0
+		validate(plan)
+
+	def test_an_edit_shows_the_values_as_stored(self):
+		doc = frappe.get_doc(JOB_OPENING, make_job(currency="INR"))
+		df = doc.meta.get_field("upper_range")
+		self.assertEqual(jobs._version_value("₹ 1,50,000", df, doc), "₹ 1,50,000")
+		self.assertIn("150", jobs._version_value(150000, df, doc).replace(",", ""))
+		self.assertIsNone(jobs._version_value("", df, doc))
+
 	def test_without_track_changes_only_approval_events_and_the_creation_show(self):
 		from next_hire.api.jobs import get_job_activity
 
-		job = frappe.db.get_value(JOB_OPENING, {}, "name")
-		if not job:
-			self.skipTest("No Job Opening on this site")
+		job = make_job()
 		with patch.object(frappe.get_meta(JOB_OPENING), "track_changes", 0):
 			activity = get_job_activity(job)
 		self.assertFalse(activity["tracks_changes"])
@@ -367,11 +468,116 @@ class TestReopen(IntegrationTestCase):
 		pipeline.set_opened_on(job)
 		self.assertEqual(job.custom_nh_opened_on, date(2026, 12, 1))
 
+	def test_a_job_made_for_approval_opens_on_the_day_it_first_opens(self):
+		created = _row(job_approval.EVENT_REQUESTED, CREATOR)
+		job = _job(
+			JOB_OPENING_APPROVED,
+			rows=[created, _row(job_approval.EVENT_APPROVED, APPROVER)],
+			status=JOB_OPENING_OPEN,
+			custom_nh_opened_on=date(2026, 12, 16),
+			creation=created["changed_on"],
+		)
+		with _trail():
+			pipeline.set_opened_on(job)
+		self.assertEqual(str(job.custom_nh_opened_on), today())
+
+		job = _job(
+			JOB_OPENING_APPROVED,
+			rows=[
+				created,
+				_row(job_approval.EVENT_OPENED, APPROVER),
+				_row(job_approval.EVENT_REQUESTED, APPROVER),
+			],
+			status=JOB_OPENING_OPEN,
+			custom_nh_opened_on=date(2026, 12, 16),
+			creation=created["changed_on"],
+		)
+		with _trail():
+			pipeline.set_opened_on(job)
+		self.assertEqual(job.custom_nh_opened_on, date(2026, 12, 16))
+
+	def test_a_job_opened_before_approval_keeps_its_opening_after_reapproval(self):
+		request = _row(
+			job_approval.EVENT_REQUESTED, APPROVER, datetime(2026, 12, 20, 10, 0), "Changed Vacancies"
+		)
+		job = _job(
+			JOB_OPENING_APPROVED,
+			rows=[request, _row(job_approval.EVENT_APPROVED, CREATOR, datetime(2026, 12, 20, 11, 0))],
+			status=JOB_OPENING_OPEN,
+			custom_nh_opened_on=date(2026, 11, 1),
+			creation=datetime(2026, 11, 1, 9, 0),
+		)
+		with _trail():
+			pipeline.set_opened_on(job)
+		self.assertEqual(job.custom_nh_opened_on, date(2026, 11, 1))
+
+	def test_a_job_waiting_for_approval_has_no_days_open(self):
+		for status in (JOB_OPENING_DRAFT, JOB_OPENING_APPROVED):
+			job = frappe._dict(status=status, custom_nh_opened_on=date(2026, 12, 1), creation=None)
+			self.assertEqual(jobs._days_open(job, date(2026, 12, 23)), 0)
+
 	def test_undo_of_a_close_reopens_on_the_old_date(self):
 		job = _job(JOB_OPENING_CLOSED, status=JOB_OPENING_OPEN)
 		job.flags.opened_on = "2026-12-01"
 		pipeline.set_opened_on(job)
 		self.assertEqual(job.custom_nh_opened_on, "2026-12-01")
+
+	def test_with_approval_off_a_waiting_job_opens_and_undo_puts_it_back(self):
+		job = make_job()
+		frappe.db.set_value(JOB_OPENING, job, {"status": JOB_OPENING_DRAFT, "custom_nh_opened_on": None})
+		opened = jobs.set_state([job], "open")
+		self.assertEqual(frappe.db.get_value(JOB_OPENING, job, "status"), JOB_OPENING_OPEN)
+		self.assertEqual(str(frappe.db.get_value(JOB_OPENING, job, "custom_nh_opened_on")), today())
+		self.assertEqual(opened["dates"][job]["status"], JOB_OPENING_DRAFT)
+		jobs.set_state([job], "closed", restore=opened["dates"])
+		row = frappe.db.get_value(JOB_OPENING, job, ["status", "custom_nh_opened_on"])
+		self.assertEqual(row, (JOB_OPENING_DRAFT, None))
+
+	def test_with_approval_off_undo_of_a_close_opens_the_job(self):
+		job = make_job()
+		frappe.db.set_value(JOB_OPENING, job, {"status": JOB_OPENING_DRAFT, "custom_nh_opened_on": None})
+		closed = jobs.set_state([job], "closed")
+		jobs.set_state([job], "open", restore=closed["dates"])
+		self.assertEqual(frappe.db.get_value(JOB_OPENING, job, "status"), JOB_OPENING_OPEN)
+
+	def test_a_job_closed_before_it_opened_has_no_opening(self):
+		job = make_job()
+		frappe.db.set_value(
+			JOB_OPENING, job, {"status": JOB_OPENING_DRAFT, "custom_nh_opened_on": "2026-12-01"}
+		)
+		job_approval._add_row(job, job_approval.EVENT_REQUESTED)
+		jobs.set_state([job], "closed")
+		row = frappe.db.get_value(JOB_OPENING, job, ["status", "custom_nh_opened_on"], as_dict=True)
+		self.assertEqual((row.status, row.custom_nh_opened_on), (JOB_OPENING_CLOSED, None))
+		self.assertEqual(
+			jobs._days_open(frappe._dict(row, closed_on=date(2026, 12, 20)), date(2026, 12, 23)), 0
+		)
+
+	def test_a_job_that_opened_keeps_its_opening_when_closed(self):
+		job = make_job()
+		frappe.db.set_value(JOB_OPENING, job, "custom_nh_opened_on", "2026-12-01")
+		job_approval._add_row(job, job_approval.EVENT_REQUESTED)
+		job_approval._add_row(job, job_approval.EVENT_OPENED)
+		jobs.set_state([job], "closed")
+		self.assertEqual(str(frappe.db.get_value(JOB_OPENING, job, "custom_nh_opened_on")), "2026-12-01")
+
+	def test_undo_of_a_reopen_puts_back_the_closed_dates(self):
+		job = make_job()
+		frappe.db.set_value(
+			JOB_OPENING,
+			job,
+			{
+				"status": JOB_OPENING_CLOSED,
+				"posted_on": "2026-11-01",
+				"closed_on": "2026-12-10",
+				"custom_nh_opened_on": "2026-12-01",
+			},
+		)
+		opened = jobs.set_state([job], "open")
+		undone = jobs.set_state([job], "closed", restore=opened["dates"])
+		self.assertEqual(undone["failed"], [])
+		row = frappe.db.get_value(JOB_OPENING, job, ["status", "closed_on", "custom_nh_opened_on"])
+		self.assertEqual((row[0], str(row[1]), str(row[2])), (JOB_OPENING_CLOSED, "2026-12-10", "2026-12-01"))
 
 	def test_a_bulk_reopen_with_approval_goes_to_draft(self):
 		job = make_job()
@@ -441,6 +647,19 @@ class TestTimeline(IntegrationTestCase):
 	def test_a_job_closed_before_it_opened_was_rejected(self):
 		steps, _ = self.steps(JOB_OPENING_CLOSED, _row("Rejected", APPROVER, self.decided, "Not now"))
 		self.assertEqual(steps, [("asked", "done"), ("decision", "rejected")])
+
+	def test_an_approved_job_closed_before_it_opened_is_not_rejected(self):
+		steps, next_step = self.steps(
+			JOB_OPENING_CLOSED,
+			_row("Approved", APPROVER, self.decided, "Looks good"),
+			_row("Closed", APPROVER, datetime(2026, 12, 7, 12, 0)),
+		)
+		self.assertEqual(steps, [("asked", "done"), ("decision", "done"), ("closed", "done")])
+		self.assertNotIn("Rejected", next_step)
+
+	def test_a_draft_closed_without_a_decision_shows_closed(self):
+		steps, _ = self.steps(JOB_OPENING_CLOSED, _row("Closed", CREATOR, datetime(2026, 12, 7, 12, 0)))
+		self.assertEqual(steps, [("asked", "done"), ("closed", "done")])
 
 
 class TestSeats(IntegrationTestCase):

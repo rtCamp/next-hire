@@ -7,13 +7,19 @@ import HiringTeamCard from "./HiringTeamCard.vue";
 import EditSkillsDialog from "./EditSkillsDialog.vue";
 import { DocType, JobState } from "../../../constants";
 import { canRead } from "../../../data/boot";
+import { useCachedCall } from "../../../data/call";
 import { planRoute } from "../../../data/staffing";
 import { plural, shortDate } from "../../../data/format";
-import { salaryRange, type Job } from "../utils/api";
+import { salaryRange, type Job, type JobStages } from "../utils/api";
 
 const props = defineProps<{ job: Job; canEdit?: boolean }>();
 
 const skillsOpen = ref(false);
+
+// `hidden`: the user cannot read the job's stages and teams, so both cards stay out.
+const stages = useCachedCall<JobStages>("next_hire.api.jobs.get_job_stages", () => ({
+	name: props.job.name,
+}));
 
 /** A row with `route` links its value to that app page. */
 type Row = { label: string; value: string | null; route?: object };
@@ -86,8 +92,13 @@ const cards = computed(() => [
 				</template>
 			</dl>
 		</SectionCard>
-		<HiringTeamCard :job="job.name" />
-		<StagesCard class="col-span-full" :job="job.name" />
+		<HiringTeamCard v-if="!stages.data?.hidden" :job="job.name" />
+		<StagesCard
+			v-if="!stages.data?.hidden"
+			class="col-span-full"
+			:job="job.name"
+			:stages="stages"
+		/>
 		<SectionCard
 			class="col-span-full"
 			title="Required skills"

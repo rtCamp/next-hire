@@ -1,3 +1,5 @@
+from urllib.parse import quote
+
 import frappe
 from frappe import _
 from frappe.sessions import get_csrf_token
@@ -14,15 +16,19 @@ from next_hire.utils.constants import (
 	SYSTEM_USER,
 	USER,
 )
-from next_hire.utils.integrations import frappe_appointment
+from next_hire.utils.integrations import frappe_appointment, frappe_comment_xt
 
 no_cache = 1
 
 
 def get_context(context):
 	if frappe.session.user == GUEST:
-		path = frappe.local.request.path.lstrip("/")
-		frappe.local.flags.redirect_location = f"{LOGIN_ROUTE}?redirect-to=/{path}"
+		request = frappe.local.request
+		# The query string too: a shared link keeps its filters after login.
+		target = "/" + request.path.lstrip("/")
+		if query := request.query_string.decode("utf-8", "replace"):
+			target += f"?{query}"
+		frappe.local.flags.redirect_location = f"{LOGIN_ROUTE}?redirect-to={quote(target, safe='/')}"
 		redirect = frappe.Redirect()
 		redirect.http_status_code = REDIRECT_STATUS
 		raise redirect
@@ -46,7 +52,7 @@ def get_context_for_dev() -> dict:
 
 def check_app_access() -> None:
 	if not has_app_access():
-		frappe.throw(_("You do not have permission to access"), frappe.PermissionError)
+		frappe.throw(_("You do not have permission to access Next Hire"), frappe.PermissionError)
 
 
 def has_app_access() -> bool:
@@ -72,6 +78,7 @@ def get_boot() -> dict:
 			# Interview times are in the site's time zone, whatever the browser's is.
 			"time_zone": get_system_timezone(),
 			"frappe_appointment": frappe_appointment.installed(),
+			"frappe_comment_xt": frappe_comment_xt.installed(),
 			"hr_staff": is_hr_staff(),
 			"default_layouts": default_layouts(),
 		}

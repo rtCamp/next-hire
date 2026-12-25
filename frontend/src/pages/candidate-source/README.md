@@ -18,7 +18,7 @@ The header (`components/analytics/AnalyticsHeader.vue`) is shared by the three A
 ## Calculations
 
 - The cohort is the candidates of the matching jobs who applied in the period.
-- Source: the candidate's Source, else their UTM source, else "Not set". The 5 largest sources show by name, the rest as Other.
+- Source: the candidate's Source, else their UTM source, else "Not set". The 5 largest sources show by name, the rest as Other. A source named Other is counted with the rest. Rows carry a `key` ("other", "not_set" or the source name) and a translated label.
 - Hire: an Employee links to the application and its date of joining is today or earlier.
 - Best hire rate: the highest share of applicants hired, among sources with at least 5 applicants.
 - Funnel steps: Applied, Screened (past the job's first stage), Interviewed, Offered, Hired.

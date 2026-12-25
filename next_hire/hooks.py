@@ -96,7 +96,7 @@ after_migrate = "next_hire.migrate.after_migrate"
 # Uninstallation
 # ------------
 
-# before_uninstall = "next_hire.uninstall.before_uninstall"
+before_uninstall = "next_hire.uninstall.before_uninstall"
 # after_uninstall = "next_hire.uninstall.after_uninstall"
 
 # Integration Setup
@@ -158,6 +158,9 @@ doc_events = {
 		"on_update_after_submit": "next_hire.doc_events.job_opening.on_update_after_submit",
 		"on_trash": "next_hire.doc_events.job_opening.on_trash",
 	},
+	"Staffing Plan": {
+		"validate": "next_hire.doc_events.staffing_plan.validate",
+	},
 	"Job Applicant": {
 		"after_insert": "next_hire.doc_events.job_applicant.after_insert",
 		"validate": "next_hire.doc_events.job_applicant.validate",
@@ -176,6 +179,9 @@ doc_events = {
 		"on_discard": "next_hire.doc_events.job_offer.on_discard",
 		"on_trash": "next_hire.doc_events.job_offer.on_trash",
 	},
+	"Interview": {
+		"validate": "next_hire.doc_events.interview.validate",
+	},
 	"Interview Feedback": {
 		"on_submit": "next_hire.doc_events.interview_feedback.on_submit",
 	},
@@ -187,6 +193,7 @@ doc_events = {
 		"validate": "next_hire.doc_events.notification_log.validate",
 	},
 	"Event": {
+		"before_insert": "next_hire.doc_events.event.before_insert",
 		"after_insert": "next_hire.doc_events.event.after_insert",
 		"before_save": "next_hire.doc_events.event.before_save",
 		"on_update": "next_hire.doc_events.event.on_update",
@@ -204,7 +211,10 @@ scheduler_events = {
 		"next_hire.tasks.exports.delete_old_exports",
 	],
 	"cron": {
-		"*/10 * * * *": ["next_hire.tasks.invite_replies.sync_upcoming"],
+		"*/10 * * * *": [
+			"next_hire.tasks.invite_replies.sync_upcoming",
+			"next_hire.tasks.matching.resume_paused_rematches",
+		],
 		"0 4 * * *": ["next_hire.tasks.assignments.reject_missed_assignments"],
 		"30 9 * * *": [
 			"next_hire.tasks.job_approval.send_approval_reminders",
@@ -220,8 +230,11 @@ scheduler_events = {
 # `ai_match` scores nothing until scoring with AI is on in Next Hire Settings (next_hire/utils/ai.py).
 next_hire_match_providers = ["next_hire.utils.matching.skill_match", "next_hire.utils.ai.ai_match"]
 
+# Today's model call count (`utils/ai.py`) survives clear-cache and migrate, so the daily limit holds.
+persistent_cache_keys = ["next_hire:ai_calls:*"]
+
 # Functions called with (text, file_url) that read Add candidate fields from a resume:
-# return {"values": {...}, "check": [...]} or a dict of values. See next_hire/utils/resume.py.
+# return {"values": {...}, "check": [...]} or a dict of values. See next_hire/utils/resume_fields.py.
 # next_hire_resume_parsers = ["my_app.recruiting.parse_resume"]
 
 # Functions called with (applicant, from_stage, to_stage) after a stage change.

@@ -1,21 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import {
-	Badge,
-	Button,
-	call,
-	Dropdown,
-	Spinner,
-	TabButtons,
-	toast,
-	type DropdownOptions,
-} from "frappe-ui";
+import { Badge, Button, call, Spinner, TabButtons, toast } from "frappe-ui";
 import UserAvatar from "../UserAvatar.vue";
 import EmptyState from "../state/EmptyState.vue";
 import SkeletonList from "../skeleton/SkeletonList.vue";
 import StatusBadge from "../StatusBadge.vue";
 import EmailCard from "./EmailCard.vue";
 import NoteEditor from "./NoteEditor.vue";
+import NoteItem from "./NoteItem.vue";
 import { DocType } from "../../constants";
 import { boot } from "../../data/boot";
 import { showError } from "../../data/notify";
@@ -225,15 +217,8 @@ function emailSenderImage(email: Email): string | undefined {
 		? activity.data?.people[email.by]?.image ?? undefined
 		: undefined;
 }
-type Note = Extract<ActivityItem, { kind: "note" }>;
-const NOTE_API = "next_hire.api.candidate.";
 const draft = ref("");
 const savingNote = ref(false);
-const editing = ref<string | null>(null);
-const editDraft = ref("");
-const savingEdit = ref(false);
-const confirmingDelete = ref<string | null>(null);
-const deleting = ref<string | null>(null);
 
 function isBlank(html: string): boolean {
 	return !stripTags(html)
@@ -261,60 +246,6 @@ async function addNote() {
 	} finally {
 		savingNote.value = false;
 	}
-}
-
-function startEdit(note: Note) {
-	confirmingDelete.value = null;
-	editing.value = note.name;
-	editDraft.value = note.html;
-}
-
-async function saveEdit(note: Note) {
-	if (isBlank(editDraft.value) || savingEdit.value) return;
-	savingEdit.value = true;
-	try {
-		await call(NOTE_API + "update_note", { name: note.name, content: editDraft.value });
-		editing.value = null;
-		toast.success("Note updated");
-		await activity.reload();
-	} catch (error) {
-		showError(error, "Could not update the note");
-	} finally {
-		savingEdit.value = false;
-	}
-}
-
-async function deleteNote(note: Note) {
-	deleting.value = note.name;
-	try {
-		await call(NOTE_API + "delete_note", { name: note.name });
-		confirmingDelete.value = null;
-		toast.success("Note deleted");
-		await activity.reload();
-	} catch (error) {
-		showError(error, "Could not delete the note");
-	} finally {
-		deleting.value = null;
-	}
-}
-
-function noteActions(note: Note): DropdownOptions {
-	const actions: DropdownOptions = [];
-	if (note.can_edit) {
-		actions.push({ label: "Edit", icon: "lucide-pencil", onClick: () => startEdit(note) });
-	}
-	if (note.can_delete) {
-		actions.push({
-			label: "Delete",
-			icon: "lucide-trash-2",
-			theme: "red",
-			onClick: () => {
-				editing.value = null;
-				confirmingDelete.value = note.name;
-			},
-		});
-	}
-	return actions;
 }
 
 function time(value: string): string {
@@ -413,8 +344,17 @@ function time(value: string): string {
 									<span :class="icon(item)" class="size-3.5" />
 								</span>
 								<div class="flex min-w-0 flex-1 flex-col gap-2">
+									<NoteItem
+										v-if="item.kind === 'note'"
+										:note="item"
+										:doctype="doctype"
+										:name="name"
+										:people="activity.data?.people"
+										:highlighted="highlightedNote"
+										@changed="activity.reload()"
+									/>
 									<p
-										v-if="item.kind !== 'email'"
+										v-else-if="item.kind !== 'email'"
 										class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-ink-gray-6"
 									>
 										<UserAvatar
@@ -464,27 +404,6 @@ function time(value: string): string {
 										<span class="text-xs text-ink-gray-5"
 											>· {{ time(item.on) }}</span
 										>
-										<span
-											v-if="item.kind === 'note' && item.edited"
-											class="text-xs text-ink-gray-5"
-											>· Edited</span
-										>
-										<Dropdown
-											v-if="
-												item.kind === 'note' &&
-												editing !== item.name &&
-												noteActions(item).length
-											"
-											:options="noteActions(item)"
-											class="ms-auto"
-										>
-											<Button
-												variant="ghost"
-												size="sm"
-												icon="lucide-ellipsis"
-												aria-label="Note actions"
-											/>
-										</Dropdown>
 									</p>
 
 									<div
@@ -518,62 +437,6 @@ function time(value: string): string {
 										:can-reply="canReply"
 										@reply="(all) => emit('reply', { email: item, all })"
 									/>
-
-									<div
-										v-else-if="item.kind === 'note' && editing === item.name"
-										class="flex flex-col gap-2 rounded-4 border border-outline-gray-2 px-3 py-2"
-									>
-										<NoteEditor
-											v-model="editDraft"
-											label="Edit note"
-											autofocus
-											@submit="saveEdit(item)"
-										/>
-										<span class="flex justify-end gap-2">
-											<Button label="Cancel" @click="editing = null" />
-											<Button
-												variant="solid"
-												label="Save"
-												:loading="savingEdit"
-												:disabled="isBlank(editDraft)"
-												@click="saveEdit(item)"
-											/>
-										</span>
-									</div>
-
-									<template v-else-if="item.kind === 'note'">
-										<!-- eslint-disable vue/no-v-html -->
-										<div
-											:data-note="item.name"
-											class="prose prose-sm max-w-none rounded-4 border px-3 py-2 text-ink-gray-7 transition-colors duration-500"
-											:class="
-												item.name === highlightedNote
-													? 'note-blink border-outline-blue-3 bg-surface-blue-1'
-													: 'border-outline-gray-1'
-											"
-											v-html="item.html"
-										/>
-										<!-- eslint-enable vue/no-v-html -->
-										<span
-											v-if="confirmingDelete === item.name"
-											class="flex items-center justify-end gap-2"
-										>
-											<span class="text-sm text-ink-gray-7"
-												>Delete this note?</span
-											>
-											<Button
-												label="Cancel"
-												@click="confirmingDelete = null"
-											/>
-											<Button
-												variant="solid"
-												theme="red"
-												label="Delete"
-												:loading="deleting === item.name"
-												@click="deleteNote(item)"
-											/>
-										</span>
-									</template>
 
 									<ul
 										v-else-if="item.kind === 'change'"
@@ -636,20 +499,3 @@ function time(value: string): string {
 		</div>
 	</div>
 </template>
-
-<style scoped>
-.note-blink {
-	animation: note-blink 0.6s ease-in-out 0.3s 3;
-}
-@keyframes note-blink {
-	50% {
-		box-shadow: 0 0 0 3px var(--outline-blue-2);
-		border-color: var(--outline-blue-5);
-	}
-}
-@media (prefers-reduced-motion: reduce) {
-	.note-blink {
-		animation: none;
-	}
-}
-</style>

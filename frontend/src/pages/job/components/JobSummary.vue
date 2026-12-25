@@ -56,7 +56,9 @@ const tiles = computed<Tile[]>(() => {
 			? "Rejected, never opened"
 			: waiting
 			? "Not open yet"
-			: `Opened ${shortDate(props.job.posted_on)}`,
+			: props.job.opened_on
+			? `Opened ${shortDate(props.job.opened_on)}`
+			: "Never opened",
 	});
 	return tiles;
 });

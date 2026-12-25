@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { RouterLink } from "vue-router";
 import { Badge, Button, Dropdown, Spinner } from "frappe-ui";
 import UserAvatar from "../UserAvatar.vue";
 import NextStep from "./NextStep.vue";
@@ -14,6 +15,7 @@ import {
 import { usePagedCall } from "../../data/paged";
 import { jobRoute } from "../../data/jobs";
 import { DocType } from "../../constants";
+import { canRead } from "../../data/boot";
 import { relativeTime } from "../../data/format";
 import { statusTheme, THEME_DOTS } from "../../data/status";
 
@@ -86,6 +88,7 @@ function onDrop(event: DragEvent) {
 	const { candidate, from } = JSON.parse(data) as { candidate: Candidate; from: string };
 	if (from !== props.status) emit("drop", candidate, from, props.status);
 }
+const canOpenJob = canRead(DocType.JOB_OPENING);
 </script>
 
 <template>
@@ -171,10 +174,12 @@ function onDrop(event: DragEvent) {
 				<span v-if="row.stage" class="flex min-w-0 flex-wrap items-center gap-1.5">
 					<StageBadge :stage="row.stage" :kind="row.stage_kind" />
 				</span>
-				<RouterLink
+				<component
+					:is="canOpenJob ? RouterLink : 'span'"
 					v-if="showJob && row.job_opening && row.job_title"
-					:to="jobRoute(row.job_opening)"
-					class="relative max-w-full self-start hover:underline"
+					:to="canOpenJob ? jobRoute(row.job_opening) : undefined"
+					class="relative max-w-full self-start"
+					:class="{ 'hover:underline': canOpenJob }"
 					:title="row.job_title"
 					draggable="false"
 				>
@@ -184,7 +189,7 @@ function onDrop(event: DragEvent) {
 						</template>
 						<span class="truncate">{{ row.job_title }}</span>
 					</Badge>
-				</RouterLink>
+				</component>
 				<span v-if="row.next_step || row.overdue_days" class="text-sm"
 					><NextStep :step="row.next_step" :overdue-days="row.overdue_days"
 				/></span>

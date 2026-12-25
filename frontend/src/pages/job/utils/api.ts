@@ -37,16 +37,18 @@ export type PlanCheck = {
     needed: number;
     over: number;
   };
-  /** Yearly amounts. Null when the job or the plan has no upper range. */
+  /** Yearly amounts. Null when the job has no pay or the plan no pay band. */
   pay?: {
-    currency: string | null;
+    job_currency: string | null;
+    plan_currency: string | null;
     job_lower: number | null;
-    job_upper: number;
+    job_upper: number | null;
     plan_lower: number | null;
-    plan_upper: number;
+    plan_upper: number | null;
     /** False when the job and the plan use different currencies. */
     comparable: boolean;
     over_by: number | null;
+    under_by: number | null;
   } | null;
 };
 
@@ -103,7 +105,7 @@ export type Job = {
   staffing_plan: string | null;
   posted_on: string;
   /** When the job last opened (created, or set back to Open): days open count from here. */
-  opened_on: string;
+  opened_on: string | null;
   closes_on: string | null;
   closed_on: string | null;
   days_open: number;
@@ -131,6 +133,8 @@ export type Job = {
   summary: JobSummary;
   /** Null when Next Hire Settings has no careers site. */
   careers: JobCareers | null;
+  /** Write permission on this job, which its Timeline and Activity need. */
+  can_write: boolean;
   approval: JobApproval | null;
 };
 
@@ -210,7 +214,6 @@ export type HistoryEntry = {
     | "Confirmed still needed";
   title: string;
   note: string | null;
-  changes: string | null;
   person: Person | null;
   at: string;
 };
@@ -238,7 +241,6 @@ export type JobActivityItem =
       event: HistoryEntry["event"];
       title: string;
       note: string | null;
-      changes: string | null;
     }
   | {
       kind: "change";

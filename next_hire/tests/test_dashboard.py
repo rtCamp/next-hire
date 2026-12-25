@@ -6,8 +6,8 @@ from frappe.tests import IntegrationTestCase, set_user
 from frappe.utils import now_datetime, today
 
 from next_hire.api import dashboard as api
-from next_hire.tests.test_boot import make_user
-from next_hire.utils import MAX_PERIOD_DAYS, Period, buckets
+from next_hire.tests.utils import make_user
+from next_hire.utils import MAX_PERIOD_DAYS, Period, buckets, source_key
 from next_hire.utils.constants import EMPLOYEE, JOB_APPLICANT, JOB_APPLICANT_OPEN, JOB_OFFER, JOB_OPENING
 
 ENDPOINTS = (
@@ -96,6 +96,13 @@ class TestDashboardAccess(IntegrationTestCase):
 			self.assertTrue(frappe.has_permission(JOB_OPENING, "read"))
 			self.assertFalse(frappe.has_permission(JOB_APPLICANT, "email"))
 
+	def test_an_interviewer_is_refused(self):
+		user = make_user("nh-dashboard-interviewer@example.com", ["Interviewer"])
+		with set_user(user):
+			for endpoint in ENDPOINTS:
+				with self.assertRaises(frappe.PermissionError, msg=endpoint):
+					getattr(api, endpoint)()
+
 	def test_summary_leaves_out_tiles_the_user_cannot_read(self):
 		def has_permission(doctype, ptype="read", *args, **kwargs):
 			return doctype not in (EMPLOYEE, JOB_OFFER, JOB_OPENING)
@@ -123,6 +130,6 @@ class TestDashboardCounts(IntegrationTestCase):
 		self.assertLessEqual(len(api.get_job_pipeline(limit=10_000)["rows"]), 100)
 
 	def test_source_bucket(self):
-		self.assertEqual(api._source_key("Employee Referral", "google"), ("Employee Referral", None))
-		self.assertEqual(api._source_key(None, " Google "), ("google", "campaign"))
-		self.assertEqual(api._source_key("", ""), (None, None))
+		self.assertEqual(source_key("Employee Referral", "google"), ("Employee Referral", None))
+		self.assertEqual(source_key(None, " Google "), ("google", "campaign"))
+		self.assertEqual(source_key("", ""), (None, None))

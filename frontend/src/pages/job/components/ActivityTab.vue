@@ -189,13 +189,6 @@ function time(value: string): string {
 										QUOTED.includes(item.event) ? `“${item.note}”` : item.note
 									}}
 								</p>
-								<p
-									v-for="line in item.changes?.split('\n') ?? []"
-									:key="line"
-									class="text-p-sm text-ink-gray-6"
-								>
-									{{ line }}
-								</p>
 							</template>
 							<ul
 								v-else-if="item.kind === 'change'"

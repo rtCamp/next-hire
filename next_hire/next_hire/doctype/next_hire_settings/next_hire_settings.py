@@ -7,6 +7,7 @@ from frappe.model.document import Document
 from frappe.permissions import AUTOMATIC_ROLES
 from frappe.utils import cint, flt, get_time, validate_url
 
+from next_hire.utils import applicant_status_options
 from next_hire.utils.constants import (
 	AI_PROVIDER_ANTHROPIC,
 	AI_PROVIDER_OPENAI,
@@ -14,7 +15,6 @@ from next_hire.utils.constants import (
 	APPROVER_ROLE,
 	APPROVER_USER,
 	EMAIL_ACCOUNT,
-	JOB_APPLICANT,
 	SYSTEM_MANAGER,
 )
 
@@ -76,6 +76,7 @@ class NextHireSettings(Document):
 			frappe.throw(_("API Base URL must start with http:// or https://"))
 		self.ai_base_url = url or None
 		self.ai_model = (self.ai_model or "").strip() or None
+		self.forget_key_on_api_change()
 		if self.ai_match:
 			if not self.ai_model:
 				frappe.throw(_("Set the Model before turning on scoring with AI"))
@@ -98,30 +99,43 @@ class NextHireSettings(Document):
 				)
 			self.set(settings_field, "\n".join(fields) or None)
 		self.validate_api_change()
+		# `on_update` sees only stars of the key's length, so a same-length key looks unchanged.
+		self.flags.ai_key_changed = bool(self.ai_api_key) and not self.is_dummy_password(self.ai_api_key)
 
 	def validate_api_change(self):
 		"""Only a System Manager changes the provider or the API address: the background
 		workers send candidate data to that address, and could be pointed inside the
 		site's own network. Desk and the app's API both save through here."""
 		before = self.get_doc_before_save()
-		if not before or frappe.session.user == "Administrator" or SYSTEM_MANAGER in frappe.get_roles():
+		if not before or SYSTEM_MANAGER in frappe.get_roles():
 			return
-		same_provider = (self.ai_provider or AI_PROVIDER_ANTHROPIC) == (
-			before.ai_provider or AI_PROVIDER_ANTHROPIC
-		)
+		same_provider = self.ai_provider == (before.ai_provider or AI_PROVIDER_ANTHROPIC)
 		if not same_provider or (self.ai_base_url or None) != (before.ai_base_url or None):
 			frappe.throw(
 				_("Only a System Manager can change the provider or the API address of Match scoring")
 			)
 
+	def forget_key_on_api_change(self):
+		"""A new provider or API address drops the saved key, unless a new one comes with it:
+		the old key must never be sent to another server."""
+		before = self.get_doc_before_save()
+		if not before or not self.is_dummy_password(self.ai_api_key or ""):
+			return
+		same_provider = self.ai_provider == (before.ai_provider or AI_PROVIDER_ANTHROPIC)
+		if not same_provider or self.ai_base_url != (before.ai_base_url or None):
+			self.ai_api_key = None
+
 	def rematch_on_ai_change(self):
 		"""Score candidates again when an AI setting changes. Closed jobs are left out: AI does not
 		score them."""
 		from next_hire.utils.ai import resume_pause
-		from next_hire.utils.resume import enqueue_rematch_open_jobs
+		from next_hire.utils.rematch import enqueue_rematch_open_jobs
 
 		before = self.get_doc_before_save()
-		if not before or not any(self.get(field) != before.get(field) for field in AI_MATCH_FIELDS):
+		if not before or (
+			not self.flags.ai_key_changed
+			and all(self.get(field) == before.get(field) for field in AI_MATCH_FIELDS)
+		):
 			return
 		resume_pause()
 		if self.ai_match or before.ai_match:
@@ -132,11 +146,11 @@ class NextHireSettings(Document):
 		self.assignment_status = (self.assignment_status or "").strip() or None
 		if not self.assignment_status:
 			return
-		options = (frappe.get_meta(JOB_APPLICANT).get_options("status") or "").split("\n")
+		options = applicant_status_options()
 		if self.assignment_status not in options:
 			frappe.throw(
 				_("{0} is not a Job Applicant status. Pick one of: {1}").format(
-					frappe.bold(self.assignment_status), ", ".join(option for option in options if option)
+					frappe.bold(self.assignment_status), ", ".join(options)
 				)
 			)
 
@@ -144,11 +158,7 @@ class NextHireSettings(Document):
 		"""The closed statuses are Job Applicant statuses, each once, in the order of the
 		status options. The always closed ones (`ALWAYS_CLOSED_STATUSES`) are not stored:
 		`settings.closed_statuses` adds them."""
-		options = [
-			option
-			for option in (frappe.get_meta(JOB_APPLICANT).get_options("status") or "").split("\n")
-			if option
-		]
+		options = applicant_status_options()
 		picked = {line.strip() for line in (self.closed_statuses or "").splitlines() if line.strip()}
 		if unknown := sorted(picked - set(options)):
 			frappe.throw(

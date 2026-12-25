@@ -123,6 +123,7 @@ function save() {
 			name: current.value ?? undefined,
 			values: toSave(),
 			new_name: isNew.value ? newName.value.trim() : undefined,
+			modified: form.data?.modified ?? undefined,
 		});
 		toast.success(isNew.value ? `Created ${name}` : `Saved ${name}`);
 		if (isNew.value) current.value = name;

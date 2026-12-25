@@ -228,9 +228,11 @@ async function openItem(item: AppNotification) {
 							<div
 								v-for="item in group.items"
 								:key="item.name"
-								class="group flex gap-3 rounded p-3"
+								class="group relative flex gap-3 rounded p-3"
 								:class="
-									item.read ? 'hover:bg-surface-gray-1' : 'bg-surface-gray-1'
+									item.read
+										? 'hover:bg-surface-gray-1'
+										: 'bg-surface-gray-1 hover:bg-surface-gray-2'
 								"
 							>
 								<UserAvatar
@@ -254,14 +256,16 @@ async function openItem(item: AppNotification) {
 									<div class="flex items-start gap-2">
 										<button
 											type="button"
-											class="min-w-0 flex-1 text-left text-base text-ink-gray-7 hover:text-ink-gray-9"
+											class="min-w-0 flex-1 text-left text-base text-ink-gray-7 outline-none after:absolute after:inset-0 after:rounded after:content-[''] hover:text-ink-gray-9 focus-visible:after:ring-2 focus-visible:after:ring-outline-gray-3"
 											@click="openItem(item)"
 										>
 											<template v-if="item.type === 'Mention'">
 												<span class="font-medium text-ink-gray-9">{{
 													person(item)?.full_name ?? item.by
 												}}</span>
-												mentioned you on
+												{{
+													item.reply ? "replied on" : "mentioned you on"
+												}}
 												<span class="font-medium text-ink-gray-9">{{
 													item.title
 												}}</span>
@@ -282,7 +286,7 @@ async function openItem(item: AppNotification) {
 												item.read ? 'Mark as unread' : 'Mark as read'
 											"
 											:loading="busy === item.name"
-											class="-my-1 shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
+											class="relative z-10 -my-1 shrink-0 opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
 											@click="setRead([item.name], !item.read, item.name)"
 										/>
 										<span

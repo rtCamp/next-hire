@@ -392,7 +392,7 @@ def _approval(doc) -> dict:
 @frappe.whitelist(methods=["GET"])
 def get_activity(name: str, limit: int = 50, kinds: str | list | None = None) -> dict:
 	"""The offer's activity, in the Candidate page's shape."""
-	from next_hire.api.candidate import _notes, email_items
+	from next_hire.api.candidate import _authors, _notes, email_items
 
 	doc = _get_offer(name)
 	limit = page_size(limit, MAX_ACTIVITY)
@@ -421,7 +421,7 @@ def get_activity(name: str, limit: int = 50, kinds: str | list | None = None) ->
 		items = [item for item in items if item["kind"] in kinds]
 	items.sort(key=lambda item: str(item["on"]), reverse=True)
 	items = items[:limit]
-	return {"items": items, "people": user_info(item["by"] for item in items)}
+	return {"items": items, "people": user_info(_authors(items))}
 
 
 def _change_items(doc, limit: int) -> list[dict]:
@@ -577,10 +577,10 @@ def download_offer_letter(name: str) -> None:
 @frappe.whitelist(methods=["POST"])
 def set_offer_status(name: str, status: str) -> None:
 	"""Set a sent offer's status by hand (the candidate's answer), as Desk's Status field."""
-	if status not in STATUS_CHOICES:
-		frappe.throw(_("Pick one of: {0}").format(", ".join(STATUS_CHOICES)))
 	doc = frappe.get_doc(JOB_OFFER, name)
 	doc.check_permission("write")
+	if status not in STATUS_CHOICES:
+		frappe.throw(_("Pick one of: {0}").format(", ".join(STATUS_CHOICES)))
 	if doc.docstatus != DOCSTATUS_SUBMITTED:
 		frappe.throw(_("Only a submitted offer's status can be changed"))
 	doc.status = status

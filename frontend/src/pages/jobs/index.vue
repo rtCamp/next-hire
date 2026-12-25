@@ -28,6 +28,7 @@ import {
 	JOBS_LAYOUT,
 	JOB_DELETE_NOTE,
 	jobRoute,
+	canMove,
 	setJobsState,
 	useJobsCall,
 	type CandidateTotals,
@@ -229,16 +230,28 @@ watch(
 
 const canDeleteJobs = canDelete(DocType.JOB_OPENING);
 const deleteOpen = ref(false);
-const bulkActions = [
-	...(canEditJobs
+const approvalOn = computed(() => Boolean(summary.data?.approval));
+
+function movable(state: JobStateName) {
+	return (jobs.data?.rows ?? [])
+		.filter((job) => selection.value.includes(job.name))
+		.filter((job) => canMove(job.state, state, approvalOn.value))
+		.map((job) => job.name);
+}
+const bulkActions = computed(() => [
+	...(canEditJobs && movable(JobState.CLOSED).length
 		? [
 				{
 					label: "Close",
 					icon: "lucide-circle-stop",
 					onClick: () => bulkSet(JobState.CLOSED),
 				},
+		  ]
+		: []),
+	...(canEditJobs && movable(JobState.OPEN).length
+		? [
 				{
-					label: "Open",
+					label: approvalOn.value ? "Reopen" : "Open",
 					icon: "lucide-circle-play",
 					onClick: () => bulkSet(JobState.OPEN),
 				},
@@ -254,7 +267,7 @@ const bulkActions = [
 				},
 		  ]
 		: []),
-];
+]);
 const jobTitles = computed(() =>
 	Object.fromEntries((jobs.data?.rows ?? []).map((job) => [job.name, job.title]))
 );
@@ -270,14 +283,17 @@ const allSelected = computed(() => {
 async function bulkSet(state: JobStateName) {
 	bulkState.value = state;
 	try {
-		const { changed, dates } = await setJobsState(selection.value, state);
+		const { changed, dates } = await setJobsState(movable(state), state);
 		if (changed.length) {
-			toast.success(
-				`${plural(changed.length, "job")} ${
-					state === JobState.OPEN ? "opened" : "closed"
-				}`,
-				{ action: { label: "Undo", onClick: () => undoState(changed, state, dates) } }
-			);
+			const done =
+				state === JobState.CLOSED
+					? "closed"
+					: approvalOn.value
+					? "reopened as Draft"
+					: "opened";
+			toast.success(`${plural(changed.length, "job")} ${done}`, {
+				action: { label: "Undo", onClick: () => undoState(changed, state, dates) },
+			});
 			selection.value = selection.value.filter((name) => !changed.includes(name));
 			reloadJobs();
 		}

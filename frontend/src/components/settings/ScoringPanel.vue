@@ -17,6 +17,7 @@ import {
 	type SendableField,
 } from "../../data/scoring";
 import { errorMessage, showError } from "../../data/notify";
+import { boot } from "../../data/boot";
 
 /**
  * Settings, Match scoring: a language model scores how well each candidate fits their
@@ -39,6 +40,30 @@ const WEIGHTS = [
 ];
 
 const state = useScoring();
+
+const NEAR_LIMIT = 0.8;
+const usage = computed(() => {
+	const calls = state.data?.calls_today ?? 0;
+	const limit = state.data?.daily_limit ?? null;
+	const share = limit ? Math.min(calls / limit, 1) : 0;
+	const reached = limit !== null && calls >= limit;
+	return {
+		calls,
+		limit,
+		reached,
+		left: limit === null ? null : Math.max(limit - calls, 0),
+		width: `${share * 100}%`,
+		...(reached
+			? { bar: "bg-surface-red-6", track: "bg-surface-red-2", tone: "text-ink-red-6" }
+			: share >= NEAR_LIMIT
+			? { bar: "bg-surface-amber-6", track: "bg-surface-amber-1", tone: "text-ink-amber-8" }
+			: {
+					bar: "bg-surface-green-7",
+					track: "bg-surface-green-1",
+					tone: "text-ink-green-7",
+			  }),
+	};
+});
 const form = ref<ScoringValues>(valuesOf(null));
 
 function valuesOf(data: ScoringState | null): ScoringValues {
@@ -187,13 +212,61 @@ async function save() {
 		</PageMessage>
 		<template v-else>
 			<SettingsSection title="AI scoring">
-				<p v-if="state.data.enabled" class="text-sm text-ink-gray-6" aria-live="polite">
-					Model calls today: {{ state.data.calls_today
-					}}<template v-if="state.data.daily_limit">
-						of {{ state.data.daily_limit }}</template
-					>. A candidate is sent only when their data or the job changed; a retry of a
-					failed call is not counted.
-				</p>
+				<div
+					v-if="state.data.enabled"
+					class="flex flex-col gap-2 rounded-4 border border-outline-gray-2 px-3.5 py-3"
+				>
+					<div class="flex items-center justify-between gap-3">
+						<span class="text-sm text-ink-gray-6">Model calls today</span>
+						<span class="text-xs text-ink-gray-5"
+							>Resets at midnight<template v-if="boot.timeZone">
+								({{ boot.timeZone }})</template
+							></span
+						>
+					</div>
+					<div class="flex items-baseline gap-1.5" aria-live="polite">
+						<span class="text-2xl font-semibold tabular-nums text-ink-gray-9">{{
+							usage.calls
+						}}</span>
+						<span v-if="usage.limit" class="text-base tabular-nums text-ink-gray-5"
+							>of {{ usage.limit }}</span
+						>
+						<span
+							class="ms-auto text-sm tabular-nums"
+							:class="usage.limit === null ? 'text-ink-gray-6' : usage.tone"
+							>{{
+								usage.limit === null
+									? "No daily limit"
+									: usage.reached
+									? "Limit reached"
+									: `${usage.left} left`
+							}}</span
+						>
+					</div>
+					<div
+						v-if="usage.limit"
+						class="h-1.5 overflow-hidden rounded-full transition-colors duration-500"
+						:class="usage.track"
+						role="progressbar"
+						aria-label="Model calls today"
+						:aria-valuenow="usage.calls"
+						aria-valuemin="0"
+						:aria-valuemax="usage.limit"
+					>
+						<div
+							class="h-full rounded-full transition-[width,background-color] duration-500"
+							:class="usage.bar"
+							:style="{ width: usage.width }"
+						/>
+					</div>
+					<p class="text-xs text-ink-gray-5">
+						<template v-if="usage.reached"
+							>New and changed candidates keep their last score until tomorrow.
+						</template>
+						A candidate is sent only when their data or the job changed. Retries of
+						failed calls are not counted.
+					</p>
+				</div>
 				<label class="flex items-center justify-between gap-3">
 					<span class="flex flex-col gap-0.5">
 						<span class="text-base text-ink-gray-8">Score candidates with AI</span>

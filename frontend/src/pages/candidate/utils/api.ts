@@ -10,6 +10,7 @@ export type {
   ActivityItem,
   Email,
   EmailReply,
+  Note,
 } from "../../../data/activity";
 export { RESULT_THEMES } from "../../../data/activity";
 
