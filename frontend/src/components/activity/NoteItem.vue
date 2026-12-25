@@ -2,25 +2,32 @@
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { Button, call, Dropdown, toast, type DropdownOptions } from "frappe-ui";
-import UserAvatar from "../../../components/UserAvatar.vue";
+import UserAvatar from "../UserAvatar.vue";
 import NoteEditor from "./NoteEditor.vue";
-import { DocType } from "../../../constants";
-import { boot } from "../../../data/boot";
-import { copyText } from "../../../data/clipboard";
-import { showError } from "../../../data/notify";
-import { parseDate, timeLabel } from "../../../data/format";
-import { stripTags } from "../../../data/html";
-import type { Person } from "../../../data/people";
-import type { Note } from "../utils/api";
+import { DocType, type DocTypeName } from "../../constants";
+import { boot } from "../../data/boot";
+import { copyText } from "../../data/clipboard";
+import { showError } from "../../data/notify";
+import { parseDate, timeLabel } from "../../data/format";
+import { stripTags } from "../../data/html";
+import type { Person } from "../../data/people";
+import type { Note } from "../../data/activity";
 
 // frappe_comment_xt's Desk timeline stops replies at this depth too.
 const MAX_DEPTH = 7;
 const NOTE_API = "next_hire.api.candidate.";
+// The page a note's "Copy link" opens, by the record it is on.
+const NOTE_PAGES: Partial<Record<DocTypeName, string>> = {
+	[DocType.JOB_APPLICANT]: "Candidate",
+	[DocType.JOB_OFFER]: "Offer",
+};
 
 const props = withDefaults(
 	defineProps<{
 		note: Note;
-		candidate: string;
+		/** The record the note is on: its replies go there, and its link opens its page. */
+		doctype: DocTypeName;
+		name: string;
 		people: Record<string, Person> | undefined;
 		highlighted: string;
 		depth?: number;
@@ -82,8 +89,8 @@ const actions = computed<DropdownOptions>(() => {
 
 async function copyLink() {
 	const path = router.resolve({
-		name: "Candidate",
-		params: { name: props.candidate },
+		name: NOTE_PAGES[props.doctype] ?? "Candidate",
+		params: { name: props.name },
 		query: { tab: "activity", activity: "notes", note: props.note.name },
 	}).href;
 	const url = new URL(path, window.location.origin).toString();
@@ -131,8 +138,8 @@ async function addReply() {
 	savingReply.value = true;
 	try {
 		await call("frappe.desk.form.utils.add_comment", {
-			reference_doctype: DocType.JOB_APPLICANT,
-			reference_name: props.candidate,
+			reference_doctype: props.doctype,
+			reference_name: props.name,
 			content: replyDraft.value,
 			custom_reply_to: props.note.name,
 			// Frappe fills in the author from the session (the API still requires the parameter)
@@ -238,7 +245,8 @@ async function addReply() {
 				v-for="reply in note.replies"
 				:key="reply.name"
 				:note="reply"
-				:candidate="candidate"
+				:doctype="doctype"
+				:name="name"
 				:people="people"
 				:highlighted="highlighted"
 				:depth="depth + 1"

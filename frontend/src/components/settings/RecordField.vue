@@ -14,8 +14,13 @@ import type { RecordField } from "../../data/records";
 import { durationLabel } from "../../data/format";
 
 const props = withDefaults(
-	defineProps<{ field: RecordField; disabled?: boolean; required?: boolean; bare?: boolean }>(),
-	{ disabled: false, required: false, bare: false }
+	defineProps<{
+		field: RecordField;
+		disabled?: boolean;
+		required?: boolean;
+		filters?: string | null;
+	}>(),
+	{ disabled: false, required: false, filters: null }
 );
 const value = defineModel<unknown>({ required: true });
 const emit = defineEmits<{ edited: [] }>();
@@ -66,8 +71,6 @@ const kind = computed(() => {
 
 /** Fields that hold several controls or a large area: named by a group, not a label. */
 const isGroup = computed(() => ["rich", "table", "rating", "code"].includes(kind.value));
-/** In a table cell a control fills its column and never spills into the next one. */
-const cell = computed(() => (props.bare ? "w-full min-w-0" : ""));
 
 const text = computed({
 	get: () => (value.value == null ? "" : String(value.value)),
@@ -136,8 +139,7 @@ const html = computed(() => (typeof props.field.options === "string" ? props.fie
 	<Checkbox
 		v-if="kind === 'check'"
 		:model-value="Boolean(value)"
-		:label="bare ? undefined : field.label"
-		:aria-label="bare ? field.label : undefined"
+		:label="field.label"
 		:disabled="disabled"
 		@update:model-value="(checked) => (value = checked ? 1 : 0)"
 	/>
@@ -149,43 +151,21 @@ const html = computed(() => (typeof props.field.options === "string" ? props.fie
 		v-html="html"
 	/>
 	<!-- eslint-enable vue/no-v-html -->
-	<component
-		:is="bare ? 'div' : SettingsField"
+	<SettingsField
 		v-else
-		:class="bare ? 'min-w-0' : undefined"
-		v-bind="
-			bare
-				? {}
-				: {
-						label: field.label,
-						required,
-						description: field.description ?? undefined,
-						group: isGroup,
-				  }
-		"
+		:label="field.label"
+		:required="required"
+		:description="field.description ?? undefined"
+		:group="isGroup"
 	>
-		<TextInput
-			v-if="kind === 'text'"
-			v-model="text"
-			:class="cell"
-			:disabled="disabled"
-			:aria-label="bare ? field.label : undefined"
-		/>
+		<TextInput v-if="kind === 'text'" v-model="text" :disabled="disabled" />
 		<TextInput
 			v-else-if="kind === 'number'"
 			v-model="number"
 			type="number"
-			:class="[cell, bare ? '[&_input]:text-right [&_input]:tabular-nums' : '']"
 			:disabled="disabled"
-			:aria-label="bare ? field.label : undefined"
 		/>
-		<Textarea
-			v-else-if="kind === 'long'"
-			v-model="text"
-			:rows="3"
-			:disabled="disabled"
-			:aria-label="bare ? field.label : undefined"
-		/>
+		<Textarea v-else-if="kind === 'long'" v-model="text" :rows="3" :disabled="disabled" />
 		<CodeField
 			v-else-if="kind === 'code'"
 			v-model="text"
@@ -204,14 +184,13 @@ const html = computed(() => (typeof props.field.options === "string" ? props.fie
 			v-else-if="kind === 'select'"
 			v-model="selected"
 			:options="selectOptions"
-			:class="cell"
 			:disabled="disabled"
-			:aria-label="bare ? field.label : undefined"
 		/>
 		<LinkCombobox
 			v-else-if="kind === 'link'"
 			v-model="text"
 			:doctype="linkDoctype"
+			:filters="filters"
 			:required="required"
 			placeholder="Not set"
 			class="w-full min-w-0"
@@ -221,22 +200,17 @@ const html = computed(() => (typeof props.field.options === "string" ? props.fie
 			v-else-if="kind === 'time'"
 			v-model="clock"
 			:interval="TIME_INTERVAL"
-			:class="cell"
 			:disabled="disabled"
-			:aria-label="bare ? field.label : undefined"
 		/>
 		<Select
 			v-else-if="kind === 'duration'"
 			v-model="duration"
 			:options="durationOptions"
-			:class="cell"
 			:disabled="disabled"
-			:aria-label="bare ? field.label : undefined"
 		/>
 		<DatePicker
 			v-else-if="kind === 'date'"
 			:model-value="text || undefined"
-			:class="cell"
 			:disabled="disabled"
 			@update:model-value="(date?: string) => (value = date || null)"
 		/>
@@ -264,5 +238,5 @@ const html = computed(() => (typeof props.field.options === "string" ? props.fie
 		<p v-else class="text-sm text-ink-gray-5">
 			{{ value == null || value === "" ? "Not set" : String(value) }}
 		</p>
-	</component>
+	</SettingsField>
 </template>

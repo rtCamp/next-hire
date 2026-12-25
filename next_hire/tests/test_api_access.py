@@ -75,6 +75,8 @@ RETURNS_NOTHING = {
 	"home.get_summary",
 	"home.get_tasks",
 	"jobs.set_state",
+	# An offer's approver may hold no hiring role: it lists only the user's own turns.
+	"offers.get_waiting_offers",
 }
 
 
@@ -188,6 +190,8 @@ class TestApiAccess(IntegrationTestCase):
 		for key in self.methods:
 			if key.startswith("jobs.") and "name" in self.required(key):
 				self.overrides.setdefault(key, {"name": job})
+			if key.startswith("offers.") and "name" in self.required(key):
+				self.overrides.setdefault(key, {"name": offer})
 
 	def test_no_method_allows_guests(self):
 		guest_methods = {key for key, fn in self.methods.items() if fn in frappe.guest_methods}

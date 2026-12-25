@@ -24,7 +24,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Page",
-   "options": "Candidates\nJobs",
+   "options": "Candidates\nJobs\nOffers",
    "reqd": 1
   },
   {

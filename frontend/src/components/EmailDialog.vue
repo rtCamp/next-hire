@@ -13,14 +13,17 @@ import LinkCombobox from "./LinkCombobox.vue";
 import RichTextField from "./RichTextField.vue";
 
 const props = defineProps<{
-	/** The Job Applicant: the email is linked to it, so it shows in the activity. */
 	applicant: string;
 	applicantName: string;
 	email: string;
 	/** The subject a new email starts with. */
 	defaultSubject?: string;
+	defaultMessage?: string;
 	/** A reply: the email it answers (threaded with it) and whether to reply to all. */
 	reply?: EmailReply | null;
+	reference?: { doctype: string; name: string } | null;
+	attachment?: { printFormat: string; label: string } | null;
+	title?: string;
 }>();
 const emit = defineEmits<{ sent: [] }>();
 const open = defineModel<boolean>("open", { default: false });
@@ -182,7 +185,7 @@ watch(open, (isOpen) => {
 	subject.value = props.reply
 		? replySubject(props.reply.email.subject)
 		: props.defaultSubject ?? "";
-	body.value = "";
+	body.value = props.reply ? "" : props.defaultMessage ?? "";
 	quote.value = "";
 	renderRequest++;
 	applying.value = false;
@@ -256,8 +259,10 @@ async function send({ close }: { close: () => void }) {
 	if (!ready.value) return;
 	try {
 		await call("frappe.core.doctype.communication.email.make", {
-			doctype: DocType.JOB_APPLICANT,
-			name: props.applicant,
+			doctype: props.reference?.doctype ?? DocType.JOB_APPLICANT,
+			name: props.reference?.name ?? props.applicant,
+			print_format: props.attachment?.printFormat,
+			print_letterhead: props.attachment ? 1 : undefined,
 			sender: from.value || undefined,
 			recipients: to.value.join(", "),
 			cc: cc.value.join(", ") || undefined,
@@ -284,7 +289,7 @@ const actions = computed(() => [
 <template>
 	<Dialog
 		v-model:open="open"
-		:title="reply ? (reply.all ? 'Reply all' : 'Reply') : `Email ${applicantName}`"
+		:title="title ?? (reply ? (reply.all ? 'Reply all' : 'Reply') : `Email ${applicantName}`)"
 		:actions="actions"
 		size="4xl"
 	>
@@ -332,6 +337,18 @@ const actions = computed(() => [
 					<div class="min-w-0 flex-1">
 						<EmailAddressPicker v-model="bcc" :applicant="applicant" class="flex-1" />
 					</div>
+				</div>
+				<div v-if="attachment" class="flex items-center gap-3 py-2">
+					<span class="w-12 shrink-0 text-base text-ink-gray-5">Attach</span>
+					<span
+						class="flex items-center gap-1.5 rounded-4 bg-surface-gray-2 px-2 py-1 text-sm text-ink-gray-8"
+					>
+						<span
+							class="lucide-paperclip size-3.5 text-ink-gray-5"
+							aria-hidden="true"
+						/>
+						{{ attachment.label }}
+					</span>
 				</div>
 				<div class="flex items-center gap-3 py-2">
 					<div class="min-w-0 flex-1">

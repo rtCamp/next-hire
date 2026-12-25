@@ -1,12 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import { Spinner } from "frappe-ui";
-import UserAvatar from "../../../components/UserAvatar.vue";
-import type { Person } from "../../../data/people";
-import { mentionSearch } from "../utils/mentions";
+import UserAvatar from "../UserAvatar.vue";
+import type { Person } from "../../data/people";
+import { mentionSearch } from "./mentions";
 
-// The editor's renderer passes `command`; the people come from the search the editor
-// started (`mentionSearch`), so the menu shows while it runs.
 const props = defineProps<{
 	command: (item: Person) => void;
 }>();

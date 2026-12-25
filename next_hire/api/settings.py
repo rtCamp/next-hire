@@ -23,6 +23,10 @@ SETTINGS_FIELDS = (
 	"fresh_days",
 	"offer_expiry_days",
 	"offer_reminder_template",
+	"offer_letter_print_format",
+	"offer_approval",
+	"offer_approval_reminder_days",
+	"offer_approvers",
 	"default_rejection_reason",
 	"email_account",
 	"stage_email_mode",
@@ -47,6 +51,7 @@ SETTINGS_FIELDS = (
 	"careers_job_path",
 	"referral_parameter",
 )
+SETTINGS_TABLES = {"offer_approvers": ("step_name", "approver_type", "role", "user")}
 # The stock HRMS interview and feedback reminders in HR Settings, by the key the dialog uses.
 REMINDER_FIELDS = {
 	"interview_enabled": "send_interview_reminder",
@@ -67,7 +72,7 @@ def get_settings() -> dict:
 	frappe.has_permission(NEXT_HIRE_SETTINGS, "read", throw=True)
 	settings = frappe.get_cached_doc(NEXT_HIRE_SETTINGS)
 	result = {
-		"settings": {field: settings.get(field) for field in SETTINGS_FIELDS},
+		"settings": {field: _settings_value(settings, field) for field in SETTINGS_FIELDS},
 		"can_write": bool(frappe.has_permission(NEXT_HIRE_SETTINGS, "write")),
 		"reminders": None,
 		"stages": None,
@@ -157,6 +162,12 @@ def save_funnel(steps: str | list) -> None:
 		],
 	)
 	doc.save()
+
+
+def _settings_value(settings, field: str):
+	if field in SETTINGS_TABLES:
+		return [{key: row.get(key) for key in SETTINGS_TABLES[field]} for row in settings.get(field) or []]
+	return settings.get(field)
 
 
 def _time_text(value) -> str | None:

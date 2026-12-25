@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { CommentKit, Editor, EditorContent, SuggestionExtension } from "frappe-ui/editor";
 import MentionList from "./MentionList.vue";
-import type { Person } from "../../../data/people";
-import { searchMentions } from "../utils/mentions";
+import type { Person } from "../../data/people";
+import { searchMentions } from "./mentions";
 
 withDefaults(
 	defineProps<{
@@ -16,7 +16,6 @@ const emit = defineEmits<{ submit: [] }>();
 const value = defineModel<string>({ required: true });
 
 const extensions = [
-	// The mention node only: the @ menu below searches users on the server.
 	CommentKit.configure({
 		heading: false,
 		image: false,
@@ -29,7 +28,6 @@ const extensions = [
 		name: "userMention",
 		trigger: "@",
 		allowedPrefixes: [" ", " ", "("],
-		// The menu opens at once and shows the search's progress (`mentionSearch`).
 		items: (query: string) => {
 			searchMentions(query);
 			return [];

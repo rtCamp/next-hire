@@ -8,9 +8,8 @@ export const GET_EXPORT_FIELDS = API + "get_export_fields";
 const POLL_MS = 3000;
 const MAX_WAIT_MS = 10 * 60 * 1000;
 
-export type ExportList = "candidates" | "jobs";
+export type ExportList = "candidates" | "jobs" | "offers";
 export type ExportFormat = "csv" | "xlsx";
-/** `column` is the page column the field belongs to, or "record" for a doctype field. */
 export type ExportField = { key: string; label: string; column: string };
 export type ExportFields = { doctype: string; fields: ExportField[] };
 

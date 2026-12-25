@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from "vue";
 import { Button, call, Combobox, Dialog, Spinner, TextInput } from "frappe-ui";
 import DialogBody from "../../../components/DialogBody.vue";
-import FadedScroll from "./FadedScroll.vue";
+import FadedScroll from "../../../components/FadedScroll.vue";
 import { forgetCalls, refreshAll, useCachedCall } from "../../../data/call";
 import { plural } from "../../../data/format";
 import { showError } from "../../../data/notify";

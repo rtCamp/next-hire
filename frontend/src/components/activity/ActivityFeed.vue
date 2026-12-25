@@ -1,57 +1,60 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { Badge, Button, call, Spinner, TabButtons, toast } from "frappe-ui";
-import UserAvatar from "../../../components/UserAvatar.vue";
-import EmptyState from "../../../components/state/EmptyState.vue";
-import SkeletonList from "../../../components/skeleton/SkeletonList.vue";
-import StatusBadge from "../../../components/StatusBadge.vue";
+import UserAvatar from "../UserAvatar.vue";
+import EmptyState from "../state/EmptyState.vue";
+import SkeletonList from "../skeleton/SkeletonList.vue";
+import StatusBadge from "../StatusBadge.vue";
 import EmailCard from "./EmailCard.vue";
 import NoteEditor from "./NoteEditor.vue";
 import NoteItem from "./NoteItem.vue";
-import { DocType } from "../../../constants";
-import { boot } from "../../../data/boot";
-import { showError } from "../../../data/notify";
-import { daysAgo, parseDate, shortDate, timeLabel } from "../../../data/format";
-import { stripTags } from "../../../data/html";
-import { useQueryState } from "../../../data/query";
+import { DocType } from "../../constants";
+import { boot } from "../../data/boot";
+import { showError } from "../../data/notify";
+import { daysAgo, parseDate, shortDate, timeLabel } from "../../data/format";
+import { stripTags } from "../../data/html";
+import { useQueryState } from "../../data/query";
+import { useCachedCall } from "../../data/call";
 import {
-	ACTIVITY_CATEGORIES,
 	RESULT_THEMES,
-	useCandidateCall,
 	type Activity,
-	type ActivityCategory,
+	type ActivityCategories,
 	type ActivityItem,
 	type Email,
 	type EmailReply,
-} from "../utils/api";
+} from "../../data/activity";
+import type { DocTypeName } from "../../constants";
 
-const props = defineProps<{
-	name: string;
-	candidateName: string;
-	/** Changes after a note, an email or a status change, to load the new items. */
-	refreshKey: number;
-}>();
+const props = withDefaults(
+	defineProps<{
+		doctype: DocTypeName;
+		name: string;
+		method: string;
+		subjectName: string;
+		categories: ActivityCategories;
+		emptyDescription?: string;
+		refreshKey: number;
+		/** Emails show Reply and Reply all. */
+		canReply?: boolean;
+	}>(),
+	{ emptyDescription: undefined, canReply: true }
+);
 const emit = defineEmits<{ reply: [reply: EmailReply] }>();
 
 const LIMIT = 50;
-// One category at a time (`?activity=`); the server filters, so each shows its latest 50.
-const category = useQueryState<ActivityCategory>(
-	"activity",
-	"all",
-	Object.keys(ACTIVITY_CATEGORIES) as ActivityCategory[]
-);
-const categoryOptions = Object.entries(ACTIVITY_CATEGORIES).map(([value, { label }]) => ({
+const category = useQueryState("activity", "all", Object.keys(props.categories));
+const categoryOptions = Object.entries(props.categories).map(([value, { label }]) => ({
 	label,
 	value,
 }));
 
-const activity = useCandidateCall<Activity>("get_activity", () => ({
+const activity = useCachedCall<Activity>(props.method, () => ({
 	name: props.name,
 	limit: LIMIT,
 	kinds:
 		category.value === "all"
 			? undefined
-			: JSON.stringify(ACTIVITY_CATEGORIES[category.value].kinds),
+			: JSON.stringify(props.categories[category.value].kinds),
 }));
 watch(
 	() => props.refreshKey,
@@ -88,11 +91,63 @@ const ICONS: Record<ActivityItem["kind"], string> = {
 	interview: "lucide-calendar",
 	feedback: "lucide-message-square-text",
 	offer: "lucide-file-signature",
+	created: "lucide-file-plus-2",
+	approval: "lucide-badge-check",
+	submitted: "lucide-stamp",
+	change: "lucide-pencil",
 };
 
+const APPROVAL_EVENTS: Record<
+	Extract<ActivityItem, { kind: "approval" }>["event"],
+	{
+		icon: string;
+		action: string;
+		badge: { label: string; theme: "amber" | "green" | "red" } | null;
+	}
+> = {
+	Requested: {
+		icon: "lucide-send",
+		action: "sent it for approval",
+		badge: { label: "Pending approval", theme: "amber" },
+	},
+	Approved: {
+		icon: "lucide-check",
+		action: "approved it",
+		badge: { label: "Approved", theme: "green" },
+	},
+	"Sent back": {
+		icon: "lucide-undo-2",
+		action: "sent it back",
+		badge: { label: "Sent back", theme: "red" },
+	},
+	Restarted: {
+		icon: "lucide-rotate-ccw",
+		action: "changed it, so the approval started again",
+		badge: null,
+	},
+	Withdrawn: {
+		icon: "lucide-ban",
+		action: "withdrew the offer",
+		badge: { label: "Withdrawn", theme: "red" },
+	},
+};
+/** "2 added, 1 changed": a table's rows in one save. */
+function rowChanges(table: { added: number; removed: number; changed: number }): string {
+	return [
+		table.added && `${table.added} added`,
+		table.removed && `${table.removed} removed`,
+		table.changed && `${table.changed} changed`,
+	]
+		.filter(Boolean)
+		.join(", ");
+}
+function icon(item: ActivityItem): string {
+	return item.kind === "approval" ? APPROVAL_EVENTS[item.event].icon : ICONS[item.kind];
+}
+
 function actor(item: ActivityItem): string {
-	if (item.kind === "applied") return props.candidateName;
-	if (item.kind === "email" && !item.sent) return item.sender ?? props.candidateName;
+	if (item.kind === "applied") return props.subjectName;
+	if (item.kind === "email" && !item.sent) return item.sender ?? props.subjectName;
 	return (item.by && activity.data?.people[item.by]?.full_name) || item.by || "Someone";
 }
 
@@ -119,6 +174,18 @@ function action(item: ActivityItem): string {
 			return `gave feedback for ${item.title || "an interview"}`;
 		case "offer":
 			return "created an offer";
+		case "created":
+			return "made the offer";
+		case "change":
+			return "changed the offer";
+		case "approval":
+			return (
+				APPROVAL_EVENTS[item.event].action +
+				(item.step_name && item.event === "Approved" ? ` as ${item.step_name}` : "") +
+				(item.step_name && item.event === "Sent back" ? ` at ${item.step_name}` : "")
+			);
+		case "submitted":
+			return "submitted the offer";
 	}
 }
 
@@ -143,7 +210,7 @@ const groups = computed(() => {
 function emailSender(email: Email): string {
 	if (email.sent && email.by)
 		return activity.data?.people[email.by]?.full_name ?? email.sender ?? "";
-	return email.sender ?? props.candidateName;
+	return email.sender ?? props.subjectName;
 }
 function emailSenderImage(email: Email): string | undefined {
 	return email.sent && email.by
@@ -164,7 +231,7 @@ async function addNote() {
 	savingNote.value = true;
 	try {
 		await call("frappe.desk.form.utils.add_comment", {
-			reference_doctype: DocType.JOB_APPLICANT,
+			reference_doctype: props.doctype,
 			reference_name: props.name,
 			content: draft.value,
 			// Frappe fills in the author from the session (the API still requires the parameter)
@@ -235,11 +302,11 @@ function time(value: string): string {
 						:title="
 							category === 'all'
 								? 'No activity yet'
-								: `No ${ACTIVITY_CATEGORIES[category].label.toLowerCase()} yet`
+								: `No ${categories[category].label.toLowerCase()} yet`
 						"
 						:description="
 							category === 'all'
-								? 'Notes, emails and interviews show here.'
+								? emptyDescription ?? 'Notes and emails show here.'
 								: 'Pick All to see everything that happened.'
 						"
 					/>
@@ -274,13 +341,14 @@ function time(value: string): string {
 									class="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-gray-2 text-ink-gray-6"
 									aria-hidden="true"
 								>
-									<span :class="ICONS[item.kind]" class="size-3.5" />
+									<span :class="icon(item)" class="size-3.5" />
 								</span>
 								<div class="flex min-w-0 flex-1 flex-col gap-2">
 									<NoteItem
 										v-if="item.kind === 'note'"
 										:note="item"
-										:candidate="name"
+										:doctype="doctype"
+										:name="name"
 										:people="activity.data?.people"
 										:highlighted="highlightedNote"
 										@changed="activity.reload()"
@@ -325,6 +393,14 @@ function time(value: string): string {
 											:doctype="DocType.JOB_OFFER"
 											:status="item.status"
 										/>
+										<Badge
+											v-else-if="
+												item.kind === 'approval' &&
+												APPROVAL_EVENTS[item.event].badge
+											"
+											:theme="APPROVAL_EVENTS[item.event].badge!.theme"
+											:label="APPROVAL_EVENTS[item.event].badge!.label"
+										/>
 										<span class="text-xs text-ink-gray-5"
 											>· {{ time(item.on) }}</span
 										>
@@ -358,8 +434,46 @@ function time(value: string): string {
 										:email="item"
 										:sender="emailSender(item)"
 										:sender-image="emailSenderImage(item)"
+										:can-reply="canReply"
 										@reply="(all) => emit('reply', { email: item, all })"
 									/>
+
+									<ul
+										v-else-if="item.kind === 'change'"
+										class="flex flex-col gap-1 text-sm text-ink-gray-7"
+									>
+										<li
+											v-for="field in item.fields"
+											:key="field.label"
+											class="flex flex-wrap items-center gap-x-1.5"
+										>
+											<span class="text-ink-gray-5">{{ field.label }}</span>
+											<span>{{ field.from ?? "Not set" }}</span>
+											<span
+												class="lucide-arrow-right size-3 text-ink-gray-5"
+												aria-label="to"
+											/>
+											<span class="font-medium text-ink-gray-9">{{
+												field.to ?? "Not set"
+											}}</span>
+										</li>
+										<li v-for="table in item.rows" :key="table.label">
+											<span class="text-ink-gray-5">{{ table.label }}</span>
+											{{ rowChanges(table) }}
+										</li>
+									</ul>
+
+									<template v-else-if="item.kind === 'approval'">
+										<p v-if="item.changes" class="text-sm text-ink-gray-6">
+											Changed: {{ item.changes }}
+										</p>
+										<p
+											v-if="item.note"
+											class="rounded-4 border border-outline-gray-1 px-3 py-2 text-p-sm text-ink-gray-7"
+										>
+											{{ item.note }}
+										</p>
+									</template>
 
 									<p
 										v-else-if="item.kind === 'interview' && item.date"

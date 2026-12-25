@@ -29,6 +29,7 @@ export const DocType = {
   INTERVIEW_FEEDBACK: "Interview Feedback",
   LEAVE_APPLICATION: "Leave Application",
   NEXT_HIRE_SETTINGS: "Next Hire Settings",
+  SALARY_STRUCTURE: "Salary Structure",
   STAFFING_PLAN: "Staffing Plan",
   STAFFING_PLAN_DETAIL: "Staffing Plan Detail",
   BRANCH: "Branch",
@@ -61,10 +62,24 @@ export const JobOpeningStatus = {
 } as const;
 
 export const JobOfferStatus = {
+  DRAFT: "Draft",
+  READY_TO_SEND: "Ready to Send",
   AWAITING_RESPONSE: "Awaiting Response",
   ACCEPTED: "Accepted",
   REJECTED: "Rejected",
   CANCELLED: "Cancelled",
+} as const;
+
+export const OfferApprovalStatus = {
+  WAITING: "Waiting",
+  SENT_BACK: "Sent back",
+  APPROVED: "Approved",
+} as const;
+
+export const ApproverType = {
+  HIRING_MANAGERS: "Hiring Managers",
+  ROLE: "Role",
+  USER: "User",
 } as const;
 
 export const InterviewStatus = {
@@ -135,6 +150,7 @@ export const LinkDocType = {
   EMPLOYEE: "Employee",
   JOB_APPLICANT_SOURCE: "Job Applicant Source",
   JOB_APPLICANT: "Job Applicant",
+  PRINT_FORMAT: "Print Format",
 } as const;
 
 /** The Job Applicant source a referral sets; Source Name is then the referring employee. */

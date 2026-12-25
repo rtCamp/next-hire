@@ -19,6 +19,7 @@ from next_hire.utils.constants import (
 	INTERVIEW_TYPE,
 	INTERVIEWER,
 	JOB_APPLICANT,
+	JOB_OFFER,
 	JOB_OPENING,
 	JOB_OPENING_APPROVED,
 	JOB_OPENING_CLOSED,
@@ -143,7 +144,12 @@ PROPERTY_SETTERS = (
 	),
 )
 
-DOCTYPE_PROPERTY_SETTERS = ((JOB_OPENING, "track_changes", "1", "Check"),)
+# Stock doctype properties Next Hire changes: (doctype, property, value, type). Job Opening and
+# Job Offer keep their Version history, so their Activity shows who changed what.
+DOCTYPE_PROPERTY_SETTERS = (
+	(JOB_OPENING, "track_changes", "1", "Check"),
+	(JOB_OFFER, "track_changes", "1", "Check"),
+)
 
 
 def make_property_setters():
@@ -213,13 +219,13 @@ def make_permissions():
 
 def custom_fields() -> dict[str, list[dict]]:
 	"""The custom fields of `custom_fields.json`, per doctype: every field stays editable
-	on submit, and PRIVATE_JOB_FIELDS are on permission level 1."""
+	on submit (but Job Offer's), and PRIVATE_JOB_FIELDS are on permission level 1."""
 	with open(frappe.get_app_path("next_hire", "custom_fields.json")) as file:
 		fields = json.load(file)
-	for doctype_fields in fields.values():
+	for doctype, doctype_fields in fields.items():
 		for field in doctype_fields:
-			# A site can make these doctypes submittable.
-			field["allow_on_submit"] = 1
+			# A site can make these doctypes submittable. Job Offer's fields stay locked on submit.
+			field["allow_on_submit"] = 0 if doctype == JOB_OFFER else 1
 	for field in fields[JOB_OPENING]:
 		if field["fieldname"] in PRIVATE_JOB_FIELDS:
 			field["permlevel"] = 1

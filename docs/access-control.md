@@ -46,6 +46,7 @@ The frontend reads it through `src/data/boot.ts`: `canRead`, `canWrite`, `canCre
 - Add candidate, the talent pool and their reads need create on Job Applicant. Schedule interview and its options need write on Interview and on the Job Applicant.
 - With frappe_comment_xt, a note or reply follows its visibility (everyone, mentioned users, or only the writer), as in Desk.
 - Stage Log and Status Log follow their Job Applicant: a user reads a log only when they can read its applicant (`permissions.py`, `query_permissions.py`). They are deleted with the applicant.
+- `/offers` needs read on Job Offer. An offer's page opens for users who can read it, or who approve it.
 - Job Opening is not an entry doctype, because many sites give it Guest read for a job board.
 - Job Applicant's `source_name` ignores user permissions, so HR can open candidates referred by any employee.
 

@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { Badge, Button } from "frappe-ui";
-import UserAvatar from "../../../components/UserAvatar.vue";
+import UserAvatar from "../UserAvatar.vue";
 import EmailBody from "./EmailBody.vue";
-import FadedScroll from "./FadedScroll.vue";
-import { parseDate, shortDate, timeLabel } from "../../../data/format";
-import type { Email } from "../utils/api";
+import FadedScroll from "../FadedScroll.vue";
+import { parseDate, shortDate, timeLabel } from "../../data/format";
+import type { Email } from "../../data/activity";
 
 const props = defineProps<{
 	email: Email;
 	sender: string;
 	senderImage?: string;
+	canReply?: boolean;
 }>();
 const emit = defineEmits<{ reply: [all: boolean] }>();
 
@@ -105,8 +106,7 @@ const snippet = computed(() => (props.email.text ?? "").replace(/\s+/g, " "));
 				<EmailBody :html="email.html" />
 			</FadedScroll>
 
-			<!-- A reminder went to the panel about an interview: nothing to answer here. -->
-			<div v-if="!email.reminder" class="flex justify-end gap-1">
+			<div v-if="!email.reminder && canReply" class="flex justify-end gap-1">
 				<Button
 					size="sm"
 					icon-left="lucide-reply"

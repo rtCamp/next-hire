@@ -164,3 +164,52 @@ export function formatNumber(value: number, format = "#,###.##"): string {
   if (rest) groups.unshift(rest);
   return `${value < 0 ? "-" : ""}${groups.join(separator)}`;
 }
+
+export function formatMoney(
+  value: number | null | undefined,
+  currency?: string | null,
+  format?: string | null
+): string | null {
+  if (!value) return null;
+  return `${currency ?? ""} ${formatNumber(value, format ?? undefined)}`.trim();
+}
+
+export function formatMoneyRange(
+  lower: number | null | undefined,
+  upper: number | null | undefined,
+  currency?: string | null,
+  format?: string | null,
+  per?: string | null
+): string | null {
+  const amounts = [lower, upper].filter((value): value is number =>
+    Boolean(value)
+  );
+  if (!amounts.length) return null;
+  const range = amounts
+    .map((value) => formatNumber(value, format ?? undefined))
+    .join(" – ");
+  return `${currency ?? ""} ${range}${
+    per ? ` / ${per.toLowerCase()}` : ""
+  }`.trim();
+}
+
+export function formatCompactMoney(
+  value: number | null | undefined,
+  currency?: string | null
+): string | null {
+  if (!value) return null;
+  if (!currency)
+    return Intl.NumberFormat("en", { notation: "compact" }).format(value);
+  try {
+    return new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en", {
+      style: "currency",
+      currency,
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(value);
+  } catch {
+    return `${currency} ${Intl.NumberFormat("en", {
+      notation: "compact",
+    }).format(value)}`;
+  }
+}

@@ -4,6 +4,7 @@ place. Fields follow the doctype meta, as in Desk. Saves go through the document
 
 import frappe
 from frappe import _
+from frappe.model.utils.mask import mask_field_value
 from frappe.utils import cint, flt
 
 from next_hire.utils import (
@@ -219,15 +220,24 @@ def get_record_form(doctype: str, name: str | None = None, defaults: str | dict 
 			]
 		else:
 			values[fieldname] = _form_value(field, doc.get(fieldname))
+	if name:
+		_mask(meta, fields, values)
 	draft = not name or doc.docstatus == 0
+	editable_after_submit = doc.docstatus == DOCSTATUS_SUBMITTED and any(
+		not field["read_only"]
+		for field in fields
+		if field.get("fieldname") and field["fieldtype"] not in NO_VALUE_TYPES
+	)
 	return {
 		"name": doc.name if name else None,
 		"modified": str(doc.modified) if name else None,
 		"fields": fields,
 		"values": values,
 		"needs_name": not name and (meta.autoname or "").lower() == "prompt",
+		"hide_empty_read_only": bool(frappe.get_system_settings("hide_empty_read_only_fields")),
 		# A submitted or cancelled record is read only, as in Desk.
-		"can_write": draft and (bool(doc.has_permission("write")) if name else True),
+		"can_write": (draft or editable_after_submit)
+		and (bool(doc.has_permission("write")) if name else True),
 		"can_delete": bool(name and draft and doc.has_permission("delete")),
 		"docstatus": doc.docstatus if name else 0,
 		"is_submittable": bool(meta.is_submittable),
@@ -302,7 +312,7 @@ def save_record(
 			merge_rows(doc, fieldname, rows, columns)
 		else:
 			doc.set(fieldname, value)
-	if doctype in BEFORE_SAVE:
+	if doctype in BEFORE_SAVE and doc.docstatus == 0:
 		BEFORE_SAVE[doctype](doc)
 	if name:
 		doc.save()
@@ -353,6 +363,17 @@ def _staffing_costs(doc) -> None:
 		row.total_estimated_cost = cint(row.vacancies) * flt(row.estimated_cost_per_position)
 
 
+FORM_HIDDEN_FIELDS = {
+	JOB_OFFER: (
+		"custom_nh_approval_status",
+		"custom_nh_approval_step",
+		"custom_nh_approval_tab",
+		"custom_nh_approval_chain",
+		"custom_nh_approval_log",
+	)
+}
+
+
 # Fills read-only values before a save.
 BEFORE_SAVE = {STAFFING_PLAN: _staffing_costs}
 
@@ -385,6 +406,29 @@ def _check_required_cells(field: dict, rows: list[dict]) -> None:
 				)
 
 
+def _mask(meta, fields: list[dict], values: dict) -> None:
+	"""As in Desk, mask fields restricted by the user's Role Permissions in the record and its child tables, preventing edits"""
+	masked = {df.fieldname: df for df in meta.get_masked_fields()}
+	for field in fields:
+		fieldname = field.get("fieldname")
+		if fieldname in masked:
+			field["read_only"] = True
+			values[fieldname] = mask_field_value(masked[fieldname], values.get(fieldname))
+		if field["fieldtype"] not in TABLE_TYPES or not fieldname:
+			continue
+		child = {
+			df.fieldname: df
+			for df in frappe.get_meta(field["options"]).get_masked_fields(parenttype=meta.name)
+		}
+		for column in field.get("columns") or []:
+			if column["fieldname"] in child:
+				column["read_only"] = True
+		for row in values.get(fieldname) or []:
+			for column, df in child.items():
+				if column in row:
+					row[column] = mask_field_value(df, row[column])
+
+
 def _form_value(field: dict, value):
 	"""A value as the form edits it. The database returns a Time as a timedelta, which
 	JSON writes as "9:00:00": the form gets "09:00:00"."""
@@ -406,13 +450,18 @@ def _form_fields(meta, doc) -> list[dict]:
 			df.hidden
 			or df.fieldtype in ("Column Break", "Button")
 			or df.fieldname in seen
+			or df.fieldname in FORM_HIDDEN_FIELDS.get(meta.name, ())
 			or not doc.has_permlevel_access_to(df.fieldname, df)
 		):
 			continue
 		seen.add(df.fieldname)
 		if df.fieldtype in GROUP_TYPES:
-			# A group starts at its break; drop the previous one if nothing followed it.
-			if fields and fields[-1]["fieldtype"] in GROUP_TYPES:
+			# A group starts at its break; drop the previous one if nothing followed it, but keep a tab that opens with a section: the offer form steps by tab.
+			if (
+				fields
+				and fields[-1]["fieldtype"] in GROUP_TYPES
+				and not (fields[-1]["fieldtype"] == "Tab Break" and df.fieldtype == "Section Break")
+			):
 				fields.pop()
 			if df.label:
 				fields.append({"fieldtype": df.fieldtype, "label": _(df.label)})
@@ -434,7 +483,7 @@ def _form_fields(meta, doc) -> list[dict]:
 			child_meta = frappe.get_meta(df.options)
 			stock_only = df.options in STOCK_ONLY_TABLES
 			field["columns"] = [
-				_field(child, None)
+				_column(child, doc)
 				for child in child_meta.fields
 				if not child.hidden
 				and child.fieldtype not in NO_VALUE_TYPES
@@ -450,8 +499,24 @@ def _form_fields(meta, doc) -> list[dict]:
 	return fields
 
 
+def _column(df, doc) -> dict:
+	"""A child table's column. On a submitted record, as Desk: only a column allowed on
+	submit stays editable, even in a table that is."""
+	column = _field(df, None)
+	if doc is not None and doc.docstatus == DOCSTATUS_SUBMITTED and not df.allow_on_submit:
+		column["read_only"] = True
+	return column
+
+
 def _field(df, doc) -> dict:
 	read_only = bool(df.read_only)
+	# As Desk: a submitted record keeps only its "allow on submit" fields editable.
+	if (
+		doc is not None
+		and doc.docstatus
+		and not (doc.docstatus == DOCSTATUS_SUBMITTED and df.allow_on_submit)
+	):
+		read_only = True
 	if doc is not None and not read_only:
 		read_only = not doc.has_permlevel_access_to(df.fieldname, df, permission_type="write")
 	# The field a saved record is named after (an Interview Question's text) cannot change:
@@ -479,5 +544,6 @@ def _field(df, doc) -> dict:
 		"fetch_if_empty": bool(df.fetch_if_empty),
 		# Desk's grid shows a child table's `in_list_view` columns, `columns` wide (1 to 10).
 		"in_list_view": bool(df.in_list_view),
+		"is_custom_field": bool(df.get("is_custom_field")),
 		"columns_width": cint(df.columns) or None,
 	}

@@ -19,6 +19,7 @@ import { goToLogin } from "./data/session";
 import { openWithDefault } from "./data/layouts";
 import { CANDIDATES_LAYOUT } from "./data/candidates";
 import { JOBS_LAYOUT } from "./data/jobs";
+import { OFFERS_LAYOUT } from "./pages/offers/utils/api";
 
 declare module "vue-router" {
   interface RouteMeta {
@@ -116,6 +117,28 @@ const routes: RouteRecordRaw[] = [
       title: "Candidate",
       fill: true,
       navParent: "Candidates",
+    },
+  },
+  {
+    path: "/offers",
+    name: "Offers",
+    component: () => import("./pages/offers/index.vue"),
+    beforeEnter: openWithDefault(OFFERS_LAYOUT),
+    meta: {
+      doctype: DocType.JOB_OFFER,
+      title: "Offers",
+      fill: true,
+      nav: { label: "Offers", icon: "lucide-file-signature" },
+    },
+  },
+  {
+    path: "/offers/:name",
+    name: "Offer",
+    component: () => import("./pages/offer/index.vue"),
+    meta: {
+      title: "Job offer",
+      fill: true,
+      navParent: "Offers",
     },
   },
   {

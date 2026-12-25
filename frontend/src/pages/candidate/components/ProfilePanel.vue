@@ -8,7 +8,7 @@ import ProfileField from "./ProfileField.vue";
 import MatchDialog from "./MatchDialog.vue";
 import OtherApplicationsDialog from "./OtherApplicationsDialog.vue";
 import FieldLayoutDialog from "./FieldLayoutDialog.vue";
-import FadedScroll from "./FadedScroll.vue";
+import FadedScroll from "../../../components/FadedScroll.vue";
 import {
 	DocType,
 	EMPLOYEE_REFERRAL_SOURCE,

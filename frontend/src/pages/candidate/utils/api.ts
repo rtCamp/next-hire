@@ -1,15 +1,23 @@
-import { formatNumber } from "../../../data/format";
+import { formatMoneyRange } from "../../../data/format";
 import { GOOD_MATCH } from "../../../data/candidates";
 import { useCachedCall } from "../../../data/call";
 import type { Person } from "../../../data/people";
 import type { CandidateReply } from "../../../data/interviews";
 import type { Verdict } from "../../../constants";
+import type { ActivityItem } from "../../../data/activity";
+export type {
+  Activity,
+  ActivityItem,
+  Email,
+  EmailReply,
+  Note,
+} from "../../../data/activity";
+export { RESULT_THEMES } from "../../../data/activity";
 
 const API = "next_hire.api.candidate.";
 export const GET_CANDIDATE = API + "get_candidate";
 export const GET_OFFER_DEFAULTS = API + "get_offer_defaults";
 
-/** Calls one Candidate page endpoint, and again every time its params change. See `useCachedCall`. */
 export function useCandidateCall<T>(
   method: string,
   params: () => Record<string, unknown>,
@@ -17,23 +25,6 @@ export function useCandidateCall<T>(
 ) {
   return useCachedCall<T>(API + method, params, enabled);
 }
-
-export type Email = {
-  kind: "email";
-  on: string;
-  by: string | null;
-  sent: boolean;
-  sender: string | null;
-  sender_email: string | null;
-  recipients: string | null;
-  cc: string | null;
-  subject: string | null;
-  text: string | null;
-  name: string;
-  /** A reminder to the panel about one of the candidate's interviews, else null. */
-  reminder: "feedback" | "interview" | null;
-  html: string;
-};
 
 /** One email in full, for "Read more". `message` is sanitized HTML. */
 export type FullEmail = {
@@ -315,55 +306,6 @@ export type Documents = {
   rows: Document[];
 };
 
-export type Note = {
-  kind: "note";
-  /** The Comment. */
-  name: string;
-  on: string;
-  by: string;
-  text: string | null;
-  /** The note as saved, with its @ mentions; sanitized on the server. */
-  html: string;
-  edited: boolean;
-  /** Only the writer edits a note; the writer or a System Manager deletes it. */
-  can_edit: boolean;
-  can_delete: boolean;
-  /** Oldest first; only with frappe_comment_xt. */
-  replies?: Note[];
-};
-
-export type ActivityItem =
-  | { kind: "applied"; on: string; by: string }
-  | { kind: "status"; on: string; by: string; from: string; to: string }
-  | { kind: "stage"; on: string; by: string; from: string; to: string }
-  | Note
-  | Email
-  | {
-      kind: "interview";
-      on: string;
-      by: string;
-      title: string | null;
-      date: string | null;
-      from_time: string | null;
-      status: string;
-    }
-  | {
-      kind: "feedback";
-      on: string;
-      by: string;
-      title: string | null;
-      result: string | null;
-      recommendation: Verdict | null;
-      rating: number | null;
-      text: string | null;
-    }
-  | { kind: "offer"; on: string; by: string; status: string };
-
-export type Activity = {
-  items: ActivityItem[];
-  people: Record<string, Person>;
-};
-
 export const CANDIDATE_TABS = [
   "profile",
   "overview",
@@ -373,12 +315,6 @@ export const CANDIDATE_TABS = [
   "assignment",
   "activity",
 ] as const;
-
-/** Reply or Reply all to an email in Activity: the dialog fills the addresses from it. */
-export type EmailReply = {
-  email: Email;
-  all: boolean;
-};
 
 export type ActivityCategory =
   | "all"
@@ -416,23 +352,14 @@ export function nextInterview(interviews: Interview[] | null | undefined) {
   );
 }
 
-/**
- * "INR 30,000 – 40,000 / month" (one amount when only one is set), or null without an
- * amount. The period is the job's, since a Job Applicant has no pay period of its own.
- */
 export function expectedSalary(candidate: Candidate): string | null {
-  const amounts = [candidate.lower_range, candidate.upper_range].filter(
-    (value): value is number => Boolean(value)
+  return formatMoneyRange(
+    candidate.lower_range,
+    candidate.upper_range,
+    candidate.currency,
+    candidate.salary_format,
+    candidate.job?.salary_per
   );
-  if (!amounts.length) return null;
-  // Grouped as the currency writes numbers: INR as 1,20,000.
-  const range = amounts
-    .map((value) => formatNumber(value, candidate.salary_format ?? undefined))
-    .join(" – ");
-  const period = candidate.job?.salary_per
-    ? ` / ${candidate.job.salary_per.toLowerCase()}`
-    : "";
-  return `${candidate.currency ?? ""} ${range}${period}`.trim();
 }
 
 /** "182 KB". */
@@ -447,12 +374,6 @@ export function fileSize(bytes: number): string {
   }
   return `${size.toFixed(unit && size < 10 ? 1 : 0)} ${units[unit]}`;
 }
-
-/** Interview Feedback result colors. */
-export const RESULT_THEMES: Record<string, "green" | "red" | "gray"> = {
-  Cleared: "green",
-  Rejected: "red",
-};
 
 export type LayoutField = {
   key: string;

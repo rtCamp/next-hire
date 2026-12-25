@@ -12,6 +12,15 @@ import {
 
 export type StatusTheme = NonNullable<BadgeProps["theme"]>;
 
+export const THEME_DOTS: Record<string, string> = {
+  gray: "bg-surface-gray-6",
+  blue: "bg-surface-blue-6",
+  green: "bg-surface-green-7",
+  amber: "bg-surface-amber-6",
+  red: "bg-surface-red-7",
+  violet: "bg-surface-violet-6",
+};
+
 const THEMES: Partial<Record<DocTypeName, Record<string, StatusTheme>>> = {
   [DocType.JOB_APPLICANT]: {
     [JobApplicantStatus.OPEN]: "blue",
@@ -32,6 +41,8 @@ const THEMES: Partial<Record<DocTypeName, Record<string, StatusTheme>>> = {
     [InterviewStatus.REJECTED]: "red",
   },
   [DocType.JOB_OFFER]: {
+    [JobOfferStatus.DRAFT]: "gray",
+    [JobOfferStatus.READY_TO_SEND]: "blue",
     [JobOfferStatus.AWAITING_RESPONSE]: "amber",
     [JobOfferStatus.ACCEPTED]: "green",
     [JobOfferStatus.REJECTED]: "red",

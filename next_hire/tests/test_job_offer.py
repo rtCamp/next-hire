@@ -5,7 +5,7 @@ from frappe.tests import IntegrationTestCase
 
 from next_hire.tests.utils import make_applicant, make_job
 from next_hire.utils import offer
-from next_hire.utils.constants import JOB_OFFER, JOB_OFFER_AWAITING, JOB_OPENING, TERMS_AND_CONDITIONS
+from next_hire.utils.constants import JOB_OFFER, JOB_OFFER_DRAFT, JOB_OPENING, TERMS_AND_CONDITIONS
 
 
 class TestJobOffer(IntegrationTestCase):
@@ -28,7 +28,7 @@ class TestJobOffer(IntegrationTestCase):
 		self.assertEqual(defaults["job_applicant"], self.applicant.name)
 		self.assertEqual(defaults["applicant_email"], self.email)
 		self.assertEqual(defaults["designation"], self.job.designation)
-		self.assertEqual(defaults["status"], JOB_OFFER_AWAITING)
+		self.assertEqual(defaults["status"], JOB_OFFER_DRAFT)
 		for field in ("job_offer_term_template", "offer_terms", "select_terms", "terms", "letter_head"):
 			self.assertIn(field, defaults)
 		self.assertIsInstance(defaults["offer_terms"], list)

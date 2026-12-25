@@ -4,6 +4,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.permissions import AUTOMATIC_ROLES
 from frappe.utils import cint, flt, get_time, validate_url
 
 from next_hire.utils import applicant_status_options
@@ -11,6 +12,8 @@ from next_hire.utils.constants import (
 	AI_PROVIDER_ANTHROPIC,
 	AI_PROVIDER_OPENAI,
 	ALWAYS_CLOSED_STATUSES,
+	APPROVER_ROLE,
+	APPROVER_USER,
 	EMAIL_ACCOUNT,
 	SYSTEM_MANAGER,
 )
@@ -36,9 +39,32 @@ class NextHireSettings(Document):
 		self.validate_email_account()
 		self.validate_scheduling_hours()
 		self.validate_ai_match()
+		self.validate_offer_approval()
 
 	def on_update(self):
 		self.rematch_on_ai_change()
+
+	def validate_offer_approval(self):
+		"""Each chain step names its role or user. Approval is on only with a step."""
+		for row in self.offer_approvers or []:
+			row.step_name = (row.step_name or "").strip()
+			if row.approver_type == APPROVER_ROLE and not row.role:
+				frappe.throw(_("Pick the role of step {0} of the offer approval chain").format(row.idx))
+			# Every user holds these, so the step would name everyone (or nobody).
+			if row.approver_type == APPROVER_ROLE and row.role in AUTOMATIC_ROLES:
+				frappe.throw(
+					_("Step {0} of the offer approval chain needs a role given to people, not {1}").format(
+						row.idx, frappe.bold(row.role)
+					)
+				)
+			if row.approver_type == APPROVER_USER and not row.user:
+				frappe.throw(_("Pick the user of step {0} of the offer approval chain").format(row.idx))
+			if row.approver_type != APPROVER_ROLE:
+				row.role = None
+			if row.approver_type != APPROVER_USER:
+				row.user = None
+		if cint(self.offer_approval) and not self.offer_approvers:
+			frappe.throw(_("Add at least one step to the offer approval chain before turning approval on"))
 
 	def validate_ai_match(self):
 		"""A weight of 0 becomes 1: `calculate_match` reads 0 as 1."""

@@ -171,6 +171,13 @@ doc_events = {
 	},
 	"Job Offer": {
 		"before_validate": "next_hire.doc_events.job_offer.before_validate",
+		"validate": "next_hire.doc_events.job_offer.validate",
+		"before_submit": "next_hire.doc_events.job_offer.before_submit",
+		"on_update": "next_hire.doc_events.job_offer.on_update",
+		"before_cancel": "next_hire.doc_events.job_offer.before_cancel",
+		"on_cancel": "next_hire.doc_events.job_offer.on_cancel",
+		"on_discard": "next_hire.doc_events.job_offer.on_discard",
+		"on_trash": "next_hire.doc_events.job_offer.on_trash",
 	},
 	"Interview": {
 		"validate": "next_hire.doc_events.interview.validate",
@@ -195,7 +202,10 @@ doc_events = {
 }
 
 scheduler_events = {
-	"daily": ["next_hire.tasks.reminders.send_overdue_reminders"],
+	"daily": [
+		"next_hire.tasks.reminders.send_overdue_reminders",
+		"next_hire.tasks.offer_approval.send_approval_reminders",
+	],
 	"hourly": [
 		"next_hire.tasks.reminders.send_feedback_reminders",
 		"next_hire.tasks.exports.delete_old_exports",

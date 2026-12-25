@@ -13,12 +13,13 @@ from next_hire.utils.constants import (
 	COMMENT,
 	HIRING_DOCTYPES,
 	JOB_APPLICANT,
+	JOB_OFFER,
 	JOB_OPENING,
 	NOTIFICATION_MENTION,
 )
 from next_hire.utils.integrations.frappe_appointment import without_default_port
 
-PAGE_PATHS = {JOB_APPLICANT: "candidates", JOB_OPENING: "jobs"}
+PAGE_PATHS = {JOB_APPLICANT: "candidates", JOB_OPENING: "jobs", JOB_OFFER: "offers"}
 # frappe_comment_xt links a thread reply's notification to `#comment-<name>` on the Desk form.
 DESK_COMMENT_ANCHOR = re.compile(r"#comment-(\w+)$")
 

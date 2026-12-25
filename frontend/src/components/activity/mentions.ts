@@ -1,14 +1,9 @@
 import { reactive } from "vue";
 import { debounce } from "frappe-ui";
-import { SEARCH_DELAY_MS } from "../../../data/debounce";
-import { showError } from "../../../data/notify";
-import { searchUsers, type Person } from "../../../data/people";
+import { SEARCH_DELAY_MS } from "../../data/debounce";
+import { showError } from "../../data/notify";
+import { searchUsers, type Person } from "../../data/people";
 
-/**
- * The @ menu's search. The editor starts it on each key and opens the menu at once; the
- * menu (`MentionList`) shows `loading` until the answer comes. Only the latest search's
- * answer is kept.
- */
 export const mentionSearch = reactive({
   people: [] as Person[],
   loading: false,

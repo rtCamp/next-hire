@@ -17,7 +17,7 @@ import { jobRoute } from "../../data/jobs";
 import { DocType } from "../../constants";
 import { canRead } from "../../data/boot";
 import { relativeTime } from "../../data/format";
-import { statusTheme } from "../../data/status";
+import { statusTheme, THEME_DOTS } from "../../data/status";
 
 const props = withDefaults(
 	defineProps<{
@@ -41,14 +41,6 @@ const props = withDefaults(
 const emit = defineEmits<{ drop: [candidate: Candidate, from: string, to: string] }>();
 
 const CARDS = 10;
-const DOTS: Record<string, string> = {
-	gray: "bg-surface-gray-6",
-	blue: "bg-surface-blue-6",
-	green: "bg-surface-green-7",
-	amber: "bg-surface-amber-6",
-	red: "bg-surface-red-7",
-	violet: "bg-surface-violet-6",
-};
 
 const cardsPerLoad = ref(CARDS);
 const candidates = usePagedCall<Candidates>(
@@ -111,7 +103,7 @@ const canOpenJob = canRead(DocType.JOB_OPENING);
 		<div class="flex h-7 items-center gap-2 px-1">
 			<span
 				class="size-2 shrink-0 rounded-full"
-				:class="DOTS[statusTheme(DocType.JOB_APPLICANT, status)]"
+				:class="THEME_DOTS[statusTheme(DocType.JOB_APPLICANT, status)]"
 			/>
 			<span class="grow truncate text-base font-medium text-ink-gray-8">{{ status }}</span>
 			<Spinner

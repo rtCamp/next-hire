@@ -67,7 +67,12 @@ async function setField(fieldname: string, value: unknown) {
 	if (values.value[fieldname] === value) Object.assign(values.value, fetched);
 }
 
-useFormScript(() => props.doctype, values);
+const script = useFormScript(() => props.doctype, values, {
+	isNew: () => !current.value,
+	fields: () => form.data?.fields ?? [],
+	changed,
+	markSaved,
+});
 const isInterviewType = computed(() => props.doctype === DocType.INTERVIEW_TYPE);
 const panelUsers = computed(() =>
 	((values.value.interviewers as { user?: string | null }[] | null) ?? [])
@@ -228,6 +233,7 @@ function remove() {
 				:values="values"
 				:required="required"
 				:locked="locked"
+				:script="script"
 				@set="setField"
 				@edited="markEdited"
 			/>
