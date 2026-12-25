@@ -56,9 +56,11 @@ MAX_SUMMARY_LENGTH = 600
 # instead of one per candidate. A change of the Match scoring settings ends it.
 PAUSE_SECONDS = 10 * 60
 PAUSE_KEY = "next_hire:ai_match_paused"
-# Calls counted today for the daily limit. Reused answers and retries do not count. The first pass
-# after a save does, although it makes no call.
+# Calls counted today for the daily limit. Reused answers, retries and the first pass after a save,
+# which hands the call to a job of its own, do not count.
 CALLS_KEY = "next_hire:ai_calls:{}"
+# Tests count on a key of their own, so a test run never changes the site's count.
+TEST_CALLS_KEY = "next_hire:test_ai_calls:{}"
 CALLS_SECONDS = 2 * 24 * 60 * 60
 
 # Field types that can be sent, and those of them that hold text to read.
@@ -166,15 +168,14 @@ def ai_match(applicant) -> dict | None:
 		# reasons to check the answer are worked out again.
 		return _weighted({**stored, "check": check_reasons(applicant)}, settings)
 	closed = applicant.get("status") in closed_statuses() or job.status == JOB_OPENING_CLOSED
-	if (
-		(closed and not frappe.flags.next_hire_force_ai)
-		or frappe.cache.get_value(PAUSE_KEY)
-		or not _within_daily_limit()
-	):
+	if (closed and not frappe.flags.next_hire_force_ai) or frappe.cache.get_value(PAUSE_KEY):
 		return _weighted(stored, settings) if stored else None
 	if frappe.flags.next_hire_no_ai_call:
 		# Asked in a job of its own (`applicant_jobs`); the score keeps the old answer until then.
 		frappe.flags.next_hire_ai_skipped = True
+		return _weighted(stored, settings) if stored else None
+	# Counted only here, just before the call, so a pass that makes none costs nothing.
+	if not _within_daily_limit():
 		return _weighted(stored, settings) if stored else None
 
 	# For `rematch_job`: a model answer is committed as soon as it is in.
@@ -291,7 +292,8 @@ def calls_today() -> int:
 
 
 def _calls_key() -> str:
-	return frappe.cache.make_key(CALLS_KEY.format(frappe.utils.today()))
+	key = TEST_CALLS_KEY if frappe.in_test else CALLS_KEY
+	return frappe.cache.make_key(key.format(frappe.utils.today()))
 
 
 def _within_daily_limit() -> bool:
