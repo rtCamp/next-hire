@@ -1,0 +1,25 @@
+# Every pull request runs the E2E tests tagged @pr on a new site. A failed or flaky test fails the check.
+name: E2E (PR)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+# A new push to a pull request cancels its older run. Keyed on the number, not the branch name:
+# pull requests from forks can share a branch name such as main.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    if: ${{ !github.event.pull_request.draft }}
+    uses: ./.github/workflows/_e2e.yml
+    with:
+      grep: "@pr"
+      timeout-minutes: 60
+      report-name: e2e-report-pr
+      retention-days: 7

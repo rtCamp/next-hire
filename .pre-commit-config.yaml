@@ -35,14 +35,17 @@ repos:
     hooks:
       - id: prettier
         types_or: [javascript, ts, vue, scss]
-        # Ignore any files that might contain jinja / bundles
+        # Ignore any files that might contain jinja / bundles, and the d.ts files unplugin writes on each build.
+        # tests/e2e has its own Prettier (yarn format:check in the E2E lint job).
         exclude: |
             (?x)^(
                 next_hire/public/dist/.*|
                 .*node_modules.*|
                 .*boilerplate.*|
                 next_hire/templates/includes/.*|
-                next_hire/public/js/lib/.*
+                next_hire/public/js/lib/.*|
+                tests/e2e/.*|
+                frontend/(auto-imports|components)\.d\.ts
             )$
 
 
