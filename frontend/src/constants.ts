@@ -2,10 +2,15 @@ export const APP_NAME = "NextHire";
 export const APP_ROUTE = "/next-hire";
 export const LOGIN_ROUTE = "/login";
 export const DESK_ROUTE = "/desk";
-/** frappe_appointment's own logo, served by the app when it is installed. */
-export const FRAPPE_APPOINTMENT_LOGO =
-  "/assets/frappe_appointment/frappe-appointment-logo.png";
+/** The optional apps' logos, copied from their repositories so they show before install. */
+export const FRAPPE_APPOINTMENT_LOGO_PATH = "images/frappe-appointment.png";
+export const FRAPPE_COMMENT_XT_LOGO_PATH = "images/frappe-comment-xt.png";
 export const FRAPPE_APPOINTMENT = "frappe_appointment";
+
+export const FRAPPE_APPOINTMENT_REPO =
+  "https://github.com/rtCamp/frappe-appointment";
+export const FRAPPE_COMMENT_XT_REPO =
+  "https://github.com/rtCamp/frappe-comment-xt";
 export const GUEST = "Guest";
 /** Maximum Currency field value (12 digits) */
 export const MAX_AMOUNT = 999_999_999_999;
@@ -91,10 +96,14 @@ export const TodoStatus = {
   CLOSED: "Closed",
 } as const;
 
-/** A job's state is the stock Job Opening status. */
+export const HR_MANAGER_ROLE = "HR Manager";
+
+/** A job's state is the stock Job Opening status. Draft and Approved exist with job approval. */
 export const JobState = {
   OPEN: "open",
   CLOSED: "closed",
+  DRAFT: "draft",
+  APPROVED: "approved",
 } as const;
 
 export type JobStateName = typeof JobState[keyof typeof JobState];

@@ -3,6 +3,7 @@ import {
   createRouter,
   createWebHistory,
   type RouteLocationNormalizedLoaded,
+  type RouteMeta,
   type RouteRecordRaw,
 } from "vue-router";
 import {
@@ -33,6 +34,7 @@ declare module "vue-router" {
     nav?: { label: string; icon: string; section?: string };
     /** The sidebar item to mark active on a page that has none, by route name. */
     navParent?: string;
+    hrOnly?: boolean;
     /** A Setup page: the doctype it lists (`pages/setup/index.vue`). */
     setup?: SetupPage;
   }
@@ -66,6 +68,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import("./pages/dashboard/index.vue"),
     meta: {
       doctype: DocType.JOB_APPLICANT,
+      hrOnly: true,
       nav: { label: "Dashboard", icon: "lucide-layout-grid" },
     },
   },
@@ -148,6 +151,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       doctype: DocType.JOB_APPLICANT,
       title: "Job pipeline",
+      hrOnly: true,
       fill: true,
       nav: {
         label: "Job pipeline",
@@ -163,6 +167,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       doctype: DocType.JOB_APPLICANT,
       title: "Candidate source",
+      hrOnly: true,
       fill: true,
       nav: {
         label: "Candidate source",
@@ -178,6 +183,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       doctype: DocType.JOB_APPLICANT,
       title: "Time to hire",
+      hrOnly: true,
       fill: true,
       nav: {
         label: "Time to hire",
@@ -202,10 +208,7 @@ export const router = createRouter({
 
 /** Routes the user can open, for the sidebar. */
 export function navRoutes() {
-  return routes.filter(
-    (route) =>
-      route.meta?.nav && (!route.meta.doctype || canRead(route.meta.doctype))
-  );
+  return routes.filter((route) => route.meta?.nav && canOpenMeta(route.meta));
 }
 
 /** True while a page change takes longer than ROUTE_SPINNER_DELAY_MS. */
@@ -265,6 +268,10 @@ function installed(app: NonNullable<SetupPage["app"]>): boolean {
 }
 
 export function canOpen(route: RouteLocationNormalizedLoaded): boolean {
-  const doctype = route.meta.doctype;
-  return !doctype || canRead(doctype);
+  return canOpenMeta(route.meta);
+}
+
+function canOpenMeta(meta: RouteMeta): boolean {
+  if (meta.hrOnly && !boot.hrStaff) return false;
+  return !meta.doctype || canRead(meta.doctype);
 }

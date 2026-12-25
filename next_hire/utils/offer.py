@@ -63,7 +63,7 @@ def existing_offer(
 	return frappe.db.get_value(JOB_OFFER, filters, OFFER_FIELDS, as_dict=True, order_by="creation desc")
 
 
-def validate_job_offer(doc, method=None) -> None:
+def validate_job_offer(doc) -> None:
 	if not doc.job_applicant or doc.status in CLOSED_OFFER_STATUSES:
 		return
 	other = existing_offer(doc.job_applicant, doc.designation, exclude=doc.name)
@@ -102,17 +102,20 @@ def offer_defaults(applicant: str) -> dict:
 
 
 def _offer_paperwork(offer: dict) -> dict:
-	"""The terms, letter head and print heading of the last submitted offer for the company and
-	designation, else of the company, else the site's only ones. Without a template, only the
-	last offer's term names are copied, not another candidate's figures. Takes only what the user
-	may read."""
+	"""The terms (when still enabled), letter head and print heading of the last submitted offer for
+	the company and designation, else of the company, else the site's only ones. Without a template,
+	only the last offer's term names are copied, not another candidate's figures. Takes only what
+	the user may read."""
 	company, designation = offer["company"], offer["designation"]
 	last = _last_offer(company, designation) or _last_offer(company)
 	template = select_terms = None
 	if frappe.has_permission(JOB_OFFER_TERM_TEMPLATE, "read"):
 		template = (last and last.job_offer_term_template) or _only(JOB_OFFER_TERM_TEMPLATE)
 	if frappe.has_permission(TERMS_AND_CONDITIONS, "read"):
-		select_terms = (last and last.select_terms) or _only(TERMS_AND_CONDITIONS, {"hr": 1, "disabled": 0})
+		last_terms = last and last.select_terms
+		if last_terms and frappe.db.get_value(TERMS_AND_CONDITIONS, last_terms, "disabled"):
+			last_terms = None
+		select_terms = last_terms or _only(TERMS_AND_CONDITIONS, {"hr": 1, "disabled": 0})
 	letter_head = (last and last.letter_head) or (
 		company and frappe.db.get_value(COMPANY, company, "default_letter_head")
 	)

@@ -1,6 +1,7 @@
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import frappe
+import requests
 from frappe.tests import IntegrationTestCase
 
 from next_hire.api import calendar
@@ -25,6 +26,8 @@ class TestCalendarPush(IntegrationTestCase):
 			"nh-int-push",
 			[candidate()],
 			sync_with_google_calendar=1,
+			# Pulled from Google, so it is there already.
+			google_calendar_event_id="nh-google-id",
 			repeat_on="",
 			ends_on="2026-10-27 10:30:00",
 		)
@@ -104,3 +107,56 @@ class TestInsertInGoogle(IntegrationTestCase):
 			calendar._insert_in_google(event)
 		self.assertEqual(seen["pulled"], 0)
 		self.assertEqual(event.google_calendar_event_id, "nh-new-id")
+
+
+class TestSignedIn(IntegrationTestCase):
+	def setUp(self):
+		enable_google_settings(self)
+		self.calendar = frappe.get_doc(
+			{
+				"doctype": GOOGLE_CALENDAR,
+				"user": "Administrator",
+				"calendar_name": "nh-test-signed-in",
+				"enable": 1,
+				"push_to_google_calendar": 1,
+				"refresh_token": "nh-refresh",
+			}
+		).insert(ignore_permissions=True)
+		self.addCleanup(frappe.delete_doc, GOOGLE_CALENDAR, self.calendar.name, force=True)
+		frappe.local.request_cache.clear()
+
+	def signed_in(self, answer=None, error=None) -> bool:
+		frappe.local.request_cache.clear()
+		reply = MagicMock()
+		reply.json.return_value = answer
+		with patch.object(calendar_push.requests, "post", return_value=reply, side_effect=error) as post:
+			result = calendar_push.signed_in(self.calendar.name)
+		self.assertEqual(post.call_args.kwargs["data"]["refresh_token"], "nh-refresh")
+		return result
+
+	def test_only_a_revoked_sign_in_is_signed_out(self):
+		self.assertFalse(self.signed_in({"error": "invalid_grant"}))
+		self.assertTrue(self.signed_in({"access_token": "nh-token"}))
+		# A passing failure at Google or on the way keeps the sync on.
+		self.assertTrue(self.signed_in({"error": "temporarily_unavailable"}))
+		self.assertTrue(self.signed_in(error=requests.ConnectionError()))
+
+	def test_a_calendar_without_a_sign_in_is_signed_out(self):
+		frappe.db.set_value(GOOGLE_CALENDAR, self.calendar.name, "refresh_token", None)
+		frappe.db.delete("__Auth", {"doctype": GOOGLE_CALENDAR, "name": self.calendar.name})
+		with patch.object(calendar_push.requests, "post", side_effect=AssertionError("Google")):
+			self.assertFalse(calendar_push.signed_in(self.calendar.name))
+
+	def test_google_is_asked_once_a_request(self):
+		reply = MagicMock()
+		reply.json.return_value = {"access_token": "nh-token"}
+		with patch.object(calendar_push.requests, "post", return_value=reply) as post:
+			self.assertTrue(calendar_push.signed_in(self.calendar.name))
+			self.assertTrue(calendar_push.signed_in(self.calendar.name))
+		post.assert_called_once()
+
+	def test_a_passing_failure_keeps_the_sync(self):
+		event = frappe._dict(name="nh-any", sync_with_google_calendar=1, google_calendar=self.calendar.name)
+		with patch.object(calendar_push.requests, "post", side_effect=requests.Timeout()):
+			self.assertFalse(calendar_push.drop_dead_sync(event))
+		self.assertEqual(event.sync_with_google_calendar, 1)

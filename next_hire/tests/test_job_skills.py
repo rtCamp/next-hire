@@ -5,8 +5,9 @@ from frappe.tests import IntegrationTestCase
 
 from next_hire import install
 from next_hire.api import calendar, candidate, candidates, home
+from next_hire.tasks import matching
 from next_hire.tests.utils import make_applicant, make_designation, make_job, unique
-from next_hire.utils import resume
+from next_hire.utils import rematch
 from next_hire.utils.constants import (
 	DESIGNATION_SKILL,
 	INTERVIEW,
@@ -72,10 +73,10 @@ class TestRequiredSkills(IntegrationTestCase):
 			{"parent": job, "parenttype": JOB_OPENING, "parentfield": REQUIRED_SKILLS_FIELD},
 		)
 		install.fill_required_skills()
-		self.assertEqual(job_skills(job), designation_skills(designation))
+		self.assertEqual(job_skills(job), tuple(designation_skills(designation)))
 		# Run again, it adds nothing: the job has skills now.
 		install.fill_required_skills()
-		self.assertEqual(job_skills(job), designation_skills(designation))
+		self.assertEqual(job_skills(job), tuple(designation_skills(designation)))
 
 
 class TestSkillMatch(IntegrationTestCase):
@@ -109,43 +110,86 @@ class TestSkillMatch(IntegrationTestCase):
 
 class TestRematch(IntegrationTestCase):
 	def test_a_run_stops_when_a_newer_one_was_asked_for(self):
-		key = resume._rematch_key("NH Test Job")
+		key = rematch._rematch_key("NH Test Job")
 		frappe.cache.set_value(key, "newer")
 		try:
 			with (
 				patch(
-					"next_hire.utils.resume.frappe.get_all",
+					"next_hire.utils.rematch.frappe.get_all",
 					return_value=[
 						frappe._dict(name="A", creation="2026-01-02"),
 						frappe._dict(name="B", creation="2026-01-01"),
 					],
 				),
-				patch("next_hire.utils.resume.process_applicant") as process,
+				patch("next_hire.utils.rematch.process_applicant") as process,
 			):
-				resume.rematch_job("NH Test Job", revision="older")
+				rematch.rematch_job("NH Test Job", revision="older")
 				process.assert_not_called()
-				resume.rematch_job("NH Test Job", revision="newer")
+				rematch.rematch_job("NH Test Job", revision="newer")
 				self.assertEqual(process.call_count, 2)
 		finally:
 			frappe.cache.delete_value(key)
 
 	def test_an_active_only_run_leaves_out_accepted_and_rejected_candidates(self):
 		with (
-			patch("next_hire.utils.resume.frappe.get_all", return_value=[]) as get_all,
-			patch("next_hire.utils.resume.process_applicant"),
+			patch("next_hire.utils.rematch.frappe.get_all", return_value=[]) as get_all,
+			patch("next_hire.utils.rematch.process_applicant"),
 		):
-			resume.rematch_job("NH Test Job", active_only=True)
+			rematch.rematch_job("NH Test Job", active_only=True)
 		self.assertEqual(
 			get_all.call_args.kwargs["filters"],
 			{"job_title": "NH Test Job", "status": ("not in", closed_statuses())},
 		)
 
+	def test_a_long_run_hands_the_rest_to_a_new_job(self):
+		rows = [
+			frappe._dict(name=name, creation=f"2026-01-0{day}")
+			for day, name in ((3, "A"), (2, "B"), (1, "C"))
+		]
+		clock = iter([0, 10, rematch.REMATCH_SECONDS_PER_JOB + 1, 0])
+		with (
+			patch("next_hire.utils.rematch.frappe.get_all", return_value=rows),
+			patch("next_hire.utils.rematch.process_applicant") as process,
+			patch("next_hire.utils.rematch.time") as time,
+			patch("next_hire.utils.rematch.frappe.enqueue") as enqueue,
+		):
+			time.monotonic.side_effect = lambda: next(clock)
+			rematch.rematch_job("NH Test Job", revision="r1")
+		self.assertEqual(process.call_count, 2)
+		self.assertEqual(enqueue.call_args.kwargs["before"], "2026-01-02")
+
+	def test_a_run_that_meets_an_ai_pause_runs_again_after_it(self):
+		rows = [frappe._dict(name="A", creation="2026-01-02"), frappe._dict(name="B", creation="2026-01-01")]
+		frappe.cache.delete_value(rematch.PAUSED_REMATCHES_KEY)
+		self.addCleanup(frappe.cache.delete_value, rematch.PAUSED_REMATCHES_KEY)
+		with (
+			patch("next_hire.utils.rematch.frappe.get_all", return_value=rows),
+			patch("next_hire.utils.rematch.process_applicant") as process,
+			patch("next_hire.utils.ai.ai_paused", return_value=True),
+		):
+			rematch.rematch_job("NH Test Job", active_only=True)
+		# The run goes on: the skills match is still worked out for everyone.
+		self.assertEqual(process.call_count, 2)
+		with (
+			patch("next_hire.tasks.matching.ai_paused", return_value=True),
+			patch("next_hire.tasks.matching.enqueue_rematch") as enqueue,
+		):
+			matching.resume_paused_rematches()
+		enqueue.assert_not_called()
+		with (
+			patch("next_hire.tasks.matching.ai_paused", return_value=False),
+			patch("next_hire.tasks.matching.enqueue_rematch") as enqueue,
+		):
+			matching.resume_paused_rematches()
+			matching.resume_paused_rematches()
+		enqueue.assert_called_once_with("NH Test Job", active_only=True)
+
 	def test_install_scores_only_the_active_candidates_of_open_jobs(self):
 		with (
-			patch("next_hire.utils.resume.frappe.get_all", return_value=["Open Job"]) as get_all,
-			patch("next_hire.utils.resume.enqueue_rematch") as enqueue,
+			patch("next_hire.utils.rematch.frappe.get_all", return_value=["Open Job"]) as get_all,
+			patch("next_hire.utils.rematch.enqueue_rematch") as enqueue,
 		):
-			resume.enqueue_rematch_active()
+			rematch.enqueue_rematch_open_jobs(active_only=True)
 		self.assertEqual(get_all.call_args.kwargs["filters"], {"status": "Open"})
 		enqueue.assert_called_once_with("Open Job", active_only=True)
 

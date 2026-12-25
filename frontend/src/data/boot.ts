@@ -25,6 +25,10 @@ export const boot = {
   get frappeAppointment(): boolean {
     return Boolean(window.frappe_appointment);
   },
+  /** frappe_comment_xt is installed: replies to notes. */
+  get frappeCommentXt(): boolean {
+    return Boolean(window.frappe_comment_xt);
+  },
 };
 
 export function setFullName(name: string): void {

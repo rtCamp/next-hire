@@ -29,6 +29,7 @@ from next_hire.utils import (
 	is_hr_staff,
 	page_size,
 	round_of,
+	set_job_titles,
 	submitted_feedback,
 	user_info,
 )
@@ -79,6 +80,7 @@ MAX_TASKS = 50
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_summary() -> dict:
 	"""The greeting line and the KPI tiles. A number is None when the user cannot read its doctype."""
 	current = getdate(today())
@@ -99,7 +101,7 @@ def get_summary() -> dict:
 	)
 
 	staff = is_hr_staff()
-	if staff and _can_read(JOB_APPLICANT):
+	if staff and frappe.has_permission(JOB_APPLICANT, "read"):
 		summary["new_applicants"] = _metric(
 			_count_applicants(last_7_days), _count_applicants(last_7_days.previous)
 		)
@@ -108,7 +110,7 @@ def get_summary() -> dict:
 			JOB_APPLICANT, [["creation", ">=", f"{since} 00:00:00"]]
 		)
 
-	if staff and _can_read(JOB_OPENING):
+	if staff and frappe.has_permission(JOB_OPENING, "read"):
 		totals = frappe.get_list(
 			JOB_OPENING,
 			fields=[COUNT, {"SUM": "vacancies", "as": "openings"}],
@@ -117,27 +119,28 @@ def get_summary() -> dict:
 		)[0]
 		summary["open_jobs"] = {"jobs": cint(totals.count), "openings": cint(totals.openings)}
 
-	if _can_read(INTERVIEW):
+	if frappe.has_permission(INTERVIEW, "read"):
 		summary["interviews_today"] = _count_interviews(Period(current, current))
 		summary["interviews_this_week"] = _metric(_count_interviews(week), _count_interviews(week.previous))
 
-	if staff and _can_read(JOB_OFFER):
+	if staff and frappe.has_permission(JOB_OFFER, "read"):
 		awaiting = [["status", "=", JOB_OFFER_AWAITING], SUBMITTED]
 		summary["offers_out"] = {
 			"value": count(JOB_OFFER, awaiting),
 			"sent": count(JOB_OFFER, [*awaiting, last_7_days.date_filter("offer_date")]),
 		}
 
-	if staff and _can_read(EMPLOYEE):
+	if staff and frappe.has_permission(EMPLOYEE, "read"):
 		summary["hires"] = _metric(_count_hires(last_30_days), _count_hires(last_30_days.previous))
 
-	if _can_read(TODO):
-		summary["overdue_tasks"] = count(TODO, [*_my_open_tasks(), ["date", "<", current]], HIRING_TASK)
+	if frappe.has_permission(TODO, "read"):
+		summary["overdue_tasks"] = _count_overdue_tasks()
 
 	return summary
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_interviews(when: str = "today", day: str | None = None) -> dict:
 	"""Interviews today, this week (Monday to Sunday), in the past, or on one day
 	(`when="day"` with `day`), with their panel."""
@@ -167,6 +170,7 @@ def get_interviews(when: str = "today", day: str | None = None) -> dict:
 		order_by=order_by,
 		limit=MAX_INTERVIEW_ROWS,
 	)
+	set_job_titles(interviews)
 	panels = interview_panels([row.name for row in interviews])
 	people = user_info(user for users in panels.values() for user in users)
 	accepted = accepted_invites([row.name for row in interviews])
@@ -192,6 +196,7 @@ def get_interviews(when: str = "today", day: str | None = None) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_interview_days(from_date: str, to_date: str) -> dict:
 	"""Interviews per day in a range, for the dots on the month calendar."""
 	check_read(INTERVIEW)
@@ -212,6 +217,7 @@ def get_interview_days(from_date: str, to_date: str) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_out_of_office() -> dict:
 	"""Interviewers of today's interviews who are on approved leave today."""
 	check_read(LEAVE_APPLICATION, INTERVIEW)
@@ -275,6 +281,7 @@ def get_out_of_office() -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_applicants_to_review(limit: int = 4) -> dict:
 	"""The newest Open applications, and how many of them are new (the New window of
 	Next Hire Settings)."""
@@ -317,6 +324,7 @@ def _review_row(row: frappe._dict, since) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_tasks(limit: int = 5) -> dict:
 	"""The user's open hiring ToDos: dated ones by due date first, then undated ones, newest first.
 
@@ -348,7 +356,7 @@ def get_tasks(limit: int = 5) -> dict:
 	titles = _reference_titles(rows)
 	return {
 		"total": count(TODO, base, HIRING_TASK),
-		"overdue": count(TODO, [*base, ["date", "<", getdate(today())]], HIRING_TASK),
+		"overdue": _count_overdue_tasks(),
 		"rows": [
 			{
 				"name": row.name,
@@ -365,6 +373,7 @@ def get_tasks(limit: int = 5) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_offers(limit: int = 3) -> dict:
 	"""Submitted offers waiting for a reply, oldest first, and the replies of the last 90 days."""
 	check_read(JOB_OFFER)
@@ -404,6 +413,7 @@ def get_offers(limit: int = 3) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_pending_feedback(limit: int = 5, offset: int = 0) -> dict:
 	"""Panel members who have not submitted feedback for an interview that took place,
 	most late first, one page of them (`limit` from `offset`), with how many there are in
@@ -447,6 +457,7 @@ def get_pending_feedback(limit: int = 5, offset: int = 0) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_evaluations(tab: str = "all", limit: int = EVALUATION_PAGE, offset: int = 0) -> dict:
 	"""One page of held interviews that wait for a decision, newest first. `tab`: all, waiting
 	(feedback due) or ready (whole panel in). `total` comes with the first page only."""
@@ -479,11 +490,11 @@ def get_evaluations(tab: str = "all", limit: int = EVALUATION_PAGE, offset: int 
 		fields=_INTERVIEW_FIELDS,
 		filters=filters,
 		order_by="scheduled_on desc, to_time desc, name desc",
-		limit_start=max(cint(offset), 0),
+		offset=max(cint(offset), 0),
 		# One more than the page, to know whether another page follows.
-		limit_page_length=size + 1,
+		limit=size + 1,
 	)
-	page = interviews[:size]
+	page = set_job_titles(interviews[:size])
 	total = None
 	if not cint(offset):
 		total = len(page)
@@ -536,6 +547,7 @@ def _ready_interviews(window: Period):
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_time_off() -> dict:
 	"""The user's leave balances, from HRMS. Empty when the user is not an active employee."""
 	check_read(LEAVE_APPLICATION)
@@ -571,7 +583,7 @@ def nudge_offer(name: str) -> None:
 	if not template:
 		frappe.throw(_("Set a Job Offer Reminder Template in Next Hire Settings first"))
 	offer = frappe.get_doc(JOB_OFFER, name)
-	if offer.docstatus != 1 or offer.status != JOB_OFFER_AWAITING:
+	if offer.docstatus != DOCSTATUS_SUBMITTED or offer.status != JOB_OFFER_AWAITING:
 		frappe.throw(_("Only an offer waiting for a reply can be nudged"))
 	if not offer.applicant_email:
 		frappe.throw(_("The offer has no candidate email"))
@@ -609,14 +621,13 @@ def remind_feedback(interview: str, interviewer: str) -> dict:
 	return {"email": sent if can_read else None}
 
 
-# Interview fields every interview row shows. The applicant name and job title come
-# from the linked documents.
+# Interview fields every interview row shows. The applicant name comes from the linked
+# document, the job title from `set_job_titles`.
 _INTERVIEW_FIELDS = [
 	"name",
 	"job_applicant",
 	"job_applicant.applicant_name as applicant_name",
 	"job_opening",
-	"job_opening.job_title as job_title",
 	"interview_type",
 	"scheduled_on",
 ]
@@ -651,7 +662,7 @@ def _held_interviews() -> list[frappe._dict]:
 		order_by="scheduled_on asc, to_time asc",
 		limit=MAX_REVIEW_INTERVIEWS,
 	)
-	return [row for row in interviews if interview_ended(row, now)]
+	return set_job_titles([row for row in interviews if interview_ended(row, now)])
 
 
 def _average_feedback_days() -> float | None:
@@ -697,6 +708,13 @@ def _my_open_tasks() -> list:
 	return [["allocated_to", "=", frappe.session.user], ["status", "=", TODO_OPEN]]
 
 
+def _count_overdue_tasks() -> int:
+	# Without "is set", Frappe compares an empty date as 0001-01-01, so undated ToDos count.
+	return count(
+		TODO, [*_my_open_tasks(), ["date", "is", "set"], ["date", "<", getdate(today())]], HIRING_TASK
+	)
+
+
 def _task_title(description: str | None) -> str:
 	text = " ".join(html.unescape(strip_html(description or "")).split())
 	return text if len(text) <= TASK_TITLE_LENGTH else text[: TASK_TITLE_LENGTH - 1] + "…"
@@ -732,10 +750,6 @@ def _check_hr_staff() -> None:
 
 def _count_hires(period: Period) -> int:
 	return count(EMPLOYEE, [["job_applicant", "is", "set"], period.date_filter("date_of_joining")])
-
-
-def _can_read(doctype: str) -> bool:
-	return bool(frappe.has_permission(doctype, "read"))
 
 
 def _metric(value, previous) -> dict:

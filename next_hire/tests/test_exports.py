@@ -82,6 +82,7 @@ class TestExports(IntegrationTestCase):
 		with (
 			patch.object(exports, "list_count", return_value={"count": 1000, "more": True}),
 			patch.object(exports.frappe, "enqueue") as enqueue,
+			patch.object(exports, "is_job_enqueued", return_value=True),
 		):
 			answer = self.export()
 			self.assertEqual(answer["status"], exports.RUNNING)
@@ -96,6 +97,9 @@ class TestExports(IntegrationTestCase):
 				kwargs["page"],
 				kwargs["file_format"],
 			)
+			# Ready only once the job commits, when the File can be read.
+			self.assertEqual(exports.get_export(answer["id"])["status"], exports.RUNNING)
+			frappe.db.after_commit.run()
 
 			ready = exports.get_export(answer["id"])
 			self.assertEqual(ready["status"], exports.READY)
@@ -277,6 +281,31 @@ class TestExports(IntegrationTestCase):
 				self.export()
 		key = exports._key("jobs", {"search": SEARCH, "sort": "title", "order": "asc"}, TITLE_FIELDS, "csv")
 		self.assertEqual(exports.get_export(key)["status"], exports.MISSING)
+
+	def test_a_running_export_without_its_job_starts_again(self):
+		with (
+			patch.object(exports, "list_count", return_value={"count": 1000, "more": True}),
+			patch.object(exports.frappe, "enqueue") as enqueue,
+		):
+			answer = self.export()
+			self.assertEqual(answer["status"], exports.RUNNING)
+			with patch.object(exports, "is_job_enqueued", return_value=True):
+				self.assertEqual(self.export()["status"], exports.RUNNING)
+			self.assertEqual(enqueue.call_count, 1)
+			# The worker was stopped: the cache still says running, but no job is queued.
+			self.assertEqual(self.export()["status"], exports.RUNNING)
+			self.assertEqual(enqueue.call_count, 2)
+
+	def test_a_running_export_whose_job_died_reads_as_failed(self):
+		with (
+			patch.object(exports, "list_count", return_value={"count": 1000, "more": True}),
+			patch.object(exports.frappe, "enqueue"),
+		):
+			answer = self.export()
+		with patch.object(exports, "is_job_enqueued", return_value=True) as enqueued:
+			self.assertEqual(exports.get_export(answer["id"])["status"], exports.RUNNING)
+		enqueued.assert_called_with(exports._cache_key(answer["id"]))
+		self.assertEqual(exports.get_export(answer["id"])["status"], exports.FAILED)
 
 	def test_export_needs_the_export_permission(self):
 		with patch("next_hire.utils.exportable_doctypes", return_value=["Job Opening"]):

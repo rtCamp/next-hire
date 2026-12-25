@@ -25,3 +25,4 @@ A paged list of the stock HRMS Staffing Plans: the positions a company plans to 
 - Search matches part of the plan name or department. `%` and `_` match themselves.
 - On save, each row gets the current employees and open jobs of its designation, as Desk does.
 - A submitted plan is read only. Submit, Delete and Cancel ask first.
+- A cancelled plan not yet replaced has Amend (`records.amend_record`): a draft copy named `<plan>-1` with the same rows.

@@ -12,8 +12,8 @@ Opensource recruitment / ATS built on top of **Frappe HRMS** and **ERPNext**. Ba
 
 ```
 next_hire/
-├── next_hire/              # Frappe app (Python), rtCamp frappe-skeleton layout
-│   ├── hooks.py            # app registration; paths point into the folders below
+├── next_hire/              # Frappe app (Python)
+│   ├── hooks.py            # app registration, paths point into the folders below
 │   ├── install.py          # after_install, custom fields, property setters, indexes
 │   ├── migrate.py          # after_migrate
 │   ├── permissions.py      # has_permission hooks

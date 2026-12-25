@@ -1,6 +1,7 @@
 """Jobs page endpoints. The Home jobs card uses `get_jobs` too.
 
-A job's state is the stock Job Opening status: Open or Closed.
+A job's state is the stock Job Opening status: Open or Closed, and with job approval on
+(job_approval.py) also Draft and Approved.
 """
 
 from collections import Counter, defaultdict
@@ -18,17 +19,21 @@ from next_hire.utils import (
 	COUNT,
 	MAX_LIST_ROWS,
 	NOT_CANCELLED,
+	STAGES_FIELD,
 	SUBMITTED,
 	active_statuses,
 	applicant_statuses,
 	as_list,
+	check_modified,
 	check_read,
 	count,
 	designations_of,
 	field_filters,
 	in_open_jobs,
+	job_approval,
 	like_pattern,
 	list_count,
+	merge_rows,
 	number_format,
 	opened_on,
 	page_size,
@@ -36,18 +41,17 @@ from next_hire.utils import (
 	plain_text,
 	posted_on,
 	renamed_job,
+	submitted_feedback,
+	table_rows,
 	user_info,
 )
 from next_hire.utils.constants import (
 	APPLICATION_FORM_FIELD,
 	DESIGNATION,
-	EMPLOYEE,
-	EMPLOYEE_ACTIVE,
 	HIRING_MANAGERS_FIELD,
 	INTERVIEW,
 	INTERVIEW_CANCELLED,
 	INTERVIEW_DETAIL,
-	INTERVIEW_FEEDBACK,
 	INTERVIEW_PIPELINE_TEMPLATE,
 	INTERVIEW_UNDECIDED,
 	JOB_APPLICANT,
@@ -57,30 +61,36 @@ from next_hire.utils.constants import (
 	JOB_OFFER_AWAITING,
 	JOB_OFFER_CANCELLED,
 	JOB_OPENING,
+	JOB_OPENING_APPROVED,
 	JOB_OPENING_CLOSED,
+	JOB_OPENING_DRAFT,
 	JOB_OPENING_OPEN,
 	JOB_OPENING_STAGE,
 	REQUIRED_SKILLS_FIELD,
 	USER,
+	VERSION,
 )
 from next_hire.utils.matching import designation_skills, job_skills
 from next_hire.utils.pipeline import STAGE_COLUMNS, job_stages, split_emails
-from next_hire.utils.settings import careers_job_url, closed_statuses, fresh_since, get_settings
+from next_hire.utils.referrals import careers_links
+from next_hire.utils.settings import closed_statuses, fresh_since, get_settings
 
-STATES = {
-	"open": [["status", "=", JOB_OPENING_OPEN]],
-	"closed": [["status", "=", JOB_OPENING_CLOSED]],
+STATE_STATUS = {
+	"open": JOB_OPENING_OPEN,
+	"closed": JOB_OPENING_CLOSED,
+	"draft": JOB_OPENING_DRAFT,
+	"approved": JOB_OPENING_APPROVED,
 }
-STATE_STATUS = {"open": JOB_OPENING_OPEN, "closed": JOB_OPENING_CLOSED}
+JOB_STATES = {status: state for state, status in STATE_STATUS.items()}
+# The states the bulk action sets.
+BULK_STATES = ("open", "closed")
+STATE_SAVEPOINT = "next_hire_set_state"
 UNDO_DATE_FIELDS = ("closes_on", "custom_nh_opened_on")
 SORTS = ("days_open", "newest", "title", "openings", "priority", "last_updated")
 ORDERS = {"asc": Order.asc, "desc": Order.desc}
 # Priority sorts by rank, not by name. A job without a priority ranks lowest.
 PRIORITY_RANK = {"Low": 1, "Medium": 2, "High": 3, "Urgent": 4}
 MAX_BULK_JOBS = 100
-# Job Opening fields the Filter menu leaves out. None: the menu filters every field,
-# as in Desk, next to the page's own status, search and department.
-SKIPPED_FILTER_FIELDS = ()
 DateDiff = CustomFunction("DATEDIFF", ["end", "start"])
 Greatest = CustomFunction("GREATEST", ["first", "second"])
 
@@ -113,6 +123,7 @@ JOB_FIELDS = [
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_summary() -> dict:
 	"""Jobs per state for the tabs, and the openings of open jobs. It reads Job Opening
 	only, so it is fast. The candidate numbers of the subtitle are in `get_candidate_totals`."""
@@ -122,14 +133,18 @@ def get_summary() -> dict:
 		tabs["all"] += row.count
 		tabs[_state(row)] += row.count
 
-	vacancies = frappe.get_list(JOB_OPENING, fields=["vacancies"], filters=STATES["open"], order_by=None)
+	vacancies = frappe.get_list(
+		JOB_OPENING, fields=["vacancies"], filters=[["status", "=", JOB_OPENING_OPEN]], order_by=None
+	)
 	return {
-		"tabs": {state: tabs.get(state, 0) for state in ("all", *STATES)},
+		"tabs": {state: tabs.get(state, 0) for state in ("all", *STATE_STATUS)},
 		"openings": sum(cint(job.vacancies) for job in vacancies),
+		"approval": job_approval.enabled(),
 	}
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_candidate_totals() -> dict:
 	"""Filled and active candidates of all open jobs, for the page subtitle.
 
@@ -156,6 +171,7 @@ def get_candidate_totals() -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_jobs(
 	state: str | None = None,
 	search: str | None = None,
@@ -211,10 +227,11 @@ def job_page(
 	page = paged(page, limit)
 	for job in page["rows"]:
 		job.days_open = _days_open(job, current)
-	return {**page, "rows": _rows(page["rows"], current)}
+	return {**page, "rows": _rows(page["rows"])}
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_jobs_count(
 	state: str | None = None,
 	search: str | None = None,
@@ -234,33 +251,52 @@ def set_state(names: str | list, state: str, restore: str | dict | None = None) 
 
 	Each job is saved as a document, so its write permission, validation and hooks
 	apply. A job that fails is reported and the others are still saved. `dates` holds
-	the dates of each closed job; Undo sends them back as `restore` to reopen it as it was.
+	the dates of each closed job, and the status and dates each opened or reopened job had;
+	Undo sends them back as `restore` to put the job as it was.
 	"""
 	restore = (frappe.parse_json(restore) if isinstance(restore, str) else restore) or {}
-	if state not in STATE_STATUS:
+	if state not in BULK_STATES:
 		frappe.throw(_("Unknown job state: {0}").format(state))
 	names = frappe.parse_json(names) if isinstance(names, str) else names
 	names = list(dict.fromkeys(names or []))
 	if len(names) > MAX_BULK_JOBS:
 		frappe.throw(_("Change at most {0} jobs at a time").format(MAX_BULK_JOBS))
 
-	status, changed, failed, dates = STATE_STATUS[state], [], [], {}
+	approval = job_approval.enabled()
+	changed, failed, dates = [], [], {}
+	commit_callbacks = (frappe.db.before_commit, frappe.db.after_commit)
 	for name in names:
+		frappe.db.savepoint(STATE_SAVEPOINT)
+		queued = [len(callbacks) for callbacks in commit_callbacks]
 		try:
 			doc = frappe.get_doc(JOB_OPENING, name)
+			status = STATE_STATUS[state]
+			kept = restore.get(name) if isinstance(restore.get(name), dict) else None
+			if approval and status == JOB_OPENING_OPEN and doc.status == JOB_OPENING_CLOSED:
+				# With job approval a reopened job waits for approval again.
+				status = JOB_OPENING_DRAFT
 			# A job already in the state is not counted, so Undo leaves it as it was.
 			if doc.status == status:
 				continue
 			before = {field: str(doc.get(field)) if doc.get(field) else None for field in UNDO_DATE_FIELDS}
+			old, closed_on = doc.status, str(doc.closed_on) if doc.closed_on else None
+			if status == JOB_OPENING_CLOSED and kept and kept.get("status"):
+				if kept["status"] in job_approval.WAITING:
+					status = kept["status"]
+				doc.custom_nh_opened_on = kept.get("custom_nh_opened_on")
+				doc.closed_on = kept.get("closed_on")
 			doc.status = status
-			if status == JOB_OPENING_OPEN and isinstance(kept := restore.get(name), dict):
+			if status == JOB_OPENING_OPEN and kept:
 				doc.closes_on = kept.get("closes_on")
 				doc.flags.opened_on = kept.get("custom_nh_opened_on")
 			doc.save()
 			changed.append(name)
-			if status == JOB_OPENING_CLOSED:
-				dates[name] = before
+			dates[name] = {**before, "status": old, "closed_on": closed_on}
 		except Exception as error:
+			frappe.db.rollback(save_point=STATE_SAVEPOINT)
+			# A savepoint rollback keeps the commit callbacks, so drop the ones this job added.
+			for callbacks, count in zip(commit_callbacks, queued, strict=True):
+				callbacks.truncate(count)
 			frappe.clear_last_message()
 			failed.append({"name": name, "error": str(error) or type(error).__name__})
 	return {"changed": changed, "failed": failed, "dates": dates}
@@ -285,10 +321,12 @@ DETAIL_FIELDS = [
 	"custom_nh_assignment_instructions",
 	"custom_nh_assignment_link",
 	"custom_nh_assignment_days",
+	"owner",
 ]
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_job(name: str) -> dict:
 	"""One job for the Job page: its fields and the numbers of its summary strip.
 
@@ -304,6 +342,7 @@ def get_job(name: str) -> dict:
 
 	current = getdate(today())
 	job.days_open = _days_open(job, current)
+	careers = careers_links(job.name, job.route)
 	return {
 		**{
 			field: job[field]
@@ -318,7 +357,7 @@ def get_job(name: str) -> dict:
 		"hiring_managers": list(hiring_managers([name]).get(name, [])),
 		"required_skills": job_skills(name),
 		"posted_on": posted_on(job),
-		"opened_on": opened_on(job),
+		"opened_on": opened_on(job) if job.status == JOB_OPENING_OPEN or job.custom_nh_opened_on else None,
 		"days_open": job.days_open,
 		"vacancies": cint(job.vacancies),
 		"salary_format": number_format(job.currency),
@@ -341,24 +380,39 @@ def get_job(name: str) -> dict:
 			order_by="idx asc",
 		),
 		"summary": _job_summary(name, current),
-		"careers": _careers(job),
+		"careers": careers if careers["url"] else None,
+		"can_write": bool(frappe.has_permission(JOB_OPENING, "write", doc=name)),
+		# None while job approval is off.
+		"approval": job_approval.approval_info(job),
 	}
 
 
-def _careers(job: frappe._dict) -> dict | None:
-	"""The job's post on the careers site of Next Hire Settings, and what a referral link
-	needs: the query parameter and the user's own Employee, the default referrer. None
-	when no careers site is set."""
-	url = careers_job_url(job.name, job.route)
-	if not url:
-		return None
-	return {
-		"url": url,
-		"referral_parameter": get_settings().referral_parameter or None,
-		"employee": frappe.db.get_value(
-			EMPLOYEE, {"user_id": frappe.session.user, "status": EMPLOYEE_ACTIVE}, "name"
-		),
-	}
+@frappe.whitelist(methods=["POST"])
+def decide_job(name: str, decision: str, note: str | None = None) -> dict:
+	"""Approve, send back or reject a Draft job (job approval). Send back and reject need a
+	note. The job is saved as a document, so its write permission applies."""
+	doc = frappe.get_doc(JOB_OPENING, renamed_job(name))
+	doc.check_permission("write")
+	job_approval.decide(doc, decision, note)
+	return {"status": doc.status}
+
+
+@frappe.whitelist(methods=["POST"])
+def confirm_job_needed(name: str) -> dict:
+	"""Confirm that an open job is still needed, after the still-needed reminder."""
+	doc = frappe.get_doc(JOB_OPENING, renamed_job(name))
+	doc.check_permission("write")
+	job_approval.confirm_still_needed(doc)
+	return {"status": doc.status}
+
+
+@frappe.whitelist(methods=["POST"])
+def ask_job_approval(name: str) -> dict:
+	"""Send a job that was sent back for approval again."""
+	doc = frappe.get_doc(JOB_OPENING, renamed_job(name))
+	doc.check_permission("write")
+	job_approval.ask_again(doc)
+	return {"status": doc.status}
 
 
 # The fields the job form shows, in its order. `custom_nh_stages` is the Stages tab.
@@ -386,7 +440,7 @@ FORM_FIELDS = (
 	"description",
 	"custom_nh_benefits",
 	"custom_nh_pipeline_template",
-	"custom_nh_stages",
+	STAGES_FIELD,
 	"custom_nh_reminder_email_template",
 	"custom_nh_application_form",
 	"custom_nh_assignment_required",
@@ -396,8 +450,9 @@ FORM_FIELDS = (
 )
 HTML_FIELDS = ("description", "custom_nh_benefits", "custom_nh_assignment_instructions")
 PLAIN_TEXT_TYPES = ("Data", "Small Text", "Text", "Long Text")
-STAGES_FIELD = "custom_nh_stages"
 APPLICATION_FORM = "custom_nh_application_form"
+# Question cells kept as typed: "< 1 year" is an option and "(?<year>...)" a pattern, not tags.
+RAW_COLUMNS = ("options", "pattern")
 QUESTION_FIELDS = (
 	"label",
 	"fieldtype",
@@ -417,8 +472,9 @@ TABLES = {
 	HIRING_MANAGERS_FIELD: ("user",),
 	REQUIRED_SKILLS_FIELD: ("skill",),
 }
-# Field types the form can draw for a required field a site adds (for example a required excerpt).
-EXTRA_FIELD_TYPES = (
+# Field types the form can draw for a required field a site adds (for example a required
+# excerpt), and the Job Applicant field types an application answer can be saved to.
+INPUT_FIELD_TYPES = (
 	"Data",
 	"Small Text",
 	"Text",
@@ -453,33 +509,24 @@ def get_job_form(name: str | None = None, copy_from: str | None = None) -> dict:
 	"""Values and field settings of the job form, for `name`, a copy of `copy_from`, or a new job.
 	`extra` lists required fields a site adds. `missing_tables` lists required tables the form
 	cannot fill."""
-	if name:
-		name = renamed_job(name)
-		frappe.has_permission(JOB_OPENING, "write", doc=name, throw=True)
-		doc = source = frappe.get_doc(JOB_OPENING, name)
-	else:
-		frappe.has_permission(JOB_OPENING, "create", throw=True)
-		doc = source = frappe.new_doc(JOB_OPENING)
-		doc.company = frappe.defaults.get_user_default("Company")
-		if copy_from:
-			frappe.has_permission(JOB_OPENING, "read", doc=copy_from, throw=True)
-			source = frappe.get_doc(JOB_OPENING, copy_from)
-			doc.company = source.company
+	name = renamed_job(name) if name else None
+	doc, source = _form_source(name, copy_from)
 	meta = frappe.get_meta(JOB_OPENING)
 
 	fields = {}
 	for fieldname in FORM_FIELDS:
 		df = meta.get_field(fieldname)
-		if df and not df.hidden:
+		if df and not df.hidden and doc.has_permlevel_access_to(fieldname, df):
 			fields[fieldname] = _field(doc, df)
 	extra = [
 		{**_field(doc, df), "fieldname": df.fieldname, "fieldtype": df.fieldtype, "doctype": df.options}
 		for df in meta.fields
 		if df.reqd
 		and not df.hidden
-		and df.fieldtype in EXTRA_FIELD_TYPES
+		and df.fieldtype in INPUT_FIELD_TYPES
 		and df.fieldname not in FORM_FIELDS
 		and df.fieldname not in SKIPPED_FIELDS
+		and doc.has_permlevel_access_to(df.fieldname, df)
 	]
 	missing_tables = [
 		_(df.label)
@@ -490,11 +537,50 @@ def get_job_form(name: str | None = None, copy_from: str | None = None) -> dict:
 		and not source.get(df.fieldname)
 	]
 
+	approval = job_approval.enabled()
+	if approval and "status" in fields:
+		# The approval actions on the Job page change the status, not the form.
+		fields["status"]["read_only"] = True
+	return {
+		"values": _form_values(source, fields, extra, name, copy_from, approval),
+		"fields": fields,
+		"extra": extra,
+		"missing_tables": missing_tables,
+		"applicant_fields": _applicant_fields() if APPLICATION_FORM in fields else [],
+		"company": doc.company,
+		"modified": str(doc.modified) if name else None,
+		"hiring_managers": user_info(row.user for row in source.get(HIRING_MANAGERS_FIELD) or []),
+		"job_approval": approval,
+	}
+
+
+def _form_source(name: str | None, copy_from: str | None) -> tuple:
+	"""The job the form edits, or a new one, and the job its values come from: the same
+	job, or `copy_from` for a copy."""
+	if name:
+		frappe.has_permission(JOB_OPENING, "write", doc=name, throw=True)
+		doc = source = frappe.get_doc(JOB_OPENING, name)
+	else:
+		frappe.has_permission(JOB_OPENING, "create", throw=True)
+		doc = source = frappe.new_doc(JOB_OPENING)
+		doc.company = frappe.defaults.get_user_default("Company")
+		if copy_from:
+			frappe.has_permission(JOB_OPENING, "read", doc=copy_from, throw=True)
+			source = frappe.get_doc(JOB_OPENING, copy_from)
+			doc.company = source.company
+	source.apply_fieldlevel_read_permissions()
+	return doc, source
+
+
+def _form_values(
+	source, fields: dict, extra: list[dict], name: str | None, copy_from: str | None, approval: bool
+) -> dict:
 	values = {fieldname: source.get(fieldname) for fieldname in fields if fieldname not in TABLES}
 	values.update({row["fieldname"]: source.get(row["fieldname"]) for row in extra})
 	if not name and "status" in values:
-		# A new job starts open, even a copy of a closed one. HR can pick Closed.
-		values["status"] = JOB_OPENING_OPEN
+		# A new job starts open, even a copy of a closed one. HR can pick Closed. With job
+		# approval it starts as Draft.
+		values["status"] = JOB_OPENING_DRAFT if approval else JOB_OPENING_OPEN
 	if copy_from and not name:
 		# Two openings of a company cannot share a title, so a copy starts without one.
 		values["job_title"] = ""
@@ -506,7 +592,10 @@ def get_job_form(name: str | None = None, copy_from: str | None = None) -> dict:
 			values[fieldname] = sanitize_html(values[fieldname] or "")
 	for table, columns in TABLES.items():
 		if table in fields:
-			values[table] = [{column: row.get(column) for column in columns} for row in source.get(table)]
+			values[table] = [
+				{**{column: row.get(column) for column in columns}, **({"name": row.name} if name else {})}
+				for row in source.get(table) or []
+			]
 	if not name and not copy_from and STAGES_FIELD in fields and not values[STAGES_FIELD]:
 		# A blank job starts from the default pipeline template, as it would on save.
 		default = get_settings().default_pipeline_template
@@ -514,20 +603,11 @@ def get_job_form(name: str | None = None, copy_from: str | None = None) -> dict:
 			values[STAGES_FIELD] = _template_rows(default)
 			if "custom_nh_pipeline_template" in fields:
 				values["custom_nh_pipeline_template"] = default
-	return {
-		"values": values,
-		"fields": fields,
-		"extra": extra,
-		"missing_tables": missing_tables,
-		"applicant_fields": _applicant_fields() if APPLICATION_FORM in fields else [],
-		"company": doc.company,
-		"hiring_managers": user_info(row.user for row in source.get(HIRING_MANAGERS_FIELD) or []),
-		# The Hiring Manager picker lists only users with this role; None lists everyone.
-		"hiring_manager_role": get_settings().hiring_manager_role or None,
-	}
+	return values
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_designation_skills(designation: str) -> list[str]:
 	"""A designation's skills, which fill the job form's required skills when the
 	designation is picked."""
@@ -536,6 +616,7 @@ def get_designation_skills(designation: str) -> list[str]:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_pipeline_template(name: str) -> list[dict]:
 	"""The stage rows of a pipeline template, for the job form's Stages tab."""
 	frappe.has_permission(INTERVIEW_PIPELINE_TEMPLATE, "read", doc=name, throw=True)
@@ -551,13 +632,14 @@ def _template_rows(name: str) -> list[dict]:
 
 
 @frappe.whitelist(methods=["POST"])
-def update_job(name: str, values: str | dict) -> str:
+def update_job(name: str, values: str | dict, modified: str | None = None) -> str:
 	"""Save the job form and return the job's name. The job is saved as a document, so
 	write permission, permission levels, validation and the hooks of other apps apply.
 	The name comes back because a hook may rename the job (see `_current_name`)."""
 	name = renamed_job(name)
 	frappe.has_permission(JOB_OPENING, "write", doc=name, throw=True)
 	doc = frappe.get_doc(JOB_OPENING, name)
+	check_modified(doc, modified)
 	_set_values(doc, frappe.parse_json(values))
 	doc.save()
 	return _current_name(doc)
@@ -576,6 +658,7 @@ def _current_name(doc) -> str:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_job_stages(name: str) -> dict:
 	"""The job's stages with their active and overdue candidates. Empty for a user who cannot read
 	permission level 1."""
@@ -606,6 +689,138 @@ def get_job_stages(name: str) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_job_timeline(name: str) -> dict:
+	"""The Job page's Timeline: the job's latest approval round as steps, and who acts next
+	(`job_approval.timeline`)."""
+	name = renamed_job(name)
+	frappe.has_permission(JOB_OPENING, "write", doc=name, throw=True)
+	return job_approval.timeline(frappe.get_doc(JOB_OPENING, name))
+
+
+ACTIVITY_KINDS = ("approval", "change")
+MAX_ACTIVITY = 100
+QUIET_FIELDS = {"modified", "custom_nh_opened_on", "closed_on", "planned_vacancies", "route", "status"}
+LONG_TEXT_TYPES = {
+	"Text Editor",
+	"Text",
+	"Small Text",
+	"Long Text",
+	"HTML Editor",
+	"Markdown Editor",
+	"Code",
+	"JSON",
+}
+
+
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
+def get_job_activity(name: str, kind: str | None = None, limit: int = 50) -> dict:
+	"""What happened to the job, newest first: its creation, its approval events (the audit
+	trail, `job_approval.history`) and its saved edits with each field from what to what
+	(Version rows). `kind` keeps only "approval" or "change" items. A field the user may not
+	read is left out; a status change shows as an approval event. Edits come from Track
+	Changes, which Next Hire turns on for Job Opening; with it off (Customize Form) only the
+	approval events and the creation show, and `tracks_changes` is False."""
+	name = renamed_job(name)
+	# Approval notes are for people who can change the job.
+	frappe.has_permission(JOB_OPENING, "write", doc=name, throw=True)
+	if kind and kind not in ACTIVITY_KINDS:
+		frappe.throw(_("Unknown activity kind: {0}").format(kind))
+	limit = page_size(limit, MAX_ACTIVITY)
+	doc = frappe.get_doc(JOB_OPENING, name)
+	items = []
+	if kind in (None, "approval"):
+		items += [
+			{
+				"kind": "approval",
+				"on": entry["at"],
+				"by": entry["by"],
+				"event": entry["event"],
+				"title": entry["title"],
+				"note": entry["note"],
+			}
+			for entry in job_approval.history(doc)[:limit]
+		]
+	tracks_changes = bool(doc.meta.track_changes)
+	if kind in (None, "change"):
+		if tracks_changes:
+			items += _changes(doc, limit)
+		items.append({"kind": "created", "on": str(doc.creation), "by": doc.owner})
+	items.sort(key=lambda item: item["on"], reverse=True)
+	items = items[:limit]
+	return {
+		"items": items,
+		"people": user_info(item["by"] for item in items),
+		"tracks_changes": tracks_changes,
+	}
+
+
+def _replaced_alike(data: dict, fieldname: str) -> bool:
+	"""Rows of a form table removed and added again with the same values: no change. Saves
+	before the form kept unchanged rows replaced them all."""
+	if fieldname not in TABLES or any(row[0] == fieldname for row in data.get("row_changed") or []):
+		return False
+	removed, added = (
+		sorted(
+			(row[1] for row in data.get(key) or [] if row[0] == fieldname),
+			key=lambda row: row.get("idx") or 0,
+		)
+		for key in ("removed", "added")
+	)
+	return _cells(removed, TABLES[fieldname]) == _cells(added, TABLES[fieldname])
+
+
+def _changes(doc, limit: int) -> list[dict]:
+	"""The job's saved edits, from its Version rows: each field the user may read, from what to
+	what, and each table (stages, skills, questions) whose rows changed."""
+	meta = doc.meta
+	items = []
+	for save in frappe.get_all(
+		VERSION,
+		filters={"ref_doctype": JOB_OPENING, "docname": doc.name},
+		fields=["data", "owner", "creation"],
+		order_by="creation desc",
+		limit=limit,
+	):
+		data = frappe.parse_json(save.data) or {}
+		fields = []
+		for fieldname, old, new in data.get("changed") or []:
+			df = meta.get_field(fieldname)
+			if fieldname in QUIET_FIELDS or not df or not doc.has_permlevel_access_to(fieldname, df, "read"):
+				continue
+			if df.fieldtype in LONG_TEXT_TYPES:
+				fields.append({"label": _(df.label), "from": None, "to": None})
+				continue
+			fields.append(
+				{
+					"label": _(df.label),
+					"from": _version_value(old, df, doc),
+					"to": _version_value(new, df, doc),
+				}
+			)
+		tables = {row[0] for key in ("added", "removed", "row_changed") for row in data.get(key) or [] if row}
+		for fieldname in sorted(tables):
+			df = meta.get_field(fieldname)
+			if _replaced_alike(data, fieldname):
+				continue
+			if df and doc.has_permlevel_access_to(fieldname, df, "read"):
+				fields.append({"label": _(df.label), "from": None, "to": None})
+		if fields:
+			items.append({"kind": "change", "on": str(save.creation), "by": save.owner, "fields": fields})
+	return items
+
+
+def _version_value(value, df, doc) -> str | None:
+	"""A value of a Version row as shown. Frappe stores most values already formatted
+	("₹ 1,50,000"); formatting such a string again reads it as 0."""
+	if value in (None, ""):
+		return None
+	return value if isinstance(value, str) else frappe.format_value(value, df, doc)
+
+
+@frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_job_team(name: str) -> list[dict]:
 	"""The hiring managers, then the stage teams, each person once, with role, rounds and pending
 	feedback. Empty for a user who cannot read permission level 1."""
@@ -691,14 +906,7 @@ def _pending_feedback(job: str) -> Counter:
 		fields=["parent", "interviewer"],
 		filters={"parent": ["in", interviews], "parenttype": INTERVIEW},
 	)
-	given = {
-		(row.interview, row.interviewer)
-		for row in frappe.get_all(
-			INTERVIEW_FEEDBACK,
-			fields=["interview", "interviewer"],
-			filters={"interview": ["in", interviews], "docstatus": 1},
-		)
-	}
+	given = submitted_feedback(interviews)
 	return Counter(row.interviewer for row in panel if (row.parent, row.interviewer) not in given)
 
 
@@ -810,23 +1018,42 @@ def _set_values(doc, values: dict) -> None:
 	allowed = set(FORM_FIELDS) | {
 		df.fieldname
 		for df in meta.fields
-		if df.reqd and df.fieldtype in EXTRA_FIELD_TYPES and df.fieldname not in SKIPPED_FIELDS
+		if df.reqd and df.fieldtype in INPUT_FIELD_TYPES and df.fieldname not in SKIPPED_FIELDS
 	}
+	approval = job_approval.enabled()
 	for fieldname, value in values.items():
 		df = meta.get_field(fieldname)
 		if fieldname not in allowed or not df or df.read_only or df.hidden:
+			continue
+		if fieldname == "status" and approval:
+			# With job approval the status changes through the approval actions only.
+			continue
+		if value in (None, "") and doc.get(fieldname) in (None, ""):
+			# None to "" would read as an edit in the job's Activity.
 			continue
 		if fieldname in TABLES:
 			columns = TABLES[fieldname]
 			# A row without its first column (the stage, the user, the skill) is an empty
 			# row. An application question without its name is refused on save instead.
-			rows = [row for row in (value or []) if fieldname == APPLICATION_FORM or row.get(columns[0])]
+			rows = [row for row in table_rows(value) if fieldname == APPLICATION_FORM or row.get(columns[0])]
 			if fieldname == STAGES_FIELD:
 				for row in rows:
 					_time_limit(row.get("time_limit"), row.get("stage"))
-			doc.set(fieldname, [{column: plain_text(row.get(column)) for column in columns} for row in rows])
+			rows = [
+				{
+					**row,
+					**{
+						column: plain_text(row.get(column)) for column in columns if column not in RAW_COLUMNS
+					},
+				}
+				for row in rows
+			]
+			if _cells(rows, columns) != _cells(doc.get(fieldname), columns):
+				merge_rows(doc, fieldname, rows, columns)
 		elif fieldname in HTML_FIELDS and value:
-			doc.set(fieldname, _normal_spaces(value))
+			# The form loads it sanitized (`get_job_form`): that is no change either.
+			if value not in (doc.get(fieldname), sanitize_html(doc.get(fieldname) or "")):
+				doc.set(fieldname, _normal_spaces(value))
 		elif df.fieldtype in PLAIN_TEXT_TYPES:
 			doc.set(fieldname, plain_text(value))
 		else:
@@ -837,25 +1064,15 @@ def _set_values(doc, values: dict) -> None:
 			doc.set(fieldname, value)
 
 
+def _cells(rows: list, columns: tuple) -> list[dict]:
+	"""Table rows to compare. Empty, None and 0 mean the same (a stage without a time limit)."""
+	return [{column: row.get(column) or None for column in columns} for row in rows]
+
+
 def _normal_spaces(html: str) -> str:
 	"""Non-breaking spaces as normal spaces. Text copied from Desk's editor arrives with
 	one between every two words; a line cannot break there, so the job post overflows."""
 	return html.replace("&nbsp;", " ").replace("\u00a0", " ")
-
-
-# Field types of Job Applicant that an application answer can be saved to.
-ANSWER_FIELD_TYPES = (
-	"Data",
-	"Small Text",
-	"Text",
-	"Long Text",
-	"Select",
-	"Link",
-	"Check",
-	"Int",
-	"Float",
-	"Date",
-)
 
 
 def _applicant_fields() -> list[dict]:
@@ -863,7 +1080,7 @@ def _applicant_fields() -> list[dict]:
 	return [
 		{"fieldname": df.fieldname, "label": _(df.label)}
 		for df in frappe.get_meta(JOB_APPLICANT).fields
-		if df.fieldtype in ANSWER_FIELD_TYPES and not df.hidden and not df.read_only and df.label
+		if df.fieldtype in INPUT_FIELD_TYPES and not df.hidden and not df.read_only and df.label
 	]
 
 
@@ -881,7 +1098,7 @@ def _job_summary(name: str, current) -> dict:
 		counts = applicant_statuses([name]).get(name, Counter())
 		summary["active"] = _active(counts)
 		summary["filled"] = counts.get(JOB_APPLICANT_HIRED, 0)
-		summary["new"] = _new_applicants([name], current).get(name, 0)
+		summary["new"] = _new_applicants([name]).get(name, 0)
 	if frappe.has_permission(INTERVIEW, "read"):
 		undecided = [
 			["job_opening", "=", name],
@@ -907,11 +1124,11 @@ def _job_summary(name: str, current) -> dict:
 	return summary
 
 
-def _rows(jobs: list[frappe._dict], current) -> list[dict]:
+def _rows(jobs: list[frappe._dict]) -> list[dict]:
 	names = [job.name for job in jobs]
 	can_read_applicants = frappe.has_permission(JOB_APPLICANT, "read")
 	statuses = applicant_statuses(names) if can_read_applicants else {}
-	new = _new_applicants(names, current) if can_read_applicants else {}
+	new = _new_applicants(names) if can_read_applicants else {}
 	last = _last_applications(names) if can_read_applicants else {}
 	interviewed = _interviewed(names) if frappe.has_permission(INTERVIEW, "read") else None
 	offered = _offered(names) if frappe.has_permission(JOB_OFFER, "read") else None
@@ -923,6 +1140,17 @@ def _rows(jobs: list[frappe._dict], current) -> list[dict]:
 	for job in jobs:
 		counts = statuses.get(job.name, Counter())
 		activity = max(filter(None, [job.modified, last.get(job.name)]))
+		applicants = (
+			{
+				"applied": sum(counts.values()),
+				"active": _active(counts),
+				"filled": counts.get(JOB_APPLICANT_HIRED, 0),
+				"status_counts": {status: n for status, n in counts.items() if status not in closed},
+				"new": new.get(job.name, 0),
+			}
+			if can_read_applicants
+			else dict.fromkeys(("applied", "active", "filled", "status_counts", "new"))
+		)
 		rows.append(
 			{
 				"name": job.name,
@@ -935,13 +1163,7 @@ def _rows(jobs: list[frappe._dict], current) -> list[dict]:
 				"vacancies": cint(job.vacancies),
 				"days_open": job.days_open,
 				"last_activity": activity,
-				"applied": sum(counts.values()) if can_read_applicants else None,
-				"active": _active(counts) if can_read_applicants else None,
-				"filled": counts.get(JOB_APPLICANT_HIRED, 0) if can_read_applicants else None,
-				"status_counts": {status: n for status, n in counts.items() if status not in closed}
-				if can_read_applicants
-				else None,
-				"new": new.get(job.name, 0) if can_read_applicants else None,
+				**applicants,
 				"interviewed": len(interviewed.get(job.name, ())) if interviewed is not None else None,
 				"offered": offered.get(job.name, 0) if offered is not None else None,
 				"priority": job.custom_nh_priority or None,
@@ -1037,9 +1259,9 @@ def _filters(
 	conditions: str | list | None = None,
 	designation: str | list | None = None,
 ) -> list:
-	if state and state not in STATES:
+	if state and state not in STATE_STATUS:
 		frappe.throw(_("Unknown job state: {0}").format(state))
-	filters = list(STATES[state]) if state else []
+	filters = [["status", "=", STATE_STATUS[state]]] if state else []
 	if search and search.strip():
 		filters.append(["job_title", "like", like_pattern(search.strip())])
 	if departments := as_list(department):
@@ -1047,7 +1269,7 @@ def _filters(
 	if designations := as_list(designation):
 		filters.append(["designation", "in", designations])
 	rows = frappe.parse_json(conditions) if isinstance(conditions, str) else conditions
-	return filters + field_filters(JOB_OPENING, rows, SKIPPED_FILTER_FIELDS)
+	return filters + field_filters(JOB_OPENING, rows)
 
 
 def _page(filters: list, sort: str, order, current, limit: int, offset: int) -> list[frappe._dict]:
@@ -1067,6 +1289,7 @@ def _page(filters: list, sort: str, order, current, limit: int, offset: int) -> 
 		# Open jobs always come first. Closed jobs follow, by the days they were open.
 		end = (
 			Case()
+			.when(job.status.isin(job_approval.WAITING) | job.custom_nh_opened_on.isnull(), fn.Date(opened))
 			.when(job.status == JOB_OPENING_CLOSED, fn.Date(fn.Coalesce(job.closed_on, job.modified)))
 			.else_(str(current))
 		)
@@ -1098,16 +1321,16 @@ def _page(filters: list, sort: str, order, current, limit: int, offset: int) -> 
 
 
 def _state(job: frappe._dict) -> str:
-	return "closed" if job.status == JOB_OPENING_CLOSED else "open"
-
-
-def _person(user: str | None) -> dict | None:
-	return user_info([user]).get(user) if user else None
+	return JOB_STATES.get(job.status, "open")
 
 
 def _days_open(job: frappe._dict, current) -> int:
 	"""Days from when the job last opened (`opened_on`) to today, or to the closed date
-	for a closed job."""
+	for a closed job. A job that never opened (Draft, Approved, or Closed without Opened On): 0."""
+	if job.status in job_approval.WAITING or (
+		job.status == JOB_OPENING_CLOSED and not job.get("custom_nh_opened_on")
+	):
+		return 0
 	posted = getdate(opened_on(job))
 	end = current
 	if job.status == JOB_OPENING_CLOSED:
@@ -1120,7 +1343,7 @@ def _active(counts: Counter) -> int:
 	return sum(n for status, n in counts.items() if status not in closed)
 
 
-def _new_applicants(job_names: list[str], current=None) -> dict[str, int]:
+def _new_applicants(job_names: list[str]) -> dict[str, int]:
 	"""New applicants per job: those who applied within the New window of Next Hire Settings."""
 	since = fresh_since()
 	if not job_names or not since:
@@ -1199,6 +1422,7 @@ def _departments() -> list[str]:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 @frappe.validate_and_sanitize_search_inputs
 def search_job_stages(doctype, txt, searchfield, start, page_len, filters):
 	"""The stages of one job, in its order, for the Stage field on Job Applicant in Desk."""

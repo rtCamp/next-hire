@@ -8,6 +8,8 @@ from frappe.utils import now_datetime
 
 from next_hire.api import candidate
 from next_hire.tasks import reminders
+from next_hire.tests import utils as test_utils
+from next_hire.tests.utils import make_user
 from next_hire.utils import feedback, feedback_reminders
 from next_hire.utils.constants import (
 	APP_ROUTE,
@@ -18,6 +20,8 @@ from next_hire.utils.constants import (
 	INTERVIEW_FEEDBACK,
 	INTERVIEW_PENDING,
 	JOB_APPLICANT,
+	JOB_OPENING,
+	JOB_OPENING_STAGE,
 	USER,
 )
 
@@ -28,15 +32,6 @@ OWNER = "nh-feedback-owner@example.com"
 ALICE = "nh-feedback-alice@example.com"
 BOB = "nh-feedback-bob@example.com"
 CAROL = "nh-feedback-carol@example.com"
-
-
-def make_user(email: str, enabled: int = 1) -> str:
-	if not frappe.db.exists(USER, email):
-		frappe.get_doc(
-			{"doctype": USER, "email": email, "first_name": email.split("@")[0], "send_welcome_email": 0}
-		).insert(ignore_permissions=True)
-	frappe.db.set_value(USER, email, "enabled", enabled)
-	return email
 
 
 def stamp(doc, created: datetime | None = None):
@@ -125,9 +120,10 @@ class TestFeedbackReminders(IntegrationTestCase):
 		for email in (ALICE, BOB):
 			make_user(email)
 		make_user(CAROL, enabled=0)
+		frappe.db.set_single_value(HR_SETTINGS, "feedback_reminder_notification_template", TEMPLATE)
 
 	def due(self) -> dict[str, list[str]]:
-		return feedback.due_reminders(NOW, TEMPLATE)
+		return feedback.due_reminders(NOW)
 
 	def test_reminds_the_panel_of_an_interview_that_ended_over_an_hour_ago(self):
 		interview = make_interview(NOW.date(), "13:30:00", [ALICE, BOB])
@@ -162,6 +158,11 @@ class TestFeedbackReminders(IntegrationTestCase):
 		self.assertEqual(self.due()[interview], [BOB])
 		remind_log(interview, BOB)
 		self.assertNotIn(interview, self.due())
+
+	def test_a_reminder_to_a_longer_address_does_not_count(self):
+		interview = make_interview(NOW.date(), "10:00:00", [ALICE])
+		remind_log(interview, f"x{ALICE}")
+		self.assertEqual(self.due()[interview], [ALICE])
 
 	def test_a_failed_send_leaves_no_record_and_does_not_stop_the_others(self):
 		broken = make_interview(NOW.date(), "10:00:00", [ALICE])
@@ -203,6 +204,60 @@ class TestFeedbackReminders(IntegrationTestCase):
 			reminders.send_feedback_reminders()
 		sent = {call.args[4]: call.args[1] for call in send.call_args_list}
 		self.assertEqual(sent[interview], [ALICE])
+
+
+class TestOverdueReminders(IntegrationTestCase):
+	def overdue(self, job: str) -> str:
+		applicant = test_utils.make_applicant(job).name
+		frappe.db.set_value(
+			JOB_APPLICANT,
+			applicant,
+			{"custom_nh_stage": test_utils.TEST_STAGES[0], "custom_nh_stage_since": NOW - timedelta(days=5)},
+		)
+		return applicant
+
+	def test_a_failed_send_is_tried_again_and_a_sent_one_is_not(self):
+		job = test_utils.make_job()
+		frappe.db.set_value(JOB_OPENING, job, "custom_nh_reminder_email_template", TEMPLATE)
+		frappe.db.set_value(
+			JOB_OPENING_STAGE,
+			{"parent": job, "stage": test_utils.TEST_STAGES[0]},
+			{"time_limit": 2, "team": ALICE},
+		)
+		broken, working = self.overdue(job), self.overdue(job)
+
+		def send(template, emails, context, doctype, name, check_permission=True):
+			# What send_template writes first, before the email is queued.
+			log = frappe.get_doc(COMMUNICATION, remind_log(name, emails[0]))
+			log.db_set({"reference_doctype": JOB_APPLICANT, "email_template": template})
+			if name == broken:
+				raise frappe.OutgoingEmailError("SMTP is down")
+
+		runs = []
+		for _run in range(2):
+			with (
+				patch("next_hire.tasks.reminders.now_datetime", return_value=NOW),
+				patch("next_hire.tasks.reminders.send_template", side_effect=send) as sent,
+				patch("next_hire.tasks.reminders.frappe.log_error"),
+			):
+				reminders.send_overdue_reminders()
+			# The site's own jobs can have overdue candidates too.
+			runs.append(
+				{
+					call.args[4]: call.args[1]
+					for call in sent.call_args_list
+					if call.args[4] in (broken, working)
+				}
+			)
+		self.assertEqual(runs[0], {broken: [ALICE], working: [ALICE]})
+		# The second run tries only the one that failed.
+		self.assertEqual(runs[1], {broken: [ALICE]})
+		self.assertFalse(
+			frappe.db.exists(COMMUNICATION, {"reference_name": broken, "email_template": TEMPLATE})
+		)
+		self.assertTrue(
+			frappe.db.exists(COMMUNICATION, {"reference_name": working, "email_template": TEMPLATE})
+		)
 
 
 class TestFeedbackAlerts(IntegrationTestCase):

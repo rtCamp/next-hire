@@ -6,9 +6,16 @@ from frappe.tests import IntegrationTestCase, set_user
 
 from next_hire.api import calendar, candidate, candidates, home, jobs
 from next_hire.patches import fill_status_log
-from next_hire.tests.test_boot import make_user
-from next_hire.tests.utils import make_applicant, make_job
-from next_hire.utils import MAX_LIST_ROWS, first_assignee, interview_ended, list_count, paged, pipeline
+from next_hire.tests.utils import make_applicant, make_job, make_user
+from next_hire.utils import (
+	MAX_LIST_ROWS,
+	clock_time,
+	first_assignee,
+	interview_ended,
+	list_count,
+	paged,
+	pipeline,
+)
 from next_hire.utils.constants import JOB_APPLICANT, JOB_OPENING
 from next_hire.utils.matching import calculate_match
 from next_hire.utils.resume import find_skills
@@ -126,11 +133,13 @@ class TestEditJob(IntegrationTestCase):
 				jobs.update_job(self.job, {"job_title": "Changed"})
 
 	def test_read_only_fields_are_not_saved(self):
-		form = jobs.get_job_form(self.job)
-		self.assertTrue(form["fields"]["vacancies"]["read_only"])
-		before = frappe.db.get_value(JOB_OPENING, self.job, "vacancies")
-		values = {**form["values"], "vacancies": (before or 0) + 5, "custom_nh_priority": "Urgent"}
-		jobs.update_job(self.job, values)
+		# Vacancies is editable in Next Hire (job approval checks it against the plan), so it is made read-only here.
+		with patch.object(frappe.get_meta(JOB_OPENING).get_field("vacancies"), "read_only", 1):
+			form = jobs.get_job_form(self.job)
+			self.assertTrue(form["fields"]["vacancies"]["read_only"])
+			before = frappe.db.get_value(JOB_OPENING, self.job, "vacancies")
+			values = {**form["values"], "vacancies": (before or 0) + 5, "custom_nh_priority": "Urgent"}
+			jobs.update_job(self.job, values)
 		self.assertEqual(frappe.db.get_value(JOB_OPENING, self.job, "vacancies"), before)
 		self.assertEqual(frappe.db.get_value(JOB_OPENING, self.job, "custom_nh_priority"), "Urgent")
 
@@ -235,34 +244,38 @@ class TestPageHelpers(IntegrationTestCase):
 			posted_on=None,
 			creation=datetime(2026, 9, 1),
 			closed_on=date(2026, 9, 11),
+			custom_nh_opened_on=date(2026, 9, 1),
 		)
 		self.assertEqual(jobs._state(open_job), "open")
 		self.assertEqual(jobs._state(frappe._dict(status="Open", publish=0)), "open")
 		self.assertEqual(jobs._state(closed), "closed")
 		self.assertEqual(jobs._days_open(open_job, current), 10)
 		self.assertEqual(jobs._days_open(closed, current), 10)
+		self.assertEqual(jobs._days_open(frappe._dict(closed, custom_nh_opened_on=None), current), 0)
 
 	def test_filter_conditions(self):
 		filters = candidates._filters(
-			None, '[["rating", ">=", "4"], ["applied_on", ">", "2026-09-01"], ["source", "=", ""]]'
+			None,
+			'[["source", "in", ["LinkedIn", "Referral"]], ["source", "is", "set"], '
+			'["creation", ">", "2026-09-01"], ["source", "=", ""]]',
 		)
-		self.assertIn(["applicant_rating", ">=", 0.8], filters)
+		self.assertIn(["source", "in", ["LinkedIn", "Referral"]], filters)
+		self.assertIn(["source", "is", "set"], filters)
 		self.assertIn(["creation", ">", "2026-09-01 23:59:59.999999"], filters)
-		# A row without a value is left out. Without a job, the first filter is the
-		# open-jobs condition, a query term rather than a list.
-		self.assertFalse(any(isinstance(row, list) and row[0] == "source" for row in filters))
+		# A row without a value is left out.
+		self.assertFalse(any(isinstance(row, list) and row[:2] == ["source", "="] for row in filters))
 
 	def test_unknown_filter_is_refused(self):
-		for row in (["email_id", "=", "x"], ["rating", "like", "4"], ["rating", ">="]):
+		for row in (["rating", ">=", "4"], ["applied_on", ">", "2026-09-01"], ["source", "between", "x"]):
 			with self.assertRaises(frappe.ValidationError, msg=str(row)):
-				candidates._parse_conditions([row])
+				candidates._filters(None, [row])
 
 	def test_applied_between_covers_whole_days(self):
-		filters = candidates._filters(None, [["applied_on", "between", "2026-09-01,2026-09-30"]])
+		filters = candidates._filters(None, [["creation", "between", "2026-09-01,2026-09-30"]])
 		self.assertIn(["creation", "between", ["2026-09-01 00:00:00", "2026-09-30 23:59:59.999999"]], filters)
 		for value in ("2026-09-30,2026-09-01", "2026-09-01"):
 			with self.assertRaises(frappe.ValidationError, msg=value):
-				candidates._filters(None, [["applied_on", "between", value]])
+				candidates._filters(None, [["creation", "between", value]])
 
 	def test_page_knows_the_next_page_without_a_count(self):
 		self.assertEqual(paged([1, 2, 3], 2), {"has_more": True, "rows": [1, 2]})
@@ -410,9 +423,9 @@ class TestCandidateHelpers(IntegrationTestCase):
 			pipeline.validate_salary_range(doc)
 
 	def test_times_are_hours_and_minutes(self):
-		self.assertEqual(candidate._time(timedelta(hours=9, minutes=5)), "09:05")
-		self.assertEqual(candidate._time("14:30:00"), "14:30")
-		self.assertIsNone(candidate._time(None))
+		self.assertEqual(clock_time(timedelta(hours=9, minutes=5)), "09:05")
+		self.assertEqual(clock_time("14:30:00"), "14:30")
+		self.assertIsNone(clock_time(None))
 
 	def test_text_is_plain_and_short(self):
 		self.assertEqual(candidate._text("<p>Fish &amp; chips</p>"), "Fish & chips")

@@ -50,6 +50,7 @@ Every list page keeps its quick filters and has a Filter menu with every filter 
 
 - Every data table uses `components/DataTable.vue` (frappe-ui `List`): sticky header, resizable columns, skeleton rows.
 - Right-align numbers (counts, amounts, days). Center rating stars. Text and dates stay left.
+- Show money in its currency's number format: the API sends `number_format`, and the page uses `formatNumber` (`data/format.ts`).
 - Lists load page by page with `usePagedCall`. Totals show once: on the tabs and in the footer.
 - Every list toolbar starts with a Refresh button.
 

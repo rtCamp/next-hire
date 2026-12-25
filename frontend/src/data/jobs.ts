@@ -58,8 +58,11 @@ export type JobsSummary = {
     all: number;
     open: number;
     closed: number;
+    draft: number;
+    approved: number;
   };
   openings: number;
+  approval: boolean;
 };
 
 /** Candidates of all open jobs. Null when the user cannot read Job Applicant. */
@@ -104,8 +107,17 @@ export const OPEN_JOBS_ROUTE = {
 
 export type JobDates = Record<string, Record<string, string | null>>;
 
-/** Opens or closes jobs. Returns the jobs changed and the dates of the closed ones;
- * shows the failures as a toast. */
+export function canMove(
+  state: JobStateName,
+  to: JobStateName,
+  approval: boolean
+): boolean {
+  if (to === JobState.CLOSED) return state !== JobState.CLOSED;
+  return state !== JobState.OPEN && (!approval || state === JobState.CLOSED);
+}
+
+/** Opens or closes jobs. Returns the jobs changed, the dates of the closed ones and the
+ * status of those opened from Draft or Approved, for Undo */
 export async function setJobsState(
   names: string[],
   state: JobStateName,

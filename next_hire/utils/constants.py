@@ -13,10 +13,13 @@ NOTIFICATION_MENTION = "Mention"
 NOTIFICATION_ALERT = "Alert"
 HAS_ROLE = "Has Role"
 
-HIRING_ROLES = ("HR Manager", "HR User", "Interviewer")
+HR_MANAGER = "HR Manager"
+HR_USER = "HR User"
+INTERVIEWER = "Interviewer"
+HIRING_ROLES = (HR_MANAGER, HR_USER, INTERVIEWER)
 SYSTEM_MANAGER = "System Manager"
 
-HR_STAFF_ROLES = (SYSTEM_MANAGER, "HR Manager", "HR User")
+HR_STAFF_ROLES = (SYSTEM_MANAGER, HR_MANAGER, HR_USER)
 TODO = "ToDo"
 JOB_OPENING = "Job Opening"
 JOB_APPLICANT = "Job Applicant"
@@ -28,7 +31,6 @@ COMPANY = "Company"
 EMPLOYEE_REFERRAL = "Employee Referral"
 EMPLOYEE_REFERRAL_PENDING = "Pending"
 EMPLOYEE_REFERRAL_SOURCE = "Employee Referral"
-DEPARTMENT = "Department"
 EMAIL_QUEUE = "Email Queue"
 EMAIL_QUEUE_RECIPIENT = "Email Queue Recipient"
 
@@ -59,6 +61,7 @@ BOOKING_LINK_TEMPLATE = "Next Hire · Booking link (candidate)"
 HR_SETTINGS = "HR Settings"
 STAFFING_PLAN = "Staffing Plan"
 STAFFING_PLAN_DETAIL = "Staffing Plan Detail"
+DEPARTMENT = "Department"
 DESIGNATION = "Designation"
 DESIGNATION_SKILL = "Designation Skill"
 REQUIRED_SKILLS_FIELD = "custom_nh_required_skills"
@@ -77,6 +80,7 @@ JOB_HIRING_MANAGER = "Job Hiring Manager"
 HIRING_MANAGERS_FIELD = "custom_nh_hiring_managers"
 APPLICATION_FORM_FIELD = "Application Form Field"
 STAGE_LOG = "Stage Log"
+JOB_APPROVAL_LOG = "Job Approval Log"
 STATUS_LOG = "Status Log"
 LIST_LAYOUT = "List Layout"
 # The list pages a List Layout can belong to, by the doctype each one lists.
@@ -135,6 +139,8 @@ ENTRY_DOCTYPES = (JOB_APPLICANT, INTERVIEW)
 # Stock HRMS status values the Dashboard counts.
 JOB_OPENING_OPEN = "Open"
 JOB_OPENING_CLOSED = "Closed"
+JOB_OPENING_DRAFT = "Draft"
+JOB_OPENING_APPROVED = "Approved"
 JOB_OFFER_AWAITING = "Awaiting Response"
 JOB_OFFER_ACCEPTED = "Accepted"
 JOB_OFFER_REJECTED = "Rejected"
@@ -161,6 +167,9 @@ APPOINTMENT_GROUP_MEMBER = "Members"
 USER_APPOINTMENT_AVAILABILITY = "User Appointment Availability"
 # A booking page's public path, followed by the Appointment Group's name.
 BOOKING_PAGE_ROUTE = "/schedule/gr/"
+
+# Optional app for note replies and visibility
+FRAPPE_COMMENT_XT = "frappe_comment_xt"
 JOB_APPLICANT_OPEN = "Open"
 # HRMS sets the applicant to the offer status when the offer is accepted or rejected.
 JOB_APPLICANT_HIRED = "Accepted"
@@ -174,14 +183,12 @@ LEAVE_APPROVED = "Approved"
 DOCSTATUS_SUBMITTED = 1
 DOCSTATUS_CANCELLED = 2
 EVENT_ATTENDING = "Yes"
+EVENT_OPEN = "Open"
 EVENT_DECLINED = "No"
-# Job Opening priority that shows the Urgent badge.
-PRIORITY_URGENT = "Urgent"
 # Job Opening custom_nh_job_type values. A site can add its own with a property setter.
 JOB_TYPES = ("Public", "Private")
 JOB_TYPE_DEFAULT = "Public"
 # Next Hire Settings stage_email_mode values.
-STAGE_EMAIL_ASK = "Ask before sending"
 STAGE_EMAIL_AUTO = "Send automatically"
 
 AI_PROVIDER_ANTHROPIC = "Anthropic"

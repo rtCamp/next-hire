@@ -3,6 +3,7 @@ import { placeLabel } from "../../../data/jobs";
 import { computed } from "vue";
 import { Badge, Button, Tooltip } from "frappe-ui";
 import SectionCard from "../../../components/SectionCard.vue";
+import TimelineCard from "./TimelineCard.vue";
 import { LAYOUT_TYPES } from "../../../data/jobForm";
 import type { Job } from "../utils/api";
 
@@ -57,6 +58,7 @@ const meta = computed(() =>
 		</SectionCard>
 
 		<div class="flex flex-col gap-4">
+			<TimelineCard v-if="job.can_write" :job="job.name" />
 			<SectionCard v-if="job.assignment.required" title="Assignment">
 				<div class="flex flex-col gap-3">
 					<p class="text-p-sm text-ink-gray-6">

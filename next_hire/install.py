@@ -17,8 +17,13 @@ from next_hire.utils.constants import (
 	INTERVIEW,
 	INTERVIEW_FEEDBACK,
 	INTERVIEW_TYPE,
+	INTERVIEWER,
 	JOB_APPLICANT,
 	JOB_OPENING,
+	JOB_OPENING_APPROVED,
+	JOB_OPENING_CLOSED,
+	JOB_OPENING_DRAFT,
+	JOB_OPENING_OPEN,
 	NEXT_HIRE_SETTINGS,
 	REQUIRED_SKILLS_FIELD,
 )
@@ -32,10 +37,9 @@ PRIVATE_JOB_FIELDS = (
 	"custom_nh_reminder_email_template",
 	HIRING_MANAGERS_FIELD,
 )
-# Roles that get level 1 on Job Opening, and whether they may write it.
-JOB_LEVEL_1_ROLES = {"System Manager": True, "HR Manager": True, "HR User": True, "Interviewer": False}
+JOB_LEVEL_1_ROLES = {"System Manager": True, "HR Manager": True, "HR User": True}
 # Panel members read candidates and jobs to give feedback in Next Hire, no email permission so contact details stay hidden.
-READ_ROLES = {JOB_APPLICANT: ("Interviewer",), JOB_OPENING: ("Interviewer",)}
+READ_ROLES = {JOB_APPLICANT: (INTERVIEWER,), JOB_OPENING: (INTERVIEWER,)}
 
 
 INDEXES = {
@@ -63,9 +67,9 @@ def after_install():
 
 	set_candidate_email_templates.execute()
 	fill_required_skills()
-	from next_hire.utils.resume import enqueue_rematch_active
+	from next_hire.utils.rematch import enqueue_rematch_open_jobs
 
-	enqueue_rematch_active()
+	enqueue_rematch_open_jobs(active_only=True)
 
 
 def fill_required_skills():
@@ -119,6 +123,17 @@ INTERVIEW_TIME_FIELDS = ("scheduled_on", "from_time", "to_time")
 # Stock field properties Next Hire changes: (doctype, field, property, value, type).
 PROPERTY_SETTERS = (
 	(JOB_OPENING, "salary_per", "options", "Hour\nDay\nWeek\nMonth\nYear", "Text"),
+	(
+		JOB_OPENING,
+		"status",
+		"options",
+		"\n".join((JOB_OPENING_DRAFT, JOB_OPENING_APPROVED, JOB_OPENING_OPEN, JOB_OPENING_CLOSED)),
+		"Text",
+	),
+	(JOB_OPENING, "status", "default", JOB_OPENING_OPEN, "Text"),
+	(JOB_OPENING, "vacancies", "read_only", "0", "Check"),
+	(JOB_OPENING, "vacancies", "depends_on", "", "Data"),
+	(JOB_OPENING, "vacancies", "fetch_if_empty", "1", "Check"),
 	(JOB_OPENING, "staffing_plan", "read_only", "0", "Check"),
 	(JOB_APPLICANT, "source_name", "ignore_user_permissions", "1", "Check"),
 	*(
@@ -128,11 +143,17 @@ PROPERTY_SETTERS = (
 	),
 )
 
+DOCTYPE_PROPERTY_SETTERS = ((JOB_OPENING, "track_changes", "1", "Check"),)
+
 
 def make_property_setters():
 	for doctype, fieldname, prop, value, property_type in PROPERTY_SETTERS:
 		make_property_setter(
 			doctype, fieldname, prop, value, property_type, validate_fields_for_doctype=False
+		)
+	for doctype, prop, value, property_type in DOCTYPE_PROPERTY_SETTERS:
+		make_property_setter(
+			doctype, None, prop, value, property_type, for_doctype=True, validate_fields_for_doctype=False
 		)
 
 
@@ -156,7 +177,7 @@ def _mark_search_index(doctype: str, fieldname: str):
 
 # Custom fields an earlier version added and no longer uses. Removed on migrate.
 REMOVED_FIELDS = {
-	JOB_OPENING: ["custom_nh_stage_team", "custom_nh_hiring_manager"],
+	JOB_OPENING: ["custom_nh_stage_team", "custom_nh_hiring_manager", "custom_nh_approval_log"],
 	JOB_APPLICANT: ["custom_nh_linkedin", "custom_nh_assignment"],
 	INTERVIEW_TYPE: ["custom_nh_note_on_no"],
 }

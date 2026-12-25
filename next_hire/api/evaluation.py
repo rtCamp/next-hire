@@ -12,20 +12,17 @@ rating is the average of its answers' points (VERDICT_POINTS) out of 5, so HRMS'
 assessment and average rating stay right for every report that reads them.
 """
 
-import json
-
 import frappe
 from frappe import _
 from frappe.utils import cint, getdate
 
-from next_hire.utils import COUNT, interview_rounds, round_of
+from next_hire.utils import COUNT, interview_rounds, json_list, like_pattern, round_of
 from next_hire.utils.constants import (
 	INTERVIEW,
 	INTERVIEW_CANCELLED,
 	INTERVIEW_CLEARED,
 	INTERVIEW_DETAIL,
 	INTERVIEW_FEEDBACK,
-	INTERVIEW_FEEDBACK_ANSWER,
 	INTERVIEW_QUESTION,
 	INTERVIEW_REJECTED,
 	INTERVIEW_TYPE,
@@ -34,6 +31,7 @@ from next_hire.utils.constants import (
 	VERDICT_POINTS,
 	VERDICTS,
 )
+from next_hire.utils.feedback import RATING_STARS, evaluation_score, feedback_answers
 
 # Skill cards and library questions the form editor loads; a search finds the rest.
 MAX_SKILLS = 24
@@ -46,6 +44,7 @@ CLOSED_STATUSES = (INTERVIEW_CLEARED, INTERVIEW_REJECTED, INTERVIEW_CANCELLED)
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_form(interview_type: str) -> dict:
 	"""The evaluation form of an Interview Type: its skills in order, each with its questions."""
 	frappe.has_permission(INTERVIEW_TYPE, "read", doc=interview_type, throw=True)
@@ -53,17 +52,22 @@ def get_form(interview_type: str) -> dict:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_skills(txt: str = "", include: str | list | None = None) -> list[dict]:
 	"""Skills for the form editor's first step, each with its description and how many
 	library questions it has. Without `txt`: the `include` skills (the form's own) first,
 	then the skills with the most library questions, then others by name. With `txt`:
 	the skills whose name matches."""
 	frappe.has_permission(SKILL, "read", throw=True)
-	include = _list(include)
+	include = json_list(include)
 	counts = _question_counts()
 	if txt:
 		names = frappe.get_list(
-			SKILL, filters=[["name", "like", f"%{txt}%"]], pluck="name", limit=MAX_SKILLS, order_by="name asc"
+			SKILL,
+			filters=[["name", "like", like_pattern(txt)]],
+			pluck="name",
+			limit=MAX_SKILLS,
+			order_by="name asc",
 		)
 	else:
 		names = list(dict.fromkeys(include + sorted(counts, key=lambda skill: (-counts[skill], skill))))
@@ -90,36 +94,44 @@ def get_skills(txt: str = "", include: str | list | None = None) -> list[dict]:
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_questions(skill: str, txt: str = "") -> list[dict]:
 	"""Library questions of one skill, the most used first, each with the number of
 	Interview Types that ask it."""
 	frappe.has_permission(INTERVIEW_QUESTION, "read", throw=True)
 	filters = [["skill", "=", skill]]
 	if txt:
-		filters.append(["question", "like", f"%{txt}%"])
-	questions = frappe.get_list(
+		filters.append(["question", "like", like_pattern(txt)])
+	used = {
+		row.question: cint(row.count)
+		for row in frappe.get_all(
+			INTERVIEW_TYPE_QUESTION,
+			fields=["question", COUNT],
+			# The Interview Question's name is its text, so the same filters match here.
+			filters=[*filters, ["parenttype", "=", INTERVIEW_TYPE]],
+			group_by="question",
+			order_by="count desc",
+			limit=MAX_QUESTIONS,
+		)
+	}
+	most_used = frappe.get_list(
 		INTERVIEW_QUESTION,
-		fields=["name"],
-		filters=filters,
-		limit=MAX_QUESTIONS * 2,
-		order_by="creation desc",
+		filters=[*filters, ["name", "in", list(used) or [""]]],
+		pluck="name",
+		order_by=None,
 	)
-	names = [row.name for row in questions]
-	used = (
-		{
-			row.question: cint(row.count)
-			for row in frappe.get_all(
-				INTERVIEW_TYPE_QUESTION,
-				fields=["question", COUNT],
-				filters={"question": ["in", names], "parenttype": INTERVIEW_TYPE},
-				group_by="question",
-				order_by=None,
-			)
-		}
-		if names
-		else {}
+	newest = (
+		frappe.get_list(
+			INTERVIEW_QUESTION,
+			filters=[*filters, ["name", "not in", most_used or [""]]],
+			pluck="name",
+			limit=MAX_QUESTIONS - len(most_used),
+			order_by="creation desc",
+		)
+		if len(most_used) < MAX_QUESTIONS
+		else []
 	)
-	ranked = sorted(names, key=lambda name: -used.get(name, 0))[:MAX_QUESTIONS]
+	ranked = sorted(most_used, key=lambda name: -used[name]) + newest
 	return [{"question": name, "used_in": used.get(name, 0)} for name in ranked]
 
 
@@ -132,8 +144,8 @@ def save_form(interview_type: str, skills: str | list, questions: str | list) ->
 	create permission on Interview Question. A question keeps its Stage when it stays."""
 	doc = frappe.get_doc(INTERVIEW_TYPE, interview_type)
 	doc.check_permission("write")
-	skills = list(dict.fromkeys(skill for skill in _list(skills) if skill))
-	rows = [frappe._dict(row) for row in _list(questions)]
+	skills = list(dict.fromkeys(skill for skill in json_list(skills) if skill))
+	rows = [frappe._dict(row) for row in json_list(questions)]
 	if not skills:
 		frappe.throw(_("Pick at least one skill"))
 	if len(skills) > MAX_FORM_SKILLS:
@@ -142,6 +154,7 @@ def save_form(interview_type: str, skills: str | list, questions: str | list) ->
 		if not frappe.db.exists(SKILL, skill):
 			frappe.throw(_("Skill {0} does not exist").format(skill))
 
+	on_form = {row.question for row in doc.get("custom_nh_questions") or []}
 	per_skill = {}
 	for row in rows:
 		row.question = (row.question or "").strip()
@@ -152,7 +165,8 @@ def save_form(interview_type: str, skills: str | list, questions: str | list) ->
 		per_skill[row.skill] = per_skill.get(row.skill, 0) + 1
 		if per_skill[row.skill] > MAX_SKILL_QUESTIONS:
 			frappe.throw(_("{0} can have at most {1} questions").format(row.skill, MAX_SKILL_QUESTIONS))
-		_ensure_question(row.question, row.skill)
+		if row.question not in on_form:
+			_ensure_question(row.question, row.skill)
 
 	descriptions = {row.skill: row.description for row in doc.expected_skill_set}
 	doc.set(
@@ -173,6 +187,7 @@ def save_form(interview_type: str, skills: str | list, questions: str | list) ->
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_evaluation(interview: str) -> dict:
 	"""What the Evaluate modal needs for one interview: the interview, its form, the
 	user's own submitted evaluation (to edit it) and whether they may submit."""
@@ -243,7 +258,25 @@ def submit_evaluation(interview: str, recommendation: str, answers: str | list, 
 	form = _form(frappe.get_doc(INTERVIEW_TYPE, row.interview_type))
 	if _form_blocker(form):
 		frappe.throw(_form_blocker(form))
-	given = {(item.get("skill"), item.get("question") or None): frappe._dict(item) for item in _list(answers)}
+	rows = _answer_rows(form, answers)
+
+	previous = frappe.db.get_value(
+		INTERVIEW_FEEDBACK, {"interview": interview, "interviewer": user, "docstatus": 1}, "name"
+	)
+	if previous:
+		frappe.get_doc(INTERVIEW_FEEDBACK, previous).cancel()
+
+	feedback = _new_feedback(row, user, recommendation, comment, rows, previous)
+	feedback.insert()
+	feedback.submit()
+	return {"name": feedback.name, "score": evaluation_score(rows, recommendation)}
+
+
+def _answer_rows(form: dict, answers: str | list) -> list[dict]:
+	"""The answers given to the form's questions, in form order. At least one is needed."""
+	given = {
+		(item.get("skill"), item.get("question") or None): frappe._dict(item) for item in json_list(answers)
+	}
 	rows = []
 	for section in form["skills"]:
 		items = [question["question"] for question in section["questions"]] or [None]
@@ -259,17 +292,14 @@ def submit_evaluation(interview: str, recommendation: str, answers: str | list, 
 			)
 	if not rows:
 		frappe.throw(_("Rate at least one question you asked"))
+	return rows
 
-	previous = frappe.db.get_value(
-		INTERVIEW_FEEDBACK, {"interview": interview, "interviewer": user, "docstatus": 1}, "name"
-	)
-	if previous:
-		frappe.get_doc(INTERVIEW_FEEDBACK, previous).cancel()
 
+def _new_feedback(row, user: str, recommendation: str, comment: str, rows: list[dict], previous: str | None):
 	feedback = frappe.new_doc(INTERVIEW_FEEDBACK)
 	feedback.update(
 		{
-			"interview": interview,
+			"interview": row.name,
 			"interviewer": user,
 			"job_applicant": row.job_applicant,
 			"interview_type": row.interview_type,
@@ -282,40 +312,12 @@ def submit_evaluation(interview: str, recommendation: str, answers: str | list, 
 	for answer in rows:
 		feedback.append("custom_nh_answers", answer)
 	# A stock Rating holds a fraction of 1.
-	ratings = {skill: points / 5 for skill, points in _skill_points(rows).items()}
+	ratings = {skill: points / RATING_STARS for skill, points in _skill_points(rows).items()}
 	for skill, rating in ratings.items():
 		feedback.append("skill_assessment", {"skill": skill, "rating": rating})
-	# HRMS calculates the same in validate; set here too, for a site whose override skips it.
+	# Set here too, since an overridden validate may skip calculate_average_rating.
 	feedback.average_rating = sum(ratings.values()) / len(ratings)
-	feedback.insert()
-	feedback.submit()
-	return {"name": feedback.name, "score": evaluation_score(rows, recommendation)}
-
-
-def evaluation_score(answers: list[dict], recommendation: str | None) -> float | None:
-	"""The score out of 5: the average points of all answers and the recommendation."""
-	points = [VERDICT_POINTS[row["verdict"]] for row in answers if row.get("verdict") in VERDICT_POINTS]
-	if recommendation in VERDICT_POINTS:
-		points.append(VERDICT_POINTS[recommendation])
-	return round(sum(points) / len(points), 1) if points else None
-
-
-def feedback_answers(names: list[str]) -> dict[str, list[dict]]:
-	"""The answers of each Interview Feedback, in form order. The caller has read the
-	feedback with its permissions, so its answers may be read too."""
-	if not names:
-		return {}
-	answers = {}
-	for row in frappe.get_all(
-		INTERVIEW_FEEDBACK_ANSWER,
-		fields=["parent", "question", "skill", "verdict", "note"],
-		filters={"parent": ["in", names], "parenttype": INTERVIEW_FEEDBACK},
-		order_by="idx asc",
-	):
-		answers.setdefault(row.parent, []).append(
-			{"question": row.question, "skill": row.skill, "verdict": row.verdict, "note": row.note or None}
-		)
-	return answers
+	return feedback
 
 
 def _form(doc) -> dict:
@@ -396,7 +398,14 @@ def _skill_points(answers: list[dict]) -> dict[str, float]:
 
 
 def _ensure_question(question: str, skill: str) -> None:
-	if frappe.db.exists(INTERVIEW_QUESTION, question):
+	existing = frappe.db.get_value(INTERVIEW_QUESTION, question, ["name", "skill"], as_dict=True)
+	if existing:
+		if existing.skill and existing.skill != skill:
+			frappe.throw(
+				_("{0} is a {1} question in the library. Add it under {1}.").format(
+					frappe.bold(existing.name), frappe.bold(existing.skill)
+				)
+			)
 		return
 	if not frappe.has_permission(INTERVIEW_QUESTION, "create"):
 		frappe.throw(_("You cannot add questions to the library: {0}").format(question))
@@ -414,11 +423,3 @@ def _question_counts() -> dict[str, int]:
 			order_by=None,
 		)
 	}
-
-
-def _list(value) -> list:
-	if not value:
-		return []
-	if isinstance(value, str):
-		value = json.loads(value)
-	return list(value)
