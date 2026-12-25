@@ -55,7 +55,15 @@ const name = computed(() => String(route.params.name));
 
 const job = useCachedCall<Job>("next_hire.api.jobs.get_job", () => ({ name: name.value }));
 const jobName = computed(() => job.data?.name ?? name.value);
-const tab = useQueryState<JobTab>("tab", "candidates", JOB_TABS);
+const queryTab = useQueryState<JobTab>("tab", "candidates", JOB_TABS);
+
+const tab = computed<JobTab>({
+	get: () =>
+		queryTab.value === "activity" && job.data && !job.data.can_write
+			? "candidates"
+			: queryTab.value,
+	set: (value) => (queryTab.value = value),
+});
 
 const canEdit = canWrite(DocType.JOB_OPENING);
 const {

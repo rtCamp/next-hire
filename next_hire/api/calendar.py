@@ -9,7 +9,14 @@ from datetime import date, datetime, time, timedelta
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, cint, formatdate, get_datetime, getdate, now_datetime
+from frappe.utils import (
+	add_days,
+	cint,
+	formatdate,
+	get_datetime,
+	getdate,
+	now_datetime,
+)
 
 from next_hire.api.integrations import connected_calendars
 from next_hire.utils import (
@@ -61,7 +68,7 @@ from next_hire.utils.constants import (
 	STAGE_LOG,
 	USER,
 )
-from next_hire.utils.email import default_sender, send_template
+from next_hire.utils.email import send_template
 from next_hire.utils.feedback import reminder_context
 from next_hire.utils.integrations import calendar_push, frappe_appointment, invite_replies
 from next_hire.utils.integrations.invite_replies import interview_event as _interview_event
@@ -79,6 +86,8 @@ INVITE_WINDOW_DAYS = 7
 # Safety cap on each list of Needs your action.
 MAX_ACTIONS = 50
 MAX_BUSY_DAYS = 14
+# Months between the repeats of an Event's `repeat_on`.
+REPEAT_MONTHS = {"Monthly": 1, "Quarterly": 3, "Half Yearly": 6, "Yearly": 12}
 MAX_BUSY_PEOPLE = 12
 MAX_MATCH_SCORES = 50
 UNDO_MINUTES = 10
@@ -659,15 +668,23 @@ def _spans(row, period: Period):
 	weekdays = {index for index, day in enumerate(WEEKDAYS) if row.get(day)} or {starts.weekday()}
 	day = max(starts.date(), period.start - timedelta(days=length.days))
 	while day <= last:
-		if (
-			row.repeat_on == "Daily"
-			or (row.repeat_on == "Weekly" and day.weekday() in weekdays)
-			or (row.repeat_on == "Monthly" and day.day == starts.day)
-			or (row.repeat_on == "Yearly" and (day.month, day.day) == (starts.month, starts.day))
-		):
+		if _repeats_on(row.repeat_on, day, starts, weekdays):
 			first = datetime.combine(day, starts.time())
 			yield first, first + length
 		day += timedelta(days=1)
+
+
+def _repeats_on(repeat_on: str, day: date, starts: datetime, weekdays: set[int]) -> bool:
+	if repeat_on == "Daily":
+		return True
+	if repeat_on == "Weekly":
+		return day.weekday() in weekdays
+	months = REPEAT_MONTHS.get(repeat_on)
+	if not months:
+		# An unknown repeat counts only its own date.
+		return day == starts.date()
+	months_apart = (day.year - starts.year) * 12 + day.month - starts.month
+	return day.day == starts.day and months_apart % months == 0
 
 
 def _day_blocks(all_day, starts: datetime, ends: datetime, period: Period):
@@ -962,7 +979,8 @@ def schedule_interview(
 	are not there (its Interview is created then, and the stage emails go when
 	`send_emails`), or take the undecided Interview they have, then set its date, times
 	and panel, and keep its calendar Event in step. With `email_candidate`, the
-	candidate gets the time and how to join by email (`interview_email`)."""
+	candidate gets the time and how to join by email (`interview_email`). The panel is emailed
+	when Google sends no invite."""
 	frappe.has_permission(INTERVIEW, "write", throw=True)
 	frappe.has_permission(JOB_APPLICANT, "write", doc=applicant, throw=True)
 	users = _checked_panel(scheduled_on, from_time, to_time, interviewers)
@@ -970,8 +988,11 @@ def schedule_interview(
 	_set_schedule(interview, scheduled_on, from_time, to_time, users)
 	interview.save()
 	event = _sync_event(interview, meeting_type, location, send_invites)
-	if email_candidate and not frappe_appointment.is_booked(event):
+	booked = frappe_appointment.is_booked(event)
+	if email_candidate and not booked:
 		interview_email.email_candidate(interview, interview_email.SCHEDULED, event)
+	if not booked and not _in_google(event):
+		interviews.email_scheduled(interview, interview_email.meeting_link(event))
 	return {"interview": interview.name, "date": str(interview.scheduled_on)}
 
 
@@ -989,7 +1010,8 @@ def reschedule_interview(
 	location: str | None = None,
 ) -> dict:
 	"""Move an undecided interview to a new time, panel or place. The old time and the reason go on
-	it as a comment. `notify` tells the panel and the candidate."""
+	it as a comment. `notify` tells the panel and the candidate: a new time or link as a move, and
+	members added to the panel as a new interview."""
 	if not (reason or "").strip():
 		frappe.throw(_("Pick a reason"))
 	doc = frappe.get_doc(INTERVIEW, interview)
@@ -1003,21 +1025,46 @@ def reschedule_interview(
 	)
 	users = _checked_panel(scheduled_on, from_time, to_time, interviewers, start)
 	before = _when(doc)
+	before_text = interview_email.when_text(doc.scheduled_on, doc.from_time, doc.to_time)
+	panel = {row.interviewer for row in doc.interview_details}
+	old_event = _interview_event(doc.name)
+	old_link = interview_email.meeting_link(frappe.get_doc(EVENT, old_event)) if old_event else None
 	_set_schedule(doc, scheduled_on, from_time, to_time, users)
 	doc.save()
 	after = _when(doc)
+	moved = after != before
+	reason = reason.strip()
 	doc.add_comment(
 		"Info",
-		_("Rescheduled from {0} to {1}. Reason: {2}").format(before, after, reason.strip())
+		(
+			_("Rescheduled from {0} to {1}. Reason: {2}").format(before, after, reason)
+			if moved
+			else _("Panel or place changed. Reason: {0}").format(reason)
+		)
 		+ (f"\n{note.strip()}" if (note or "").strip() else ""),
 	)
-	event = _sync_event(doc, meeting_type, location, notify, notify=notify)
-	booked = frappe_appointment.is_booked(event)
-	if notify and not booked:
-		interview_email.email_candidate(doc, interview_email.RESCHEDULED, event, note)
-		if not _in_google(event):
-			_email_new_time(doc, before, after, note)
-	return {"interview": doc.name, "date": str(doc.scheduled_on)}
+	# Only an Event already in Google goes there: one made without invites stays local.
+	event = _sync_event(doc, meeting_type, location, invite=False, notify=notify)
+	result = {"interview": doc.name, "date": str(doc.scheduled_on), "moved": moved}
+	if not notify or frappe_appointment.is_booked(event):
+		return result
+	link = interview_email.meeting_link(event)
+	new_link = link != old_link
+	# A new link alone still has to reach the candidate.
+	if moved or new_link:
+		kind = interview_email.RESCHEDULED if moved else interview_email.NEW_LINK
+		interview_email.email_candidate(doc, kind, event, note)
+	if _in_google(event):
+		return result
+	kept = [user for user in users if user in panel]
+	added = [user for user in users if user not in panel]
+	if moved and kept:
+		interviews.email_moved(doc, kept, before_text, link, note)
+	elif new_link and kept:
+		interviews.email_new_link(doc, kept, link, note)
+	if added:
+		interviews.email_scheduled(doc, link, added)
+	return result
 
 
 @frappe.whitelist(methods=["POST"])
@@ -1193,25 +1240,9 @@ def _cancel_on_rollback(event) -> None:
 	google_id = frappe.db.get_value(EVENT, event.name, "google_calendar_event_id")
 	if not google_id:
 		return
-	sent = frappe._dict(
-		name=event.name,
-		google_calendar=event.google_calendar,
-		google_calendar_id=event.google_calendar_id,
-		google_calendar_event_id=google_id,
-	)
-	frappe.db.after_rollback.add(lambda: _cancel_in_google(sent))
-
-
-def _cancel_in_google(sent) -> None:
-	from frappe.integrations.doctype.google_calendar.google_calendar import get_google_calendar_object
-
-	try:
-		client, _account = get_google_calendar_object(sent.google_calendar)
-		client.events().delete(
-			calendarId=sent.google_calendar_id, eventId=sent.google_calendar_event_id, sendUpdates="all"
-		).execute()
-	except Exception:
-		frappe.log_error(f"Next Hire could not cancel the Google event of rolled back Event {sent.name}")
+	event.google_calendar_event_id = google_id
+	sent = calendar_push.google_copy(event)
+	frappe.db.after_rollback.add(lambda: calendar_push.cancel_in_google(sent))
 
 
 def _set_meeting(event, meeting_type: str | None, location: str | None, moved: bool) -> None:
@@ -1343,23 +1374,6 @@ def _meeting_note(meeting_type: str | None, location: str | None) -> str | None:
 def _when(doc) -> str:
 	"""'27-10-2026, 10:00-11:00', in the site's date format."""
 	return f"{formatdate(doc.scheduled_on)}, {clock_time(doc.from_time)}-{clock_time(doc.to_time)}"
-
-
-def _email_new_time(doc, before: str, after: str, note: str | None) -> None:
-	interviewers = [row.interviewer for row in doc.interview_details if row.interviewer]
-	recipients = frappe.get_all(USER, filters={"name": ["in", interviewers or [""]]}, pluck="email")
-	recipients = [email for email in recipients if email]
-	message = _("Your interview has moved from {0} to {1}.").format(before, after)
-	if (note or "").strip():
-		message += "<br><br>" + frappe.utils.escape_html(note.strip())
-	frappe.sendmail(
-		recipients=recipients,
-		sender=default_sender(),
-		subject=_("Interview rescheduled: {0}").format(doc.interview_type),
-		message=message,
-		reference_doctype=INTERVIEW,
-		reference_name=doc.name,
-	)
 
 
 @frappe.whitelist(methods=["POST"])

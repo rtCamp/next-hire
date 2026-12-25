@@ -9,7 +9,7 @@ import { longDate, siteToday, timeRange, weekdayDate } from "../../../data/forma
 import { showError } from "../../../data/notify";
 import { personOf, type Person } from "../../../data/people";
 import { eventState, minutes } from "../utils/dates";
-import { clock, workingDays } from "../utils/slots";
+import { clock, hasPassed, workingDays } from "../utils/slots";
 import {
 	meetingProblem,
 	rescheduleInterview,
@@ -23,7 +23,7 @@ import DialogBody from "../../../components/DialogBody.vue";
 
 const props = defineProps<{ event: CalendarEvent }>();
 const open = defineModel<boolean>("open", { default: false });
-const emit = defineEmits<{ rescheduled: [date: string, notify: boolean] }>();
+const emit = defineEmits<{ rescheduled: [date: string, notify: boolean, moved: boolean] }>();
 
 const REASONS = [
 	"Interviewer unavailable",
@@ -50,6 +50,12 @@ const ownStart = computed(() =>
 	eventState(props.event) === "now" && props.event.from_time
 		? { day: props.event.date, start: minutes(props.event.from_time) }
 		: null
+);
+const passed = computed(
+	() =>
+		start.value != null &&
+		!(ownStart.value?.day === day.value && ownStart.value.start === start.value) &&
+		hasPassed(day.value, start.value)
 );
 
 // Each opening starts from the interview as it is now.
@@ -131,27 +137,76 @@ const summary = computed(() => {
 		clock(start.value + duration.value)
 	)}`;
 	if (problem.value) return problem.value;
-	return clash.value.length ? `${when} · ${clash.value.join(", ")} will have a clash` : when;
+	return [
+		moved.value ? when : "",
+		clash.value.length ? `${clash.value.join(", ")} will have a clash` : "",
+	]
+		.filter(Boolean)
+		.join(" · ");
 });
-const saveLabel = computed(() =>
-	clash.value.length
-		? "Reschedule anyway"
-		: notify.value
-		? "Reschedule and notify"
-		: "Reschedule"
-);
+const saveLabel = computed(() => {
+	if (clash.value.length) return "Reschedule anyway";
+	const verb = moved.value ? "Reschedule" : "Save";
+	return notify.value && !nothingToSend.value ? `${verb} and notify` : verb;
+});
 const firstName = computed(() => props.event.applicant_name.split(" ")[0]);
+// What reschedule_interview sends: a new time or link to the candidate and the panel it
+// keeps, and the interview to members added.
+const moved = computed(
+	() =>
+		start.value != null &&
+		(day.value !== props.event.date ||
+			!props.event.from_time ||
+			start.value !== minutes(props.event.from_time) ||
+			start.value + duration.value !== minutes(props.event.to_time ?? props.event.from_time))
+);
+const linkChanged = computed(
+	() =>
+		meetingType.value !== props.event.meeting_type ||
+		meetingDetail.value.trim() !== (props.event.location ?? props.event.meeting_link ?? "")
+);
+const change = computed(() =>
+	moved.value ? "new time" : linkChanged.value ? "new meeting link" : null
+);
+const kept = computed(
+	() =>
+		panel.value.filter((person) => props.event.panel.some((row) => row.user === person.user))
+			.length
+);
+const added = computed(() => panel.value.length - kept.value);
+const nothingToSend = computed(() => !change.value && !added.value);
+const notifyLabel = computed(() =>
+	moved.value
+		? "Email the new time to everyone"
+		: linkChanged.value
+		? "Email the new link to everyone"
+		: "Email the interview to members added"
+);
 const notifyText = computed(() => {
-	const others = props.event.panel.length;
-	const panel =
-		others === 1
-			? `1 panelist ${props.event.invited ? "gets an updated invite" : "gets an email"}`
-			: `${others} panelists ${
-					props.event.invited ? "get an updated invite" : "get an email"
-			  }`;
-	return setup.data && !setup.data.candidate_email
-		? `${panel}. ${props.event.applicant_name} gets no email: set a Candidate interview email in ${CANDIDATE_EMAIL_SETTING}`
-		: `${props.event.applicant_name} gets an email with the new time; ${panel}`;
+	if (start.value == null) return "Pick a new time, or change the panel or link";
+	const parts: string[] = [];
+	const invite = props.event.invited ? "an updated invite" : "an email";
+	if (change.value && kept.value)
+		parts.push(
+			kept.value === 1
+				? `1 panelist gets ${invite}`
+				: `${kept.value} panelists get ${invite}`
+		);
+	if (added.value)
+		parts.push(
+			`${added.value} added ${added.value === 1 ? "gets" : "get"} ${
+				props.event.invited ? "an invite" : "the interview by email"
+			}`
+		);
+	if (!change.value)
+		return parts.length
+			? parts.join("; ")
+			: "The time and link stay the same: nothing to send";
+	const candidate =
+		setup.data && !setup.data.candidate_email
+			? `${props.event.applicant_name} gets no email: set a Candidate interview email in ${CANDIDATE_EMAIL_SETTING}`
+			: `${props.event.applicant_name} gets an email with the ${change.value}`;
+	return [candidate, ...parts].join("; ");
 });
 const reasonText = computed(() =>
 	reason.value === "Other" ? otherReason.value.trim() : reason.value
@@ -177,7 +232,7 @@ async function save() {
 		});
 		// The Calendar shows the toast, with Undo: this dialog closes now.
 		open.value = false;
-		emit("rescheduled", result.date, notify.value);
+		emit("rescheduled", result.date, notify.value, result.moved);
 	} catch (error) {
 		showError(error, "Could not reschedule the interview");
 	} finally {
@@ -254,8 +309,14 @@ async function save() {
 					row
 				/>
 
-				<div v-if="!event.booked" class="flex flex-col gap-2.5">
-					<Checkbox v-model="notify" label="Email the new time to everyone">
+				<p
+					v-if="!event.booked && (start == null || nothingToSend)"
+					class="text-p-sm text-ink-gray-6"
+				>
+					{{ notifyText }}
+				</p>
+				<div v-else-if="!event.booked" class="flex flex-col gap-2.5">
+					<Checkbox v-model="notify" :label="notifyLabel">
 						<template #description>{{ notifyText }}</template>
 					</Checkbox>
 					<div v-if="notify" class="ps-6">
@@ -283,7 +344,11 @@ async function save() {
 						variant="solid"
 						:label="saveLabel"
 						:disabled="
-							start == null || !panel.length || !reasonText || Boolean(problem)
+							start == null ||
+							passed ||
+							!panel.length ||
+							!reasonText ||
+							Boolean(problem)
 						"
 						:loading="saving"
 						@click="save"

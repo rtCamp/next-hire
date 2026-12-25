@@ -2,11 +2,25 @@ import importlib
 import sys
 from contextlib import ExitStack, contextmanager
 from datetime import date, datetime, timedelta
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import frappe
+import httplib2
+from frappe.integrations.doctype.google_calendar import google_calendar
+from frappe.permissions import add_permission, update_permission_property
 from frappe.tests import IntegrationTestCase, set_user
-from frappe.utils import add_days, get_time, now_datetime, today
+from frappe.utils import (
+	CallbackManager,
+	add_days,
+	escape_html,
+	get_datetime,
+	get_system_timezone,
+	get_time,
+	now_datetime,
+	today,
+)
+from google.auth.exceptions import RefreshError
+from googleapiclient.errors import HttpError
 
 from next_hire.api import calendar, candidates, people
 from next_hire.tests.utils import TEST_STAGES, make_applicant, make_interview, make_job, make_user, unique
@@ -23,6 +37,7 @@ from next_hire.utils.constants import (
 	JOB_APPLICANT,
 	JOB_OPENING,
 )
+from next_hire.utils.feedback import candidate_url
 from next_hire.utils.integrations import calendar_push
 
 
@@ -102,10 +117,13 @@ class TestCalendarScheduling(IntegrationTestCase):
 		)
 
 	def test_reschedule_and_cancel_need_a_reason(self):
-		with self.assertRaises(frappe.ValidationError):
-			calendar.reschedule_interview("nh-any", "2026-10-27", "10:00", "11:00", ["Administrator"], " ")
-		with self.assertRaises(frappe.ValidationError):
-			calendar.cancel_interview("nh-any", "")
+		interview = make_interview()
+		day = add_days(today(), 7)
+		with self.assertRaisesRegex(frappe.ValidationError, "Pick a reason"):
+			calendar.reschedule_interview(interview, day, "10:00", "11:00", ["Administrator"], " ")
+		with self.assertRaisesRegex(frappe.ValidationError, "Give a reason"):
+			calendar.cancel_interview(interview, "")
+		self.assertEqual(frappe.db.get_value(INTERVIEW, interview, "status"), "Pending")
 
 	def test_meeting_type_follows_the_location(self):
 		self.assertEqual(calendar._meeting_type("https://meet.google.com/abc", None), "google_meet")
@@ -284,6 +302,24 @@ class TestBusyTimes(IntegrationTestCase):
 		days = [str(start.date()) for start, _end in calendar._spans(row, self.PERIOD)]
 		self.assertEqual(days, ["2031-03-03", "2031-03-04"])
 
+	def test_quarterly_and_half_yearly_repeats_keep_their_day(self):
+		period = Period(date(2031, 3, 1), date(2031, 9, 30))
+
+		def days(repeat_on: str) -> list[str]:
+			row = frappe._dict(
+				starts_on="2030-12-05 09:00:00",
+				ends_on=None,
+				all_day=0,
+				repeat_this_event=1,
+				repeat_on=repeat_on,
+			)
+			return [str(start.date()) for start, _end in calendar._spans(row, period)]
+
+		self.assertEqual(days("Quarterly"), ["2031-03-05", "2031-06-05", "2031-09-05"])
+		self.assertEqual(days("Half Yearly"), ["2031-06-05"])
+		# An unknown repeat counts only its own date, here before the period.
+		self.assertEqual(days("Fortnightly"), [])
+
 	def test_an_all_day_event_ends_on_its_last_day(self):
 		user = unique("nh-busy") + "@example.com"
 		# Google's all-day end is the next day at midnight.
@@ -329,26 +365,124 @@ class TestInterviewEvents(IntegrationTestCase):
 		self.assertIn(["name", "=", "nh-mine"], get_list.call_args.kwargs["filters"])
 
 	def test_a_revoked_google_sign_in_does_not_block_a_delete(self):
-		name = busy_event(
+		name = self.google_event()
+		with self.google(signed=False) as (client, seen):
+			self.assertFalse(calendar_push.delete_event(name))
+			seen.commit()
+		client.events().update.assert_not_called()
+		self.assertFalse(frappe.db.exists(EVENT, name))
+
+	def google_event(self, **values) -> str:
+		return busy_event(
 			"Administrator",
 			"2031-03-05 10:00:00",
 			"2031-03-05 11:00:00",
-			google_calendar="nh-revoked",
+			google_calendar="nh-calendar",
+			google_calendar_id="nh-calendar-id",
+			google_calendar_event_id="nh-google-id",
 			sync_with_google_calendar=1,
+			**values,
 		)
+
+	@contextmanager
+	def google(self, error: Exception | None = None, signed: bool = True, attendees=()):
+		"""A fake Google client, and what the test sees: `calendars` Frappe's delete hook saw,
+		`commit()` to run what waits for the commit, and `log_error`."""
+		client = MagicMock()
+		events = client.events()
+		events.get().execute.return_value = {
+			"id": "nh-google-id",
+			"status": "confirmed",
+			"attendees": [{"email": email} for email in attendees],
+		}
+		events.get().execute.side_effect = error
+		events.update().execute.side_effect = lambda: events.update.call_args.kwargs["body"]
+		events.update.reset_mock()
+		after_commit = CallbackManager()
+		seen = frappe._dict(calendars=[], commit=after_commit.run)
 		with (
 			no_google(),
-			patch.object(calendar_push, "pushing", return_value=True),
-			patch.object(calendar_push, "signed_in", return_value=False),
-			patch.object(calendar_push.frappe, "log_error"),
+			patch.object(frappe.db, "after_commit", after_commit),
+			patch.object(calendar_push, "signed_in", return_value=signed),
+			patch.object(calendar_push.frappe, "log_error") as seen.log_error,
+			patch.object(google_calendar, "get_google_calendar_object", return_value=(client, None)),
+			patch.object(
+				google_calendar,
+				"delete_event_from_google_calendar",
+				new=lambda doc, method=None: seen.calendars.append(doc.google_calendar),
+			),
 		):
+			yield client, seen
+
+	def test_a_delete_cancels_in_google_once_committed_and_google_emails_the_guests(self):
+		name = self.google_event()
+		with self.google() as (client, seen):
+			self.assertTrue(calendar_push.delete_event(name))
+			update = client.events().update
+			update.assert_not_called()
+			seen.commit()
+		update.assert_called_once()
+		self.assertEqual(update.call_args.kwargs["sendUpdates"], "all")
+		self.assertEqual(update.call_args.kwargs["body"]["status"], "cancelled")
+		# Frappe's hook, which cancels without emailing anyone, does not reach Google again.
+		self.assertEqual(seen.calendars, [None])
+		self.assertFalse(frappe.db.exists(EVENT, name))
+
+	def test_a_delete_undone_by_a_savepoint_leaves_google_alone(self):
+		name = self.google_event()
+		with self.google() as (client, seen):
+			frappe.db.savepoint("nh_delete_event")
+			self.assertTrue(calendar_push.delete_event(name))
+			frappe.db.rollback(save_point="nh_delete_event")
+			seen.commit()
+		client.events().update.assert_not_called()
+		self.assertTrue(frappe.db.exists(EVENT, name))
+
+	def test_the_candidate_is_taken_off_quietly_before_the_cancel(self):
+		panel = make_user("nh-calendar-cancel-panel@example.com", ["Interviewer"])
+		applicant = make_applicant()
+		interview = make_interview(applicant.name, panel=[panel])
+		name = self.google_event(reference_doctype=INTERVIEW, reference_docname=interview)
+		# A booking group member not on the panel still gets Google's cancellation.
+		guests = [{"email": panel}, {"email": "nh-group-member@example.com"}]
+		attendees = [row["email"] for row in guests] + [applicant.email_id.upper()]
+		with self.google(attendees=attendees) as (client, seen):
 			calendar_push.delete_event(name)
+			seen.commit()
+		quiet, cancel = client.events().update.call_args_list
+		self.assertEqual(quiet.kwargs["sendUpdates"], "none")
+		self.assertEqual(quiet.kwargs["body"]["attendees"], guests)
+		self.assertEqual(cancel.kwargs["sendUpdates"], "all")
+		self.assertEqual(cancel.kwargs["body"]["attendees"], guests)
+
+	def test_a_google_error_after_the_commit_is_logged(self):
+		for error in (HttpError(httplib2.Response({"status": 500}), b""), RefreshError("revoked")):
+			with self.google(error=error) as (client, seen):
+				self.assertTrue(calendar_push.delete_event(self.google_event()))
+				seen.commit()
+			client.events().update.assert_not_called()
+			self.assertTrue(seen.log_error.call_args.kwargs["defer_insert"])
+
+	def test_a_signed_out_google_event_leaves_the_panel_email_to_next_hire(self):
+		doc = self.interview()
+		name = self.google_event()
+		with (
+			self.google(signed=False) as (client, seen),
+			patch.object(interviews, "interview_event", return_value=name),
+			patch.object(interviews, "can_send_email", return_value=True),
+			patch.object(interviews, "_email_panel") as email_panel,
+		):
+			interviews.cancel(doc, "nh-test")
+			seen.commit()
+		client.events().update.assert_not_called()
+		self.assertEqual(seen.calendars, [None])
+		self.assertEqual(email_panel.call_args.args[0], doc)
 		self.assertFalse(frappe.db.exists(EVENT, name))
 
 	def test_a_revoked_google_sign_in_saves_without_google(self):
+		# Push off (disconnected) does not matter: connecting again turns it on.
 		event = frappe._dict(name="nh-any", sync_with_google_calendar=1, google_calendar="nh-revoked")
 		with (
-			patch.object(calendar_push, "pushing", return_value=True),
 			patch.object(calendar_push, "signed_in", return_value=False),
 			patch.object(calendar_push.frappe, "log_error"),
 		):
@@ -367,6 +501,18 @@ class TestInterviewEvents(IntegrationTestCase):
 		):
 			interviews.cancel(doc, "nh-test")
 		self.assertEqual(email_panel.call_args.args[0], doc)
+
+	def test_cancel_leaves_the_panel_email_to_google(self):
+		doc = self.interview()
+		with (
+			no_google(),
+			patch.object(interviews, "interview_event", return_value="nh-event"),
+			patch.object(interviews, "delete_event", return_value=True),
+			patch.object(interviews, "can_send_email", return_value=True),
+			patch.object(interviews, "_email_panel") as email_panel,
+		):
+			interviews.cancel(doc, "nh-test")
+		email_panel.assert_not_called()
 
 	def test_undo_of_a_cancel_tells_the_panel(self):
 		doc = self.interview()
@@ -388,36 +534,22 @@ class TestInterviewEvents(IntegrationTestCase):
 				self.assertIn("back on", email_panel.call_args.args[2])
 
 	def test_an_interview_under_way_can_get_a_later_end(self):
-		started = now_datetime() - timedelta(minutes=10)
-		ends = started + timedelta(hours=1)
-		if ends.date() != started.date():
-			self.skipTest("The interview would run past midnight")
+		day = add_days(today(), 1)
 		doc = frappe.get_doc(INTERVIEW, make_interview())
-		doc.update(
-			{
-				"scheduled_on": started.date(),
-				"from_time": started.strftime("%H:%M:00"),
-				"to_time": ends.strftime("%H:%M:00"),
-			}
-		)
+		doc.update({"scheduled_on": day, "from_time": "10:00:00", "to_time": "11:00:00"})
 		doc.save()
-		later = (ends + timedelta(minutes=30)).strftime("%H:%M:00") if ends.hour < 23 else "23:59:00"
-		with no_google():
+		with (
+			no_google(),
+			patch.object(calendar, "now_datetime", return_value=get_datetime(f"{day} 10:10:00")),
+		):
 			calendar.reschedule_interview(
-				doc.name,
-				str(started.date()),
-				doc.from_time,
-				later,
-				["Administrator"],
-				"nh-test",
-				notify=False,
+				doc.name, day, "10:00:00", "11:30:00", ["Administrator"], "nh-test", notify=False
 			)
-			self.assertEqual(get_time(frappe.db.get_value(INTERVIEW, doc.name, "to_time")), get_time(later))
+			self.assertEqual(get_time(frappe.db.get_value(INTERVIEW, doc.name, "to_time")), get_time("11:30"))
 			# A new start that has passed is still refused.
-			earlier = (started - timedelta(minutes=5)).strftime("%H:%M:00")
-			with self.assertRaises(frappe.ValidationError):
+			with self.assertRaisesRegex(frappe.ValidationError, "has not passed"):
 				calendar.reschedule_interview(
-					doc.name, str(started.date()), earlier, later, ["Administrator"], "nh-test", notify=False
+					doc.name, day, "10:05:00", "11:30:00", ["Administrator"], "nh-test", notify=False
 				)
 
 	def test_calendar_reads_only_the_last_days_reminders(self):
@@ -513,7 +645,7 @@ class TestScheduleEndpoints(IntegrationTestCase):
 		super().tearDown()
 
 	def schedule(self) -> dict:
-		with no_google(), patch("frappe.sendmail"):
+		with no_google(), patch("frappe.sendmail") as self.sendmail:
 			return calendar.schedule_interview(
 				self.applicant,
 				TEST_STAGES[1],
@@ -525,28 +657,180 @@ class TestScheduleEndpoints(IntegrationTestCase):
 				email_candidate=False,
 			)
 
+	def reschedule(self, interview: str, from_time: str, panel: list[str]):
+		"""Reschedule, and return the candidate email mock and the panel's emails. The API's
+		result is kept as `self.result`."""
+		with (
+			no_google(),
+			patch("frappe.sendmail") as sendmail,
+			patch.object(interviews, "can_send_email", return_value=True),
+			patch.object(calendar.interview_email, "email_candidate") as email_candidate,
+		):
+			self.result = calendar.reschedule_interview(
+				interview, self.day, from_time, "11:00", panel, "nh-test"
+			)
+		return email_candidate, [call.kwargs for call in sendmail.call_args_list]
+
+	def test_schedule_without_invites_emails_the_panel(self):
+		with patch.object(interviews, "can_send_email", return_value=True):
+			self.schedule()
+		[email] = [call.kwargs for call in self.sendmail.call_args_list]
+		self.assertEqual(email["recipients"], [self.panel])
+		self.assertIn("Interview scheduled", email["subject"])
+
+	def test_schedule_with_the_event_in_google_does_not_email_the_panel(self):
+		with (
+			patch.object(interviews, "can_send_email", return_value=True),
+			patch.object(calendar, "_in_google", return_value=True),
+		):
+			self.schedule()
+		self.sendmail.assert_not_called()
+
+	def test_reschedule_to_the_same_time_says_nothing_has_moved(self):
+		interview = self.schedule()["interview"]
+		email_candidate, emails = self.reschedule(interview, "10:00", [self.panel])
+		self.assertFalse(self.result["moved"])
+		email_candidate.assert_not_called()
+		self.assertEqual(emails, [])
+		[comment] = frappe.get_all(
+			"Comment",
+			filters={"reference_name": interview, "content": ["like", "%nh-test%"]},
+			pluck="content",
+		)
+		self.assertNotIn("Rescheduled from", comment)
+		email_candidate, emails = self.reschedule(interview, "10:30", [self.panel])
+		self.assertTrue(self.result["moved"])
+		email_candidate.assert_called_once()
+		[email] = emails
+		self.assertIn("has moved", email["message"])
+		self.assertIn(get_system_timezone(), email["message"])
+
+	def test_a_new_link_at_the_same_time_is_not_a_move(self):
+		interview = self.schedule()["interview"]
+		with (
+			no_google(),
+			patch("frappe.sendmail") as sendmail,
+			patch.object(interviews, "can_send_email", return_value=True),
+			patch.object(calendar.interview_email, "email_candidate") as email_candidate,
+		):
+			result = calendar.reschedule_interview(
+				interview,
+				self.day,
+				"10:00",
+				"11:00",
+				[self.panel],
+				"nh-test",
+				meeting_type="link",
+				location="https://example.com/nh-new-room",
+			)
+		self.assertFalse(result["moved"])
+		self.assertEqual(email_candidate.call_args.args[1], calendar.interview_email.NEW_LINK)
+		# The panel hears of the new link too, as the Reschedule dialog says.
+		[email] = [call.kwargs for call in sendmail.call_args_list]
+		self.assertEqual(email["recipients"], [self.panel])
+		self.assertIn("New meeting link", email["subject"])
+		self.assertIn(
+			'<a href="https://example.com/nh-new-room">https://example.com/nh-new-room</a>',
+			email["message"],
+		)
+
+	def test_panel_emails_link_the_meeting_and_the_candidate(self):
+		interview = self.schedule()["interview"]
+		with (
+			no_google(),
+			patch("frappe.sendmail") as sendmail,
+			patch.object(interviews, "can_send_email", return_value=True),
+			patch.object(calendar.interview_email, "email_candidate"),
+		):
+			calendar.reschedule_interview(
+				interview,
+				self.day,
+				"10:30",
+				"11:00",
+				[self.panel],
+				"nh-test",
+				meeting_type="link",
+				location="https://example.com/nh-room?a=1&b=2",
+			)
+		[email] = [call.kwargs for call in sendmail.call_args_list]
+		message = email["message"]
+		link = "https://example.com/nh-room?a=1&amp;b=2"
+		self.assertIn(f'<a href="{link}">{link}</a>', message)
+		url = escape_html(candidate_url(self.applicant, tab="interview"))
+		self.assertIn(f'<a href="{url}">Open in Next Hire</a>', message)
+		# The candidate's date format: weekday, day month year, "to" between the times.
+		when = calendar.interview_email.when_text(self.day, "10:30", "11:00")
+		self.assertIn(f"has moved to {when}", message)
+		before = calendar.interview_email.when_text(self.day, "10:00", "11:00")
+		self.assertIn(f"It was on {before}", message)
+		self.assertIn(" to ", when)
+
+	def test_a_panel_link_that_is_not_a_web_link_is_left_out(self):
+		doc = frappe.get_doc(INTERVIEW, self.schedule()["interview"])
+		with patch("frappe.sendmail") as sendmail:
+			interviews._email_panel(doc, "{0}", "{0} {1} {2}", link="javascript:alert(1)")
+		self.assertNotIn("javascript", sendmail.call_args.kwargs["message"])
+
+	def test_reschedule_keeps_an_interview_without_invites_out_of_google(self):
+		interview = self.schedule()["interview"]
+		with (
+			patch.object(calendar, "_google_calendar", return_value="nh-calendar"),
+			patch.object(calendar, "_insert_in_google") as insert,
+		):
+			_email_candidate, emails = self.reschedule(interview, "10:30", [self.panel])
+		insert.assert_not_called()
+		event = calendar._interview_event(interview)
+		self.assertFalse(frappe.db.get_value(EVENT, event, "sync_with_google_calendar"))
+		[email] = emails
+		self.assertEqual(email["recipients"], [self.panel])
+
+	def test_a_new_panel_member_alone_hears_about_the_interview(self):
+		interview = self.schedule()["interview"]
+		added = make_user("nh-calendar-panel-2@example.com", ["Interviewer"])
+		with patch.object(interviews, "can_send_email", return_value=True):
+			email_candidate, emails = self.reschedule(interview, "10:00", [self.panel, added])
+		email_candidate.assert_not_called()
+		[email] = emails
+		self.assertEqual(email["recipients"], [added])
+		self.assertIn("Interview scheduled", email["subject"])
+
+	def test_an_interviewer_off_the_panel_cannot_change_the_interview(self):
+		interview = self.schedule()["interview"]
+		outsider = make_user("nh-calendar-outsider@example.com", [INTERVIEWER])
+		with set_user(outsider), no_google():
+			with self.assertRaises(frappe.PermissionError):
+				calendar.reschedule_interview(interview, self.day, "10:30", "11:00", [self.panel], "nh-test")
+			with self.assertRaises(frappe.PermissionError):
+				calendar.cancel_interview(interview, "nh-test")
+		with no_google(), patch("frappe.sendmail"):
+			calendar.cancel_interview(interview, "nh-test", email_candidate=False)
+		with set_user(outsider), no_google(), self.assertRaises(frappe.PermissionError):
+			calendar.restore_interview(interview, "Pending")
+		self.assertEqual(frappe.db.get_value(INTERVIEW, interview, "status"), "Cancelled")
+
 	def test_schedule_options_offer_the_interview_stage(self):
 		options = calendar.get_schedule_options(self.applicant)
 		self.assertEqual([row["stage"] for row in options["stages"]], [TEST_STAGES[1]])
 		self.assertEqual(options["default_stage"], TEST_STAGES[1])
 
 	def test_schedule_options_need_write_on_the_candidate(self):
-		has_permission = frappe.has_permission
-
-		# A site may give Interviewer write on Job Applicant, so take it away here.
-		def no_applicant_write(doctype, ptype="read", *args, **kwargs):
-			if doctype == JOB_APPLICANT and ptype == "write":
-				if kwargs.get("throw"):
-					raise frappe.PermissionError
-				return False
-			return has_permission(doctype, ptype, *args, **kwargs)
-
-		with (
-			set_user(self.panel),
-			patch("frappe.has_permission", no_applicant_write),
-			self.assertRaises(frappe.PermissionError),
-		):
-			calendar.get_schedule_options(self.applicant)
+		# A role of its own: a site may give Interviewer write on Job Applicant.
+		frappe.db.savepoint("nh_interview_writer")
+		self.addCleanup(frappe.clear_cache)
+		self.addCleanup(frappe.db.rollback, save_point="nh_interview_writer")
+		role = "nh-test Interview Writer"
+		with set_user("Administrator"):
+			frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert(
+				ignore_if_duplicate=True
+			)
+			add_permission(INTERVIEW, role)
+			update_permission_property(INTERVIEW, role, 0, "write", 1)
+		frappe.clear_cache()
+		with set_user(make_user("nh-calendar-writer@example.com", [role])):
+			self.assertTrue(frappe.has_permission(INTERVIEW, "write"))
+			self.assertFalse(frappe.has_permission(JOB_APPLICANT, "write", doc=self.applicant))
+			with self.assertRaises(frappe.PermissionError):
+				calendar.get_schedule_options(self.applicant)
 
 	def test_schedule_moves_the_candidate_and_sets_the_time_and_panel(self):
 		interview = self.schedule()["interview"]

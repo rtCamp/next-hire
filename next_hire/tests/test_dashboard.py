@@ -7,7 +7,7 @@ from frappe.utils import now_datetime, today
 
 from next_hire.api import dashboard as api
 from next_hire.tests.utils import make_user
-from next_hire.utils import MAX_PERIOD_DAYS, Period, buckets
+from next_hire.utils import MAX_PERIOD_DAYS, Period, buckets, source_key
 from next_hire.utils.constants import EMPLOYEE, JOB_APPLICANT, JOB_APPLICANT_OPEN, JOB_OFFER, JOB_OPENING
 
 ENDPOINTS = (
@@ -130,6 +130,6 @@ class TestDashboardCounts(IntegrationTestCase):
 		self.assertLessEqual(len(api.get_job_pipeline(limit=10_000)["rows"]), 100)
 
 	def test_source_bucket(self):
-		self.assertEqual(api._source_key("Employee Referral", "google"), ("Employee Referral", None))
-		self.assertEqual(api._source_key(None, " Google "), ("google", "campaign"))
-		self.assertEqual(api._source_key("", ""), (None, None))
+		self.assertEqual(source_key("Employee Referral", "google"), ("Employee Referral", None))
+		self.assertEqual(source_key(None, " Google "), ("google", "campaign"))
+		self.assertEqual(source_key("", ""), (None, None))

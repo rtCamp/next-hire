@@ -104,7 +104,7 @@ function reply(person: TrackerPerson): { label: string; theme: Theme } {
 	return person.reply ? REPLIES[person.reply] : { label: "No reply", theme: "gray" };
 }
 
-// Resend needs a Booking Link Email in Next Hire Settings, and asks first, naming who
+// Send needs a Booking Link Email in Next Hire Settings, and asks first, naming who
 // gets the email.
 const setup = useCalendarCall<SchedulingSetup>(
 	"get_scheduling_setup",
@@ -208,8 +208,7 @@ const jobLink = computed(() =>
 								Moved to {{ row.round }} on {{ stamp(row.moved_on) }}.
 							</template>
 							<template v-if="row.scheduler_link">
-								The stage email sends this booking link. Copy it to send it again,
-								or pick a time for them.
+								Copy or send this booking link, or pick a time for them.
 							</template>
 							<template v-else>
 								This round has no booking link.
@@ -238,7 +237,7 @@ const jobLink = computed(() =>
 								v-if="canResend"
 								variant="subtle"
 								icon-left="lucide-send"
-								label="Resend"
+								label="Send"
 								@click="resendOpen = true"
 							/>
 						</div>
@@ -327,7 +326,7 @@ const jobLink = computed(() =>
 	<ConfirmSend
 		v-if="row"
 		v-model:open="resendOpen"
-		title="Resend booking link"
+		title="Send booking link"
 		:message="`${row.applicant_name} gets an email with the ${
 			row.round ?? 'interview'
 		} booking link.`"

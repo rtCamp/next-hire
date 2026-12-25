@@ -45,4 +45,4 @@ def sync_upcoming() -> None:
 			except Exception:
 				frappe.clear_last_message()
 				frappe.log_error(f"Next Hire could not read the invite replies of Event {name}")
-		frappe.db.commit()  # nosemgrep
+		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit

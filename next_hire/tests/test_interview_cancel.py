@@ -7,7 +7,7 @@ from frappe.utils import getdate
 
 from next_hire.tests.test_feedback import make_interview
 from next_hire.tests.utils import make_user
-from next_hire.utils import interviews
+from next_hire.utils import interview_email, interviews
 from next_hire.utils.constants import (
 	INTERVIEW,
 	INTERVIEW_CANCELLED,
@@ -45,9 +45,9 @@ class TestCancelOnRejection(IntegrationTestCase):
 	def interview(self, doc, day, **values) -> str:
 		return make_interview(day, "10:00:00", [ALICE], job_applicant=doc.name, **values)
 
-	def run_hook(self, doc, can_email: bool = True):
+	def run_hook(self, doc, can_email: bool = True, in_google: bool = False):
 		with (
-			patch("next_hire.utils.interviews._close") as close,
+			patch("next_hire.utils.interviews._close", return_value=in_google) as close,
 			patch("next_hire.utils.interviews._email_panel") as email,
 			patch("next_hire.utils.interviews.can_send_email", return_value=can_email),
 		):
@@ -68,6 +68,13 @@ class TestCancelOnRejection(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value(INTERVIEW, cleared, "status"), INTERVIEW_CLEARED)
 		# Only the interview still to come tells its panel.
 		self.assertEqual([call.args[0].name for call in email.call_args_list], [upcoming])
+
+	def test_google_tells_the_panel_when_it_cancels_the_invite(self):
+		doc = applicant(JOB_APPLICANT_REJECTED, before="Open")
+		self.interview(doc, self.tomorrow)
+		close, email = self.run_hook(doc, in_google=True)
+		close.assert_called_once()
+		email.assert_not_called()
 
 	def test_no_email_without_an_outgoing_account(self):
 		doc = applicant(JOB_APPLICANT_REJECTED, before="Open")
@@ -102,6 +109,11 @@ class TestCancelOnRejection(IntegrationTestCase):
 		self.assertEqual(kwargs["subject"], "Cancelled: Tech <b>")
 		self.assertIn("Nh Test", kwargs["message"])
 		self.assertIn("Tech &lt;b&gt;", kwargs["message"])
+		self.assertIn(
+			interview_email.when_text(interview.scheduled_on, interview.from_time, interview.to_time),
+			kwargs["message"],
+		)
+		self.assertIn('?tab=interview">Open in Next Hire</a>', kwargs["message"])
 		self.assertEqual(kwargs["reference_name"], interview.name)
 
 	def test_undo_email_says_the_interview_is_back_on(self):

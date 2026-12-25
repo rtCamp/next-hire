@@ -32,7 +32,7 @@ export type SettingsValues = {
   slot_interval: string | null;
   /** The Email Template of the candidate's interview emails; empty sends the built-in one. */
   candidate_interview_template: string | null;
-  /** The Email Template Resend in Scheduling links sends; empty sends the built-in one. */
+  /** The Email Template Send in Scheduling links sends; empty sends the built-in one. */
   booking_link_template: string | null;
   /** Entering this Interview Stage starts the job's assignment. */
   assignment_stage: string | null;

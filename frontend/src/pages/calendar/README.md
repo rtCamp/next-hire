@@ -8,8 +8,9 @@ Route `/calendar`. Interviews in Day, Week, Month and Agenda views, with schedul
 - Left column (`CalendarSidebar`): month calendar, rounds with counts, and Needs your action.
 - Side panel (`EventPanel`): the interview, its panel with replies and feedback, and actions (Join, Submit feedback, Reschedule, Remind, Email, Cancel).
 - Schedule interview (`NewEventPanel`): opens from the header, by dragging on the grid, or from `?new=1&applicant=<name>`. It shows free times (`SlotPicker`) and the busy times of the picked people on the grid.
-- Reschedule (`RescheduleDialog`) and Cancel end with a toast that has Undo.
-- Scheduling links (`SchedulingLinksDialog`): interviews grouped as Needs a time, Waiting on panel, Declined and Confirmed.
+- Reschedule (`RescheduleDialog`) and Cancel end with a toast that has Undo. A reschedule at the same time (`moved` is false) shows "Interview updated".
+- Panel members without a connected Google Calendar are named under the free times, not in a toast.
+- Scheduling links (`SchedulingLinksDialog`): interviews grouped as Needs a time, Waiting on panel, Declined and Confirmed. Needs a time shows the round's booking link to copy or send.
 - frappe-ui has no calendar component, so the grids are drawn here with frappe-ui tokens.
 
 ## Endpoints
@@ -49,6 +50,7 @@ flowchart TD
 - The panel members are Event participants. The candidate is not, so they never see other addresses.
 - With the link left empty, Next Hire makes a Google Meet or Zoom meeting when the user's calendar can.
 - A booked slot comes from frappe_appointment (`next_hire.utils.integrations.frappe_appointment`). It shows like any interview. frappe_appointment sends its emails and moves its meeting.
+- A booking from an interview's link (its `interview_token`) is refused once the interview is cancelled or decided: the guest sees "This interview is no longer open for booking".
 
 ## Calculations
 
@@ -66,8 +68,12 @@ flowchart TD
 - Changes need write on the Interview. A user without an HR role must also be on its panel (`check_interview_change`, `check_on_panel`).
 - Only Pending or Under Review interviews can be rescheduled or cancelled. Cancel runs `cancel` in `next_hire.utils.interviews`, which a rejection also runs.
 - A start that has passed is refused, except the interview's own start: an interview under way can get a later end or a new panel.
-- Cancel and its Undo email the panel. Undo does not when Google sends the panel a new invite.
-- `get_busy` reads only times, so it skips the permissions of other people's interviews and Events.
+- Cancel and its Undo email the panel, except when Google does. For an Event in Google whose calendar is still signed in (also with its sync turned off), Cancel tells Google to email the panel (`sendUpdates="all"`) once the cancel is committed. The candidate, when an older Event invited them, is taken off quietly first; every other guest (panel, booking group) gets Google's cancellation. When the calendar is not signed in, Next Hire emails the panel. Undo sends a new Google invite when the interview had one.
+- Reschedule sends a change to Google only for an Event already in Google. An interview scheduled without invites stays out of Google.
+- When Google sends no invite, Schedule emails the panel, and Reschedule emails a new time or a new meeting link to the panel it keeps and the interview to members it adds. The candidate hears only of a new time or link. The Reschedule dialog names who gets what, and its button and checkbox say what changed: "Reschedule and notify" for a new time, "Save and notify" for a new link or added members, "Save" with no checkbox when nothing is sent.
+- Panel emails show the time as the candidate's do ("Mon, 28 Dec 2026, 13:00 to 14:00 (Asia/Kolkata)"), with the meeting link as a link (http or https only) and an "Open in Next Hire" link to the candidate's Interview tab.
+- The candidate's .ics for a cancel or a replaced time is `METHOD:CANCEL` with the same UID, the sender as ORGANIZER and the candidate as ATTENDEE, so calendar apps remove it.
+- `get_busy` reads only times, so it skips the permissions of other people's interviews and Events. A repeating Event counts on each of its days: Daily, Weekly on its weekdays, and Monthly, Quarterly, Half Yearly or Yearly on its start's day of the month.
 - The candidate's email shows only to users with the email permission on Job Applicant.
 - A pull from Google does not send an unchanged Event back (`next_hire.utils.integrations.calendar_push`), so nobody gets a second email.
 - Remind the panel sends at most one reminder per person in 24 hours, never to the sender.

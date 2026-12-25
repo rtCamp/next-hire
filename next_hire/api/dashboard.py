@@ -13,6 +13,7 @@ from frappe.utils import cint, create_batch, getdate, now_datetime, today
 from next_hire.next_hire.doctype.recruitment_funnel.recruitment_funnel import funnel_steps
 from next_hire.utils import (
 	COUNT,
+	IN_FILTER_CHUNK,
 	SUBMITTED,
 	Period,
 	applicant_statuses,
@@ -25,6 +26,7 @@ from next_hire.utils import (
 	posted_filters,
 	posted_on,
 	requires_hr_staff,
+	source_key,
 )
 from next_hire.utils.constants import (
 	EMPLOYEE,
@@ -46,8 +48,6 @@ from next_hire.utils.settings import closed_statuses
 WEEK_GRAIN_MAX_DAYS = 31
 # Hires by department shows this many rows. The last one is "Others" when there are more.
 MAX_DEPARTMENT_ROWS = 7
-# Applicant names per `in` filter, so a large cohort stays a reasonable query.
-IN_FILTER_CHUNK = 1000
 
 
 @frappe.whitelist(methods=["GET"])
@@ -126,7 +126,7 @@ def get_funnel(from_date: str | None = None, to_date: str | None = None) -> list
 @frappe.read_only()
 @requires_hr_staff
 def get_applicant_sources(from_date: str | None = None, to_date: str | None = None) -> dict:
-	"""Applicants per source. Each applicant counts once, see `_source_key`."""
+	"""Applicants per source. Each applicant counts once, see `source_key`."""
 	check_read(JOB_APPLICANT)
 	period = Period.from_args(from_date, to_date)
 	counts = _count_by_source([period.datetime_filter("creation")])
@@ -148,7 +148,7 @@ def get_hire_sources(from_date: str | None = None, to_date: str | None = None) -
 	hires = Counter(hire.source for hire in _get_hires(period))
 	applicants = _count_by_source([period.datetime_filter("creation")])
 	hired = _applied_in(period, _joined_since(period), fields=["name", "source", "custom_nh_utm_source"])
-	hired_applicants = Counter(_source_key(row.source, row.custom_nh_utm_source) for row in hired.values())
+	hired_applicants = Counter(source_key(row.source, row.custom_nh_utm_source) for row in hired.values())
 	rows = [
 		{
 			"source": source[0],
@@ -381,16 +381,6 @@ def _stage_funnel(period: Period, steps: list[dict]) -> list[dict]:
 	]
 
 
-def _source_key(source: str | None, utm_source: str | None) -> tuple[str | None, str | None]:
-	"""The one source an applicant counts in: their `source` when set (an employee
-	referral sets it to Employee Referral), otherwise their UTM source, lowercased and
-	tagged "campaign", otherwise not set."""
-	if source:
-		return (source, None)
-	utm = (utm_source or "").strip().lower()
-	return (utm, "campaign") if utm else (None, None)
-
-
 def _count_by_source(filters: list) -> Counter:
 	counts = Counter()
 	for row in frappe.get_list(
@@ -400,7 +390,7 @@ def _count_by_source(filters: list) -> Counter:
 		group_by="source, custom_nh_utm_source",
 		order_by=None,
 	):
-		counts[_source_key(row.source, row.custom_nh_utm_source)] += cint(row.count)
+		counts[source_key(row.source, row.custom_nh_utm_source)] += cint(row.count)
 	return counts
 
 
@@ -473,7 +463,7 @@ def _get_hires(period: Period) -> list[frappe._dict]:
 		hires.append(
 			frappe._dict(
 				joined_on=joined_on,
-				source=_source_key(applicant.source, applicant.custom_nh_utm_source),
+				source=source_key(applicant.source, applicant.custom_nh_utm_source),
 				job_opening=applicant.job_title,
 				days=max((joined_on - applied_on).days, 0),
 			)

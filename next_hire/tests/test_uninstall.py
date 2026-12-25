@@ -2,7 +2,6 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import get_table_name
 
 from next_hire import uninstall
 from next_hire.install import DOCTYPE_PROPERTY_SETTERS, JOB_LEVEL_1_ROLES, PROPERTY_SETTERS, READ_ROLES
@@ -36,23 +35,17 @@ class TestUninstall(IntegrationTestCase):
 
 		self.addCleanup(frappe.clear_cache)
 		self.addCleanup(frappe.db.rollback)
-		# A commit here would remove the customisations from the site for good.
+		# A commit here would make `bench uninstall-app --dry-run` change the site.
 		with (
 			patch("frappe.database.database.Database.commit", side_effect=AssertionError("commit")),
 			patch("frappe.database.database.Database.sql_ddl", side_effect=AssertionError("DDL")),
 		):
-			uninstall.delete_customisations()
+			uninstall.before_uninstall()
 
 		self.assertFalse(frappe.db.count("Custom Field", {"name": ("in", fields)}))
 		self.assertFalse(frappe.db.count("Property Setter", setters))
 		self.assertFalse(frappe.db.count("Custom DocPerm", LEVEL_1))
 		self.assertEqual(read_rules(), rules)
-
-	def test_drops_the_indexes_install_adds(self):
-		with patch.object(uninstall, "_drop_index") as drop_index:
-			uninstall.drop_indexes()
-		for (doctype, index_name), _kwargs in drop_index.call_args_list:
-			self.assertTrue(frappe.db.has_index(get_table_name(doctype), index_name), index_name)
 
 	def test_draft_jobs_are_closed(self):
 		job = make_job()

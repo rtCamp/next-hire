@@ -1,7 +1,7 @@
 from unittest.mock import patch
 
 import frappe
-from frappe.model.document import Document
+from frappe.model.meta import Meta
 from frappe.tests import IntegrationTestCase, set_user
 
 from next_hire.api import sourcing
@@ -108,7 +108,7 @@ class TestAddCandidates(IntegrationTestCase):
 
 	def test_add_context_hides_the_stages_without_level_1_read(self):
 		self.assertTrue(sourcing.get_add_context(self.job)["stages"])
-		with patch.object(Document, "has_permlevel_access_to", return_value=False):
+		with patch.object(Meta, "get_permlevel_access", return_value=[0]):
 			self.assertEqual(sourcing.get_add_context(self.job)["stages"], [])
 
 

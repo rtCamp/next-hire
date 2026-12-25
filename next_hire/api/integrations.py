@@ -150,9 +150,10 @@ def google_callback(code: str | None = None, state: str | None = None, error: st
 	doc.refresh_token = answer["refresh_token"]
 	if doc.meta.has_field(APPOINTMENT_AUTHORIZED):
 		doc.set(APPOINTMENT_AUTHORIZED, 1)
+	# The state is bound to the session user and to their own calendar, made in `connect_google_calendar`.
 	doc.save(ignore_permissions=True)
 	# A GET request is not committed by Frappe; the token must stay.
-	frappe.db.commit()  # nosemgrep
+	frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
 	return _back("connected", back_to)
 
 

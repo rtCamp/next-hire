@@ -76,9 +76,25 @@ class TestSchedulingLinks(IntegrationTestCase):
 		self.assertIn("SUMMARY:HR Interview interview · Engineer\\, Web", ics)
 		self.assertNotIn("ATTENDEE", ics)
 		self.assertNotIn("ORGANIZER", ics)
-		cancelled = interview_email.calendar_file(doc, "HR Interview", None, None, slot, cancelled=True)
-		self.assertIn("STATUS:CANCELLED", cancelled)
+		self.assertIn("METHOD:PUBLISH", ics)
+		with patch.object(interview_email, "default_sender", return_value="HR <hr@example.com>"):
+			cancelled = interview_email.calendar_file(
+				doc, "HR Interview", None, None, slot, cancelled=True, attendee="nh-cand@example.com"
+			)
+		lines = cancelled.split("\r\n")
+		# RFC 5546: a cancel names its organizer and the attendee it removes the event for.
+		for line in (
+			"METHOD:CANCEL",
+			"STATUS:CANCELLED",
+			f"UID:nh-int-ics@{frappe.local.site}",
+			"ORGANIZER:mailto:hr@example.com",
+			"ATTENDEE:mailto:nh-cand@example.com",
+		):
+			self.assertIn(line, lines)
 		self.assertNotIn("LOCATION", cancelled)
+		sequence = [line for line in lines if line.startswith("SEQUENCE:")]
+		self.assertEqual(len(sequence), 1)
+		self.assertGreater(int(sequence[0].split(":")[1]), 0)
 
 	def test_resend_needs_an_open_interview_without_a_time(self):
 		doc = frappe._dict(

@@ -134,6 +134,26 @@ class TestFrappeAppointment(IntegrationTestCase):
 				frappe_appointment.link_booking(booked_event(before=booked_event(**linked), **linked))
 		steps.assert_not_called()
 
+	def test_a_closed_interview_refuses_a_booking_from_its_link(self):
+		open_ = make_interview()
+		cancelled = make_interview(status=INTERVIEW_CANCELLED)
+		submitted = make_interview()
+		frappe.db.set_value(INTERVIEW, submitted, "docstatus", 1)
+		# A booking page's Zoom meeting is found through its group, a frappe_appointment table.
+		has_app = frappe_appointment.installed()
+		zoom = {"custom_meeting_provider": "Zoom", "custom_meet_data": '{"id": 7}'} if has_app else {}
+		with booking_steps(), patch.object(frappe_appointment, "_delete_zoom") as delete_zoom:
+			for interview in (cancelled, submitted):
+				with self.assertRaisesRegex(frappe.ValidationError, "no longer open for booking"):
+					frappe_appointment.refuse_closed_booking(
+						booked_event(token=interview_token(interview), **zoom)
+					)
+			# The open interview's booking, and one without a valid token, are not refused.
+			frappe_appointment.refuse_closed_booking(booked_event(token=interview_token(open_)))
+			frappe_appointment.refuse_closed_booking(booked_event(cancelled, token="not-a-token"))
+			frappe_appointment.refuse_closed_booking(booked_event(token=encrypt(f"nh-interview:{open_}x")))
+		self.assertEqual([c.args[1] for c in delete_zoom.call_args_list], [7, 7] if has_app else [])
+
 	def test_a_linked_booking_moves_without_a_token(self):
 		interview = make_interview()
 		linked = {"reference_doctype": INTERVIEW, "reference_docname": interview}
@@ -171,9 +191,8 @@ class TestFrappeAppointment(IntegrationTestCase):
 		group.name = "nh-test-desk"
 		group.db_insert()
 		day = add_days(today(), 5)
-		set_user(make_user("nh-booking-desk@example.com", ["Employee"]))
-		self.addCleanup(set_user, "Administrator")
 		with (
+			set_user(make_user("nh-booking-desk@example.com", ["Employee"])),
 			no_google(),
 			# frappe_appointment's own work on a booked Event: members, Meet, Google and emails.
 			patch.object(event_override.EventOverride, "before_insert"),

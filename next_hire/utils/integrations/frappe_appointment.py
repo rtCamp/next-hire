@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, unquote, urlencode, urlsplit, urlunsplit
 
 import frappe
 from cryptography.fernet import Fernet, InvalidToken
+from frappe import _
 from frappe.utils import get_datetime, get_system_timezone, get_time, get_url, getdate
 from frappe.utils.password import encrypt, get_encryption_key
 
@@ -138,6 +139,22 @@ def is_booked(event) -> bool:
 	return bool(installed() and (event.get("custom_appointment_group") or event.get("custom_user_calendar")))
 
 
+def refuse_closed_booking(doc) -> None:
+	"""Event `before_insert`: refuse a booking from an interview's link once the interview is
+	cancelled or decided, so the guest sees why and no one's time is held. A booking without a
+	valid token is not Next Hire's and is left alone."""
+	if not is_booked(doc):
+		return
+	interview = _token_interview(doc)
+	if not interview or _undecided(interview):
+		return
+	# frappe_appointment made the booking's Zoom meeting before this hook.
+	if doc.get("custom_meeting_provider") == "Zoom" and doc.get("custom_meet_data"):
+		calendar = frappe.db.get_value(APPOINTMENT_GROUP, doc.custom_appointment_group, "event_creator")
+		_delete_zoom(calendar, _zoom_id(doc))
+	frappe.throw(_("This interview is no longer open for booking. Please contact the hiring team."))
+
+
 def link_booking(doc) -> None:
 	"""Tie a booked Event to its Interview and copy its time. Other Events of the Interview are
 	deleted, and the candidate is emailed when HR had scheduled one.
@@ -219,7 +236,8 @@ def _token_interview(event) -> str | None:
 		claim = Fernet(get_encryption_key()).decrypt(token, ttl=BOOKING_TOKEN_TTL).decode()
 	except InvalidToken:
 		return None
-	# Links sent before the prefix carry the bare name: only the group match below binds them.
+	# Another installed app may issue the bare name; Next Hire's own links carry the prefix. The
+	# group match below binds both.
 	interview = claim.removeprefix(BOOKING_TOKEN_PREFIX)
 	group = event.get("custom_appointment_group")
 	if group and group == _booking_group(interview):
@@ -236,8 +254,8 @@ def _booking_group(interview: str) -> str | None:
 
 
 def _drop_other_events(interview: str, keep: str) -> list:
-	"""Delete the Interview's other Events: their invites are cancelled (Frappe, or
-	frappe_appointment for its Zoom meeting), and the booked Event is the one left.
+	"""Delete the Interview's other Events: Google emails the guests their cancel
+	(`delete_event`; frappe_appointment deletes its Zoom meeting), and the booked Event is the one left.
 	Returns the ones HR scheduled (not booked), with their times."""
 	meta = frappe.get_meta(EVENT)
 	events = frappe.get_all(

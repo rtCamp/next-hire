@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { Button, Dropdown, Select, Spinner, toast } from "frappe-ui";
+import { Button, Dropdown, Select, Spinner } from "frappe-ui";
 import { boot } from "../../../data/boot";
 import {
 	isoDate,
@@ -151,21 +151,10 @@ const durationOptions = DURATIONS.map((minutes) => ({
 	value: String(minutes),
 }));
 // Panel members whose Google Calendar is not connected: their own Google meetings are
-// unknown, so a time can look free when it is not. Named under the times, and in a
-// toast when one is added to the panel.
+// unknown, so a time can look free when it is not. Named under the times.
 const unconnected = computed(() =>
 	props.users.filter((user) => busy.data?.calendars?.[user] === false)
 );
-watch(unconnected, (now, before) => {
-	const added = now.filter((user) => !before.includes(user));
-	if (!added.length) return;
-	const who = added.map((user) => props.names[user] ?? user).join(", ");
-	toast.info(
-		`${who} ${
-			added.length > 1 ? "have" : "has"
-		} not connected Google Calendar, so only their interviews and leave count as busy.`
-	);
-});
 const unconnectedText = computed(() => {
 	const names = unconnected.value.map((user) => props.names[user] ?? user);
 	if (!names.length) return "";

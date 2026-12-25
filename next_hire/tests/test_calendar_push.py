@@ -123,8 +123,10 @@ class TestSignedIn(IntegrationTestCase):
 			}
 		).insert(ignore_permissions=True)
 		self.addCleanup(frappe.delete_doc, GOOGLE_CALENDAR, self.calendar.name, force=True)
+		frappe.local.request_cache.clear()
 
 	def signed_in(self, answer=None, error=None) -> bool:
+		frappe.local.request_cache.clear()
 		reply = MagicMock()
 		reply.json.return_value = answer
 		with patch.object(calendar_push.requests, "post", return_value=reply, side_effect=error) as post:
@@ -144,6 +146,14 @@ class TestSignedIn(IntegrationTestCase):
 		frappe.db.delete("__Auth", {"doctype": GOOGLE_CALENDAR, "name": self.calendar.name})
 		with patch.object(calendar_push.requests, "post", side_effect=AssertionError("Google")):
 			self.assertFalse(calendar_push.signed_in(self.calendar.name))
+
+	def test_google_is_asked_once_a_request(self):
+		reply = MagicMock()
+		reply.json.return_value = {"access_token": "nh-token"}
+		with patch.object(calendar_push.requests, "post", return_value=reply) as post:
+			self.assertTrue(calendar_push.signed_in(self.calendar.name))
+			self.assertTrue(calendar_push.signed_in(self.calendar.name))
+		post.assert_called_once()
 
 	def test_a_passing_failure_keeps_the_sync(self):
 		event = frappe._dict(name="nh-any", sync_with_google_calendar=1, google_calendar=self.calendar.name)
