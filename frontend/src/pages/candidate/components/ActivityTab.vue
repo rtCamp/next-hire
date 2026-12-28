@@ -10,6 +10,7 @@ import NoteEditor from "./NoteEditor.vue";
 import NoteItem from "./NoteItem.vue";
 import { DocType } from "../../../constants";
 import { boot } from "../../../data/boot";
+import { reopened } from "../../../data/notifications";
 import { showError } from "../../../data/notify";
 import { daysAgo, parseDate, shortDate, timeLabel } from "../../../data/format";
 import { stripTags } from "../../../data/html";
@@ -63,20 +64,24 @@ const linkedNote = useQueryState("note");
 const highlightedNote = ref("");
 let shownNote = "";
 let highlightTimer: ReturnType<typeof setTimeout> | undefined;
-watch(
-	[linkedNote, () => activity.data],
-	([note]) => {
-		if (!note || note === shownNote) return;
-		const element = document.querySelector(`[data-note="${CSS.escape(note)}"]`);
-		if (!element) return;
-		shownNote = note;
-		element.scrollIntoView({ block: "center", behavior: "smooth" });
-		highlightedNote.value = note;
-		clearTimeout(highlightTimer);
-		highlightTimer = setTimeout(() => (highlightedNote.value = ""), HIGHLIGHT_MS);
-	},
-	{ flush: "post", immediate: true }
-);
+function showLinkedNote(note: string) {
+	if (!note || note === shownNote) return;
+	const element = document.querySelector(`[data-note="${CSS.escape(note)}"]`);
+	if (!element) return;
+	shownNote = note;
+	element.scrollIntoView({ block: "center", behavior: "smooth" });
+	highlightedNote.value = note;
+	clearTimeout(highlightTimer);
+	highlightTimer = setTimeout(() => (highlightedNote.value = ""), HIGHLIGHT_MS);
+}
+watch([linkedNote, () => activity.data], ([note]) => showLinkedNote(note), {
+	flush: "post",
+	immediate: true,
+});
+watch(reopened, () => {
+	shownNote = "";
+	showLinkedNote(linkedNote.value);
+});
 onBeforeUnmount(() => clearTimeout(highlightTimer));
 
 const ICONS: Record<ActivityItem["kind"], string> = {

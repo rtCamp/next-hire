@@ -51,6 +51,9 @@ export type Notifications = {
 /** The unread count in the sidebar, shared by the sidebar and the sheet. */
 export const unreadCount = ref(0);
 
+/** Bumped when a notification opens the page already shown, so its note is shown again. */
+export const reopened = ref(0);
+
 // No realtime socket in the app: the count refreshes every minute while the tab is
 // visible, when the window gets focus, and after each read or unread.
 const POLL_MS = 60_000;

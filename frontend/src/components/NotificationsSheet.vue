@@ -14,6 +14,7 @@ import { showError } from "../data/notify";
 import {
 	GET_NOTIFICATIONS,
 	markRead,
+	reopened,
 	unreadCount,
 	type AppNotification,
 	type NotificationTab,
@@ -140,7 +141,10 @@ async function openItem(item: AppNotification) {
 	}
 	if (item.path?.startsWith(`${APP_ROUTE}/`)) {
 		open.value = false;
-		await router.push(item.path.slice(APP_ROUTE.length));
+		const target = item.path.slice(APP_ROUTE.length);
+		if (router.resolve(target).fullPath === router.currentRoute.value.fullPath)
+			reopened.value++;
+		else await router.push(target);
 	} else if (item.doctype && item.docname) {
 		window.open(deskUrl(item.doctype, item.docname), "_blank", "noopener");
 	}
