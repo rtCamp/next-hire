@@ -223,6 +223,48 @@ class TestConnectGoogleCalendar(IntegrationTestCase):
 		)
 		calendar = frappe.get_doc(GOOGLE_CALENDAR, sign_in["calendar"])
 		self.assertEqual((calendar.user, calendar.enable), (frappe.session.user, 1))
+		self.assertEqual(calendar.google_calendar_id, frappe.session.user)
+
+	def test_connect_moves_a_primary_calendar_to_the_user_s_email(self):
+		calendar = self.connect()["calendar"]
+		frappe.db.set_value(GOOGLE_CALENDAR, calendar, "google_calendar_id", integrations.PRIMARY)
+		self.connect()
+		self.assertEqual(
+			frappe.db.get_value(GOOGLE_CALENDAR, calendar, "google_calendar_id"), frappe.session.user
+		)
+
+	def test_reauthorize_keeps_what_the_calendar_syncs(self):
+		calendar = self.connect()["calendar"]
+		frappe.db.set_value(
+			GOOGLE_CALENDAR, calendar, {"refresh_token": "nh-token", "pull_from_google_calendar": 0}
+		)
+		self.connect()
+		self.assertEqual(frappe.db.get_value(GOOGLE_CALENDAR, calendar, "pull_from_google_calendar"), 0)
+
+	def test_get_google_asks_to_reauthorize_a_sign_in_frappe_appointment_marked(self):
+		if not frappe.get_meta(GOOGLE_CALENDAR).has_field(integrations.APPOINTMENT_AUTHORIZED):
+			self.skipTest("Frappe Appointment is not installed")
+		calendar = self.connect()["calendar"]
+		frappe.db.set_value(GOOGLE_CALENDAR, calendar, "refresh_token", "nh-token")
+		frappe.db.set_value(GOOGLE_CALENDAR, calendar, integrations.APPOINTMENT_AUTHORIZED, 0)
+		self.assertTrue(integrations.get_google()["calendar"]["needs_reauthorization"])
+
+	def test_starting_reauthorize_keeps_asking_until_google_signs_in(self):
+		if not frappe.get_meta(GOOGLE_CALENDAR).has_field(integrations.APPOINTMENT_AUTHORIZED):
+			self.skipTest("Frappe Appointment is not installed")
+		calendar = self.connect()["calendar"]
+		frappe.db.set_value(GOOGLE_CALENDAR, calendar, "refresh_token", "nh-token")
+		frappe.db.set_value(GOOGLE_CALENDAR, calendar, integrations.APPOINTMENT_AUTHORIZED, 0)
+		self.connect()
+		self.assertTrue(integrations.get_google()["calendar"]["needs_reauthorization"])
+
+	def test_get_google_never_asks_to_reauthorize_without_frappe_appointment(self):
+		calendar = self.connect()["calendar"]
+		frappe.db.set_value(GOOGLE_CALENDAR, calendar, "refresh_token", "nh-token")
+		with patch.object(integrations, "APPOINTMENT_AUTHORIZED", "nh_missing_field"):
+			google = integrations.get_google()
+		self.assertTrue(google["calendar"]["connected"])
+		self.assertFalse(google["calendar"]["needs_reauthorization"])
 
 	def test_connect_needs_google_set_up(self):
 		with (
