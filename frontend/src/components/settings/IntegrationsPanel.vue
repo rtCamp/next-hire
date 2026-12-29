@@ -115,7 +115,7 @@ const status = computed(() => {
 });
 const sub = computed(() => {
 	if (needsReauthorization.value)
-		return "Google no longer accepts your sign-in. Reauthorize to keep syncing";
+		return "Your Google sign-in has expired. Reauthorize to keep syncing";
 	return connected.value
 		? `Syncing for ${google.data?.email} · only you can see and change it`
 		: "Busy times and interview invites, from your own calendar";
