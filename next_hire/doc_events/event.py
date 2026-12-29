@@ -1,5 +1,9 @@
 from next_hire.utils.integrations.calendar_push import hold_unchanged_push, release_push
-from next_hire.utils.integrations.frappe_appointment import drop_zoom, link_booking
+from next_hire.utils.integrations.frappe_appointment import drop_zoom, link_booking, refuse_closed_booking
+
+
+def before_insert(doc, method=None):
+	refuse_closed_booking(doc)
 
 
 def after_insert(doc, method=None):

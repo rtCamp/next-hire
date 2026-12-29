@@ -17,6 +17,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 import frappe
 from frappe import _
 from frappe.utils import get_url, today
+from frappe.utils.background_jobs import is_job_enqueued
 from frappe.utils.xlsxutils import make_xlsx
 
 from next_hire.api.candidates import _list_filters, _search_filters, candidate_page
@@ -111,6 +112,7 @@ LISTS = {
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_export_fields(list_name: str) -> dict:
 	spec = _get_list(list_name)
 	return {
@@ -127,9 +129,8 @@ def export_list(
 	file_format: str = "csv",
 	page: str | None = None,
 ) -> dict:
-	"""Returns the file of a short list (`csv`, or `content` in base64), the kept file of
-	the same export (`file_url`), or `running` with the `id` to poll `get_export` with.
-	`page` is the list's URL, which the notification of a background export opens."""
+	"""Export a list. Returns the file, or `running` with the `id` to poll `get_export`. `page` is
+	the URL the notification opens."""
 	spec = _get_list(list_name)
 	params = _parse_params(spec, params)
 	fields = _parse_fields(spec, fields)
@@ -156,11 +157,12 @@ def export_list(
 
 @frappe.whitelist(methods=["GET"])
 def get_export(export_id: str) -> dict:
-	if not isinstance(export_id, str):
-		frappe.throw(_("Unknown export"))
 	cached = frappe.cache.get_value(_cache_key(export_id))
 	if not cached or (cached["status"] == READY and not _file_exists(cached["file_url"])):
 		return {"status": MISSING, "id": export_id}
+	if cached["status"] == RUNNING and not is_job_enqueued(_cache_key(export_id)):
+		# The worker died or was stopped before the job finished.
+		return {"status": FAILED, "error": _("The export failed. Try again."), "id": export_id}
 	return {**cached, "id": export_id}
 
 
@@ -183,7 +185,7 @@ def build_export(
 				"file_name": f"{spec.filename(params)}.{file_format}",
 				"folder": _export_folder(),
 				"is_private": 1,
-				"content": _render(table, file_format, spec.title),
+				"content": _render(table, file_format, _(spec.title)),
 			}
 		)
 		# A private File opens for its owner only, and holds rows the user could read.
@@ -204,7 +206,8 @@ def build_export(
 		"rows": rows,
 		"truncated": truncated,
 	}
-	_remember(key, ready, KEEP_SECONDS)
+	# After the commit: before it, `get_export` cannot see the File yet and answers missing.
+	frappe.db.after_commit.add(lambda: _remember(key, ready, KEEP_SECONDS))
 	message = _("Your export of {0} is ready to download ({1} rows).").format(
 		_list_label(list_name), f"{rows:,}"
 	)
@@ -215,7 +218,7 @@ def build_export(
 
 def _export_now(spec: ExportList, params: dict, fields: list[str], file_format: str) -> dict:
 	table, rows, truncated = _read_table(spec, params, fields)
-	content = _render(table, file_format, spec.title)
+	content = _render(table, file_format, _(spec.title))
 	if file_format == "csv":
 		file = {"csv": content}
 	else:
@@ -234,7 +237,7 @@ def _enqueue(list_name: str, params: dict, fields: list[str], file_format: str, 
 		build_export,
 		queue="long",
 		timeout=JOB_TIMEOUT,
-		job_id=f"next_hire:export:{frappe.session.user}:{key}",
+		job_id=_cache_key(key),
 		deduplicate=True,
 		list_name=list_name,
 		params=params,
@@ -301,7 +304,7 @@ def _csv_cell(value):
 
 
 def _get_list(list_name) -> ExportList:
-	spec = LISTS.get(list_name) if isinstance(list_name, str) else None
+	spec = LISTS.get(list_name)
 	if not spec:
 		frappe.throw(_("Unknown list: {0}").format(list_name))
 	check_read(spec.doctype)
@@ -310,7 +313,7 @@ def _get_list(list_name) -> ExportList:
 
 
 def _parse_params(spec: ExportList, params) -> dict:
-	params = frappe.parse_json(params) if isinstance(params, str) else params
+	params = frappe.parse_json(params)
 	if not isinstance(params, dict):
 		frappe.throw(_("Export needs the list's params"))
 	params = {key: value for key, value in params.items() if key in spec.params and value is not None}
@@ -321,7 +324,7 @@ def _parse_params(spec: ExportList, params) -> dict:
 
 
 def _parse_fields(spec: ExportList, fields) -> list[str]:
-	fields = frappe.parse_json(fields) if isinstance(fields, str) else fields
+	fields = frappe.parse_json(fields)
 	if not isinstance(fields, list):
 		frappe.throw(_("Export needs the fields to write"))
 	known = {field.key for field in spec.fields()}
@@ -355,7 +358,9 @@ def _kept_export(key: str) -> dict | None:
 	cached = frappe.cache.get_value(_cache_key(key))
 	if not cached:
 		return None
-	if cached["status"] == RUNNING or (cached["status"] == READY and _file_exists(cached["file_url"])):
+	if cached["status"] == RUNNING and is_job_enqueued(_cache_key(key)):
+		return {**cached, "id": key}
+	if cached["status"] == READY and _file_exists(cached["file_url"]):
 		return {**cached, "id": key}
 	return None
 

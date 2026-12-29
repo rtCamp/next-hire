@@ -2,7 +2,7 @@ import { ref } from "vue";
 import { call, toast } from "frappe-ui";
 import { refreshAll, useCachedCall } from "./call";
 import { usePagedCall } from "./paged";
-import { showError } from "./notify";
+import { errorMessage, showError } from "./notify";
 
 const API = "next_hire.api.settings.";
 
@@ -16,9 +16,14 @@ export type SettingsValues = {
   stage_email_mode: string | null;
   closed_statuses: string | null;
   feedback_alerts: number | null;
-  hiring_manager_role: string | null;
   /** A new job without stages gets the stages of this Interview Pipeline Template. */
   default_pipeline_template: string | null;
+  job_approval: number | null;
+  job_self_approval: number | null;
+  job_approval_reminder: number | null;
+  job_approval_reminder_days: number | null;
+  job_review_reminder: number | null;
+  job_review_months: number | null;
   /** The first start time Schedule interview offers, "HH:MM:SS". */
   interview_day_start: string | null;
   /** Interviews end by this time, "HH:MM:SS". */
@@ -27,7 +32,7 @@ export type SettingsValues = {
   slot_interval: string | null;
   /** The Email Template of the candidate's interview emails; empty sends the built-in one. */
   candidate_interview_template: string | null;
-  /** The Email Template Resend in Scheduling links sends; empty sends the built-in one. */
+  /** The Email Template Send in Scheduling links sends; empty sends the built-in one. */
   booking_link_template: string | null;
   /** Entering this Interview Stage starts the job's assignment. */
   assignment_stage: string | null;
@@ -97,11 +102,13 @@ export function useSettings(enabled: () => boolean = () => true) {
   return useCachedCall<Settings>(API + "get_settings", () => ({}), enabled);
 }
 
-/** Runs a settings write, with a success toast. Returns false and shows the error when it fails. */
+/** Runs a settings write, with a success toast. Returns false when it fails, and gives the
+ * error to `failed` (shown in the dialog) or else as a toast. */
 export async function saveSetting(
   method: string,
   params: Record<string, unknown>,
-  done = "Saved"
+  done = "Saved",
+  failed?: (message: string) => void
 ): Promise<boolean> {
   try {
     await call(method.includes(".") ? method : API + method, params);
@@ -110,7 +117,8 @@ export async function saveSetting(
     refreshAll();
     return true;
   } catch (error) {
-    showError(error, "Could not save");
+    if (failed) failed(errorMessage(error) || "Could not save");
+    else showError(error, "Could not save");
     return false;
   }
 }

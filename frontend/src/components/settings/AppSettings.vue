@@ -171,16 +171,16 @@ const phoneTabs = computed(() => {
 			</PageMessage>
 			<template v-else-if="settings.data">
 				<SettingsPanel value="general">
-					<GeneralPanel :settings="settings.data" @saved="settings.reload()" />
+					<GeneralPanel :settings="settings.data" />
 				</SettingsPanel>
 				<SettingsPanel value="jobs">
-					<JobsPanel :settings="settings.data" @saved="settings.reload()" />
+					<JobsPanel :settings="settings.data" />
 				</SettingsPanel>
 				<SettingsPanel value="interviews">
-					<InterviewsPanel :settings="settings.data" @saved="settings.reload()" />
+					<InterviewsPanel :settings="settings.data" />
 				</SettingsPanel>
 				<SettingsPanel value="offers">
-					<OffersPanel :settings="settings.data" @saved="settings.reload()" />
+					<OffersPanel :settings="settings.data" />
 				</SettingsPanel>
 				<SettingsPanel v-if="settings.data.stages" value="stages">
 					<StagesPanel :stages="settings.data.stages" @changed="settings.reload()" />

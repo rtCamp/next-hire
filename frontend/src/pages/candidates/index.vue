@@ -35,7 +35,7 @@ import {
 	type Stages,
 } from "../../data/candidates";
 import { DocType } from "../../constants";
-import { canCreate, canDelete, canExport, canWrite } from "../../data/boot";
+import { canCreate, canDelete, canExport, canRead, canWrite } from "../../data/boot";
 import { plural } from "../../data/format";
 import { useQueryState } from "../../data/query";
 import { isPhone } from "../../data/screen";
@@ -133,17 +133,21 @@ const filterFields = computed<FilterField[]>(() => [
 		placeholder: "Type a name or email",
 		operators: [{ label: "contains", value: "like" }],
 	},
-	{
-		key: "job",
-		label: "Job",
-		// Every job, open or closed, searched on the server: not only the job menu's ten.
-		control: "link",
-		doctype: DocType.JOB_OPENING,
-		valueLabel: (value) => jobOptions.value?.jobs.find((row) => row.name === value)?.title,
-		single: true,
-		placeholder: "Pick a job",
-		operators: [{ label: "is", value: "=" }],
-	},
+	...(canRead(DocType.JOB_OPENING)
+		? ([
+				{
+					key: "job",
+					label: "Job",
+					control: "link",
+					doctype: DocType.JOB_OPENING,
+					valueLabel: (value) =>
+						jobOptions.value?.jobs.find((row) => row.name === value)?.title,
+					single: true,
+					placeholder: "Pick a job",
+					operators: [{ label: "is", value: "=" }],
+				},
+		  ] as FilterField[])
+		: []),
 	...meta.fields.value,
 ]);
 const listParams = computed(() => ({

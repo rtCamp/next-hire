@@ -84,7 +84,7 @@ const scheduleApplicant = computed({
 	get: () => scheduleFor.value || null,
 	set: (value: string | null) => (scheduleFor.value = value ?? ""),
 });
-const canSchedule = canWrite(DocType.INTERVIEW);
+const canSchedule = canWrite(DocType.INTERVIEW) && canWrite(DocType.JOB_APPLICANT);
 const TRACKER_GROUPS: TrackerGroup[] = ["needs_time", "waiting", "declined", "confirmed"];
 const linksGroup = useQueryState<TrackerGroup | "">("links", "", ["", ...TRACKER_GROUPS]);
 const linksOpen = computed({
@@ -344,13 +344,15 @@ function scheduled(interview: string, date: string) {
 	selected.value = interview;
 	refresh();
 }
-function moved(date: string, before: CalendarEvent, notify: boolean) {
+function moved(date: string, before: CalendarEvent, notify: boolean, timeMoved: boolean) {
 	day.value = date;
 	refresh();
-	toast.success("Interview rescheduled", {
-		description: `${before.applicant_name} · was ${longDate(before.date)}${
-			before.from_time ? ` at ${timeLabel(before.from_time)}` : ""
-		}`,
+	toast.success(timeMoved ? "Interview rescheduled" : "Interview updated", {
+		description: timeMoved
+			? `${before.applicant_name} · was ${longDate(before.date)}${
+					before.from_time ? ` at ${timeLabel(before.from_time)}` : ""
+			  }`
+			: before.applicant_name,
 		action: {
 			label: "Undo",
 			onClick: () => undo(() => undoReschedule(before, notify), before),

@@ -19,7 +19,8 @@ The header (`components/analytics/AnalyticsHeader.vue`) is shared by the three A
 ## Calculations
 
 - Time to hire: days from the application to the Employee's date of joining.
-- Time to fill: days from the job's posted date to joining.
+- Time to fill: days from the date the job last opened (Opened On) to joining. For a candidate who applied before the job was reopened, from its posted date.
+- Where the time goes: each step's days are averaged over the hires that have stage moves. Hires without moves (for example, hired before Next Hire was installed) are left out.
 - Offer acceptance: accepted offers out of the offers answered in the period.
 - A step's target is the sum of the average time limits of its stages.
 - Targets: 30 days to hire, 45 days open (`TIME_TO_HIRE_TARGET_DAYS`, `TIME_TO_FILL_TARGET_DAYS` in `next_hire.utils.constants`).

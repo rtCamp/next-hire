@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { Checkbox } from "frappe-ui";
 import DebouncedInput from "../DebouncedInput.vue";
 import { useCachedCall } from "../../data/call";
@@ -18,13 +18,24 @@ const library = useCachedCall<LibrarySkill[]>(EVALUATION_API + "get_skills", () 
 }));
 
 const picked = computed(() => new Set(skills.value.map((row) => row.skill)));
+
+const counts = reactive(new Map<string, number>());
+watch(
+	() => library.data,
+	(rows) => rows?.forEach((row) => counts.set(row.skill, row.questions)),
+	{ immediate: true }
+);
 // Picked skills stay on screen while a search shows others.
 const cards = computed(() => {
 	const rows = library.data ?? [];
 	const shown = new Set(rows.map((row) => row.skill));
 	const extra = skills.value
 		.filter((row) => !shown.has(row.skill))
-		.map((row) => ({ skill: row.skill, description: row.description, questions: 0 }));
+		.map((row) => ({
+			skill: row.skill,
+			description: row.description,
+			questions: counts.get(row.skill) ?? 0,
+		}));
 	return [...extra, ...rows];
 });
 
@@ -79,7 +90,7 @@ function meta(card: LibrarySkill): string {
 			{{
 				search
 					? `No skill matches "${search}".`
-					: "No skills yet. Add them in Setup, Skill."
+					: "No skills yet. Add them in Setup > Skill."
 			}}
 		</p>
 		<div

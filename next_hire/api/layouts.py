@@ -1,10 +1,6 @@
-"""Saved list layouts (List Layout) of the Candidates and Jobs pages: the page's URL
-query (filters, search, sort, view) and its table columns, saved under a name.
-
-A user creates, changes, shares and deletes their own layouts (role permissions, Only
-If Creator); HR Manager and System Manager any layout. Sharing is Frappe's "Share with
-everyone" (DocShare `everyone`), which lets every user read the layout. Each user may pick one layout per page as their default, kept as a user default; the
-app opens the page with it (boot `default_layouts`)."""
+"""Saved list layouts: a page's URL query and columns under a name. Shared ones use DocShare
+`everyone`. A user's default layout per page is a user default.
+"""
 
 import frappe
 from frappe import _
@@ -19,6 +15,7 @@ FIELDS = ["name", "title", "owner", "query", "columns"]
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_layouts(page: str) -> dict:
 	"""The user's own layouts, then the shared ones, by name."""
 	_check_page(page)
@@ -61,7 +58,7 @@ def save_layout(
 	doc.title = title
 	doc.query = query
 	doc.columns = columns
-	doc.save() if name else doc.insert()
+	doc.save()
 	if shared is not None:
 		set_docshare_permission(LIST_LAYOUT, doc.name, None, "read", value=cint(shared), everyone=1)
 	return _layout(frappe._dict(doc.as_dict()), _shared_names(), _can_edit_all())

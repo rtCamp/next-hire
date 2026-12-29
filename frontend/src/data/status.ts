@@ -52,6 +52,8 @@ export const JOB_STATES: Record<
 > = {
   [JobState.OPEN]: { label: "Open", theme: "green" },
   [JobState.CLOSED]: { label: "Closed", theme: "gray" },
+  [JobState.DRAFT]: { label: "Draft", theme: "amber" },
+  [JobState.APPROVED]: { label: "Approved", theme: "blue" },
 };
 
 export type StageKind = "first" | "step" | "interview";

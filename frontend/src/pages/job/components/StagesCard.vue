@@ -7,19 +7,19 @@ import SkeletonList from "../../../components/skeleton/SkeletonList.vue";
 import AvatarStack from "../../../components/AvatarStack.vue";
 import EditStagesDialog from "./EditStagesDialog.vue";
 import StageDialog from "./StageDialog.vue";
-import { useCachedCall } from "../../../data/call";
+import type { useCachedCall } from "../../../data/call";
 import { timeLimitLabel, type JobStage, type JobStages } from "../utils/api";
 
 // The job's stages with their time limits and who is in each, on the Hiring plan.
 // For users who may edit them: a click on a stage edits its time limit and interview,
 // and Edit stages reorders, adds or removes stages (the board's Edit stages).
-const props = defineProps<{ job: string }>();
+const props = defineProps<{
+	job: string;
+	stages: ReturnType<typeof useCachedCall<JobStages>>;
+}>();
 
-const stages = useCachedCall<JobStages>("next_hire.api.jobs.get_job_stages", () => ({
-	name: props.job,
-}));
-const rows = computed(() => stages.data?.stages ?? []);
-const canEdit = computed(() => Boolean(stages.data?.can_edit));
+const rows = computed(() => props.stages.data?.stages ?? []);
+const canEdit = computed(() => Boolean(props.stages.data?.can_edit));
 
 const editing = ref<JobStage | null>(null);
 const stageOpen = ref(false);
@@ -48,7 +48,6 @@ function team(row: JobStage) {
 
 <template>
 	<SectionCard
-		v-if="!stages.data?.hidden"
 		title="Stages and time limits"
 		:subtitle="
 			canEdit

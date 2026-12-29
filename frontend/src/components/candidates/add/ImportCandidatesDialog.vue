@@ -167,15 +167,19 @@ watch(
 	() => target.value.job,
 	() => step.value === "review" && review()
 );
+// A rough check, so a row the server would refuse is not counted as ready.
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const validEmail = (row: { email?: string }) => Boolean(row.email && EMAIL.test(row.email));
 const ready = computed(() => {
 	const seen = new Set<string>();
 	return rows.value.filter((row) => {
-		if (!row.email || duplicates.value[row.email]?.in_job || seen.has(row.email)) return false;
+		if (!validEmail(row) || duplicates.value[row.email!]?.in_job || seen.has(row.email!))
+			return false;
 		seen.add(row.email);
 		return true;
 	});
 });
-const missingEmail = computed(() => rows.value.filter((row) => !row.email).length);
+const missingEmail = computed(() => rows.value.filter((row) => !validEmail(row)).length);
 const duplicateCount = computed(() => rows.value.length - missingEmail.value - ready.value.length);
 
 const saving = ref(false);
@@ -203,6 +207,12 @@ async function importRows() {
 					.join(" · "),
 			});
 			emit("added");
+		}
+		// Only the failed rows stay, so the counts and Import show what is left.
+		const failed = new Set(result.failed.map((row) => ready.value[row.index]));
+		if (result.failed.length && sheet.value) {
+			const lines = sheet.value.rows.filter((_, index) => failed.has(rows.value[index]));
+			sheet.value = { ...sheet.value, rows: lines };
 		}
 		if (result.failed.length)
 			showError(
@@ -361,7 +371,7 @@ const stepIndex = computed(() => STEPS.findIndex((row) => row.key === step.value
 						</dd>
 					</div>
 					<div class="flex flex-col gap-0.5 px-4 py-3">
-						<dt class="text-sm text-ink-gray-6">Missing email</dt>
+						<dt class="text-sm text-ink-gray-6">No valid email</dt>
 						<dd class="text-xl font-semibold tabular-nums text-ink-gray-9">
 							{{ missingEmail }}
 						</dd>

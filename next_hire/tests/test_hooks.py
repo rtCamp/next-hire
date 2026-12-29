@@ -1,6 +1,3 @@
-# Run every test in this file (nothing is written):
-#   bench --site <test-site> run-tests --module next_hire.tests.test_hooks
-
 import importlib
 import inspect
 import pkgutil

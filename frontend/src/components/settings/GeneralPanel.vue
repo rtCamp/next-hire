@@ -15,7 +15,7 @@ const emit = defineEmits<{ saved: [] }>();
 
 const OUTGOING_ACCOUNTS = JSON.stringify([["enable_outgoing", "=", 1]]);
 
-const { form, changed, saving, reset, save } = useSettingsForm(
+const { form, changed, saving, error, reset, save } = useSettingsForm(
 	() => props.settings,
 	({ settings }) => ({
 		fresh_days: settings.fresh_days,
@@ -143,6 +143,7 @@ function saveGeneral() {
 		:editable="settings.can_write"
 		:changed="changed"
 		:saving="saving"
+		:error="error"
 		@cancel="reset"
 		@save="saveGeneral"
 	/>

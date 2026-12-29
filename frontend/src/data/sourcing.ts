@@ -23,7 +23,6 @@ export type AddContext = {
   careers_url: string | null;
   referral_parameter: string | null;
   employee: string | null;
-  can_add: boolean;
   required_skills: string[];
 };
 

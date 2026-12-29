@@ -1,29 +1,37 @@
-"""Employee Referral records for candidates who apply through a referral link.
-
-A referral link (Next Hire's Referral link on the job, read by the careers site) makes
-the application Source = Employee Referral with the referring employee in Source Name.
-When such a Job Applicant is created, this creates the HRMS Employee Referral for it,
-filled from the application, and links it (`employee_referral`), so the referral shows in
-HRMS's own lists and reports. HRMS then keeps the referral's status in step with the
-applicant's.
-
-The referral stays a draft: anyone can apply with any employee in the link, so HR
-confirms the employee really referred the candidate, and submits it, before the
-referral bonus counts.
+"""Referrals: the careers links a referral needs, and a draft HRMS Employee Referral for a referred
+applicant. It stays a draft because anyone can put any employee in the link; HR confirms and
+submits it.
 """
 
 import frappe
 from frappe.utils import today
 
 from next_hire.utils.constants import (
+	EMPLOYEE,
+	EMPLOYEE_ACTIVE,
 	EMPLOYEE_REFERRAL,
 	EMPLOYEE_REFERRAL_SOURCE,
 	JOB_APPLICANT,
 	JOB_OPENING,
 )
+from next_hire.utils.settings import careers_job_url, get_settings
 
 
-def create_referral(doc, method=None) -> None:
+def careers_links(job: str, route: str | None) -> dict:
+	"""The job's post on the careers site of Next Hire Settings (`url`, None when no site is
+	set), and what a referral link needs: the query parameter and the user's own Employee,
+	the default referrer."""
+	url = careers_job_url(job, route)
+	return {
+		"url": url,
+		"referral_parameter": (get_settings().referral_parameter or None) if url else None,
+		"employee": frappe.db.get_value(
+			EMPLOYEE, {"user_id": frappe.session.user, "status": EMPLOYEE_ACTIVE}, "name"
+		),
+	}
+
+
+def create_referral(doc) -> None:
 	"""Job Applicant after_insert. Never stops the application: a referral that cannot
 	be made (an inactive referrer, no designation) is logged and skipped."""
 	if doc.source != EMPLOYEE_REFERRAL_SOURCE or not doc.source_name or doc.employee_referral:

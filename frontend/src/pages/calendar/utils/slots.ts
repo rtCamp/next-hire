@@ -94,6 +94,14 @@ export function slotsFor(
   return slots;
 }
 
+/** The server refuses a start that is now or earlier on the site's clock. */
+export const PASSED_TEXT = "Pick a date and time that has not passed";
+
+export function hasPassed(day: string, start: number): boolean {
+  const now = siteNow();
+  return day < now.date || (day === now.date && start <= now.minutes);
+}
+
 export function freeCount(
   day: string,
   duration: number,

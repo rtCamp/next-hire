@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { Button, call, Spinner, Dialog, toast } from "frappe-ui";
 import DialogBody from "../DialogBody.vue";
+import EmailBody from "../EmailBody.vue";
 import LinkCombobox from "../LinkCombobox.vue";
 import SettingsField from "../settings/SettingsField.vue";
 import { useCachedCall } from "../../data/call";
@@ -59,13 +60,18 @@ watch(
 const answered = computed(() => (options.data?.reason ?? null) === reason.value);
 const template = computed(() => (answered.value ? options.data?.template ?? null : null));
 const preview = computed(() => (answered.value ? options.data?.email ?? null : null));
+const emailError = computed(() => (answered.value ? options.data?.email_error ?? null : null));
 const canEmail = computed(() => Boolean(options.data?.can_email));
 const emailLoading = computed(
 	() =>
 		Boolean(reason.value) &&
 		!options.error &&
 		(!answered.value ||
-			(single.value && canEmail.value && Boolean(template.value) && !preview.value))
+			(single.value &&
+				canEmail.value &&
+				Boolean(template.value) &&
+				!preview.value &&
+				!emailError.value))
 );
 const firstName = computed(() => props.applicantName?.split(" ")[0] ?? "");
 const title = computed(() =>
@@ -142,7 +148,7 @@ async function reject(sendEmail: boolean) {
 					:to="{ name: 'RejectionReasons' }"
 					class="self-start text-sm text-ink-gray-8 underline"
 					@click="open = false"
-					>Add reasons in Setup, Rejection Reason</RouterLink
+					>Add reasons in Setup > Rejection Reason</RouterLink
 				>
 
 				<div class="flex flex-col gap-2 rounded-4 border border-outline-gray-2 p-3">
@@ -162,20 +168,22 @@ async function reject(sendEmail: boolean) {
 							You cannot email candidates. Reject only leaves the email out.
 						</span>
 					</template>
+					<template v-else-if="emailError">
+						<span class="text-sm text-ink-red-7">{{ emailError }}</span>
+					</template>
 					<template v-else-if="!template">
 						<span class="text-sm text-ink-gray-6">
 							No email for this reason. Set an email on the reason, or a default
-							rejection reason with one in Settings, General.
+							rejection reason with one in Settings > General.
 						</span>
 					</template>
 					<template v-else-if="single && preview">
 						<span class="text-sm text-ink-gray-6">
 							To {{ preview.to || "no email address" }} · {{ preview.subject }}
 						</span>
-						<div
-							class="max-h-56 overflow-y-auto rounded-3 bg-surface-gray-1 p-3 text-p-sm text-ink-gray-8"
-							v-html="preview.message"
-						/>
+						<div class="max-h-56 overflow-y-auto rounded-3 bg-surface-gray-1 p-3">
+							<EmailBody :html="preview.message" />
+						</div>
 						<span class="text-xs text-ink-gray-5">
 							The "{{ preview.template }}" template. The reason is not in the email
 							unless the template adds it.
@@ -204,7 +212,12 @@ async function reject(sendEmail: boolean) {
 					theme="red"
 					:label="emailLabel"
 					:disabled="
-						!reason || !template || !canEmail || emailLoading || Boolean(saving)
+						!reason ||
+						!template ||
+						!canEmail ||
+						emailLoading ||
+						Boolean(emailError) ||
+						Boolean(saving)
 					"
 					:loading="saving === 'email'"
 					@click="reject(true)"

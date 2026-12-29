@@ -28,6 +28,7 @@ import ApplicationFormEditor from "./ApplicationFormEditor.vue";
 import {
 	DocType,
 	EMAIL_TEMPLATE,
+	HR_MANAGER_ROLE,
 	INTERVIEW_PIPELINE_TEMPLATE,
 	JobOpeningStatus,
 	LinkDocType,
@@ -46,6 +47,7 @@ import {
 	type StageRow,
 	questionProblem,
 } from "../../data/jobForm";
+import { plural } from "../../data/format";
 import { jobRoute } from "../../data/jobs";
 import { showError } from "../../data/notify";
 import { keepEdits } from "../../data/records";
@@ -172,11 +174,19 @@ const questionError = computed(() => {
 	if (index >= 0) return `Question ${index + 1}: ${questionProblem(rows[index])}`;
 	return stagesError(values.value?.custom_nh_stages ?? []);
 });
+
+const rangeError = computed(() => {
+	const lower = Number(values.value?.lower_range) || 0;
+	const upper = Number(values.value?.upper_range) || 0;
+	return lower && upper && lower > upper
+		? `${label("lower_range")} cannot be above ${label("upper_range")}.`
+		: "";
+});
 const ready = computed(() => {
 	const data = values.value;
 	if (!data?.job_title?.trim() || !data.designation) return false;
 	if (!editing.value && (!company.value || missingTables.value.length)) return false;
-	return !extraMissing.value.length && !questionError.value;
+	return !extraMissing.value.length && !questionError.value && !rangeError.value;
 });
 const saving = ref(false);
 
@@ -298,7 +308,9 @@ async function pickDesignation(name: string | null) {
 		if (pick !== picks || values.value?.designation !== name) return;
 		const current = requiredSkills.value;
 		if (!current.length || sameSkills(current, oldSkills)) requiredSkills.value = skills;
-		else if (!sameSkills(current, skills)) pendingSkills.value = { designation: name, skills };
+		// A designation without skills keeps the job's own: nothing to offer.
+		else if (skills.length && !sameSkills(current, skills))
+			pendingSkills.value = { designation: name, skills };
 	} catch (error) {
 		if (pick === picks) showError(error, "Could not load the designation's skills");
 	} finally {
@@ -364,6 +376,17 @@ function replaceStages() {
 	pendingTemplate.value = null;
 }
 
+function changedValues() {
+	const original: Record<string, unknown> = form.data?.values ?? {};
+	return Object.fromEntries(
+		Object.entries(values.value ?? {}).filter(([field, value]) =>
+			RICH_FIELDS.includes(field)
+				? richEdited.value.has(field) && value !== original[field]
+				: JSON.stringify(value) !== JSON.stringify(original[field])
+		)
+	);
+}
+
 async function save() {
 	if (!values.value || !ready.value) return;
 	saving.value = true;
@@ -372,7 +395,8 @@ async function save() {
 			// The name comes back: a site that names jobs by their title renames the job.
 			const name = (await call(UPDATE_JOB, {
 				name: props.job,
-				values: values.value,
+				values: changedValues(),
+				modified: form.data?.modified ?? undefined,
 			})) as string | null;
 			toast.success("Job saved");
 			emit("saved", name || props.job);
@@ -405,7 +429,13 @@ async function save() {
 		@update:open="(isOpen: boolean) => (isOpen ? (open = true) : requestClose())"
 	>
 		<Dialog.Description class="-mt-2 mb-4 truncate text-p-base text-ink-gray-6">
-			{{ editing ? title : "A new job opens as soon as it is created." }}
+			{{
+				editing
+					? title
+					: form.data?.job_approval
+					? "A new job is saved as Draft. It opens once an approver approves it."
+					: "A new job opens as soon as it is created."
+			}}
 		</Dialog.Description>
 
 		<div
@@ -620,7 +650,7 @@ async function save() {
 							<UserListPicker
 								v-model="managers"
 								:known="form.data?.hiring_managers"
-								:user-role="form.data?.hiring_manager_role"
+								:user-role="HR_MANAGER_ROLE"
 								placeholder="Add a hiring manager"
 								:disabled="locked('custom_nh_hiring_managers')"
 							/>
@@ -640,7 +670,7 @@ async function save() {
 						>
 							<span class="min-w-0 flex-1">
 								Replace this job's skills with the
-								{{ pendingSkills.skills.length }} skills of
+								{{ plural(pendingSkills.skills.length, "skill") }} of
 								{{ pendingSkills.designation }}?
 							</span>
 							<Button label="Keep skills" @click="pendingSkills = null" />
@@ -919,7 +949,8 @@ async function save() {
 					>
 						<span class="min-w-0 flex-1">
 							Replace this job's stages with the
-							{{ pendingTemplate.rows.length }} stages of {{ pendingTemplate.name }}?
+							{{ plural(pendingTemplate.rows.length, "stage") }} of
+							{{ pendingTemplate.name }}?
 						</span>
 						<Button label="Keep stages" @click="pendingTemplate = null" />
 						<Button variant="solid" label="Replace" @click="replaceStages" />
@@ -986,10 +1017,10 @@ async function save() {
 				<template v-else>
 					<span
 						class="text-sm"
-						:class="questionError ? 'text-ink-red-6' : 'text-ink-gray-5'"
+						:class="questionError || rangeError ? 'text-ink-red-6' : 'text-ink-gray-5'"
 						aria-live="polite"
 					>
-						{{ questionError || (changed ? "Unsaved changes" : "") }}
+						{{ questionError || rangeError || (changed ? "Unsaved changes" : "") }}
 					</span>
 					<div class="ml-auto flex gap-2">
 						<Button label="Cancel" :disabled="saving" @click="requestClose" />

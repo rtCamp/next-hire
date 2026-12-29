@@ -1,5 +1,3 @@
-"""Deletes old list exports."""
-
 import frappe
 from frappe.utils import add_to_date, now_datetime
 

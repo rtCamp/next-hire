@@ -1,6 +1,3 @@
-# Run on a test site:
-#   bench --site <test-site> run-tests --module next_hire.tests.test_scheduling_links
-
 import json
 from datetime import date, time
 from unittest.mock import patch
@@ -40,12 +37,18 @@ class TestSchedulingLinks(IntegrationTestCase):
 		link = "https://example.com/schedule/gr/demo"
 		self.assertIsNone(calendar.candidate_booking_link("nh-int", None))
 		with patch.object(frappe, "get_hooks", return_value=[]):
-			self.assertEqual(calendar.candidate_booking_link("nh-int", link), link)
+			self.assertTrue(
+				calendar.candidate_booking_link("nh-int", link).startswith(f"{link}?interview_token=")
+			)
 		with (
 			patch.object(frappe, "get_hooks", return_value=["my_app.booking_link"]),
 			patch.object(frappe, "get_attr", return_value=lambda interview, url: f"{url}?t={interview}"),
 		):
-			self.assertEqual(calendar.candidate_booking_link("nh-int", link), f"{link}?t=nh-int")
+			self.assertTrue(
+				calendar.candidate_booking_link("nh-int", link).startswith(
+					f"{link}?t=nh-int&interview_token="
+				)
+			)
 
 	def test_email_values_are_escaped_for_the_body_only(self):
 		values = interview_email._values(
@@ -73,9 +76,25 @@ class TestSchedulingLinks(IntegrationTestCase):
 		self.assertIn("SUMMARY:HR Interview interview · Engineer\\, Web", ics)
 		self.assertNotIn("ATTENDEE", ics)
 		self.assertNotIn("ORGANIZER", ics)
-		cancelled = interview_email.calendar_file(doc, "HR Interview", None, None, slot, cancelled=True)
-		self.assertIn("STATUS:CANCELLED", cancelled)
+		self.assertIn("METHOD:PUBLISH", ics)
+		with patch.object(interview_email, "default_sender", return_value="HR <hr@example.com>"):
+			cancelled = interview_email.calendar_file(
+				doc, "HR Interview", None, None, slot, cancelled=True, attendee="nh-cand@example.com"
+			)
+		lines = cancelled.split("\r\n")
+		# RFC 5546: a cancel names its organizer and the attendee it removes the event for.
+		for line in (
+			"METHOD:CANCEL",
+			"STATUS:CANCELLED",
+			f"UID:nh-int-ics@{frappe.local.site}",
+			"ORGANIZER:mailto:hr@example.com",
+			"ATTENDEE:mailto:nh-cand@example.com",
+		):
+			self.assertIn(line, lines)
 		self.assertNotIn("LOCATION", cancelled)
+		sequence = [line for line in lines if line.startswith("SEQUENCE:")]
+		self.assertEqual(len(sequence), 1)
+		self.assertGreater(int(sequence[0].split(":")[1]), 0)
 
 	def test_resend_needs_an_open_interview_without_a_time(self):
 		doc = frappe._dict(

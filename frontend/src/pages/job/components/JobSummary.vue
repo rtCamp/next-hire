@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { NumberCard } from "frappe-ui/charts";
+import { JobState } from "../../../constants";
 import type { Job } from "../utils/api";
 import { plural, shortDate } from "../../../data/format";
 
@@ -45,11 +46,19 @@ const tiles = computed<Tile[]>(() => {
 				.filter(Boolean)
 				.join(" · "),
 		});
+	const waiting = props.job.state === JobState.DRAFT || props.job.state === JobState.APPROVED;
+	const rejected = Boolean(props.job.approval?.rejected);
 	tiles.push({
 		key: "days_open",
 		label: "Days open",
-		value: props.job.days_open,
-		caption: `Opened ${shortDate(props.job.posted_on)}`,
+		value: waiting || rejected ? 0 : props.job.days_open,
+		caption: rejected
+			? "Rejected, never opened"
+			: waiting
+			? "Not open yet"
+			: props.job.opened_on
+			? `Opened ${shortDate(props.job.opened_on)}`
+			: "Never opened",
 	});
 	return tiles;
 });

@@ -10,6 +10,7 @@ export const GET_RECORD_FORM = API + "get_record_form";
 export const SAVE_RECORD = API + "save_record";
 export const SUBMIT_RECORD = API + "submit_record";
 export const CANCEL_RECORD = API + "cancel_record";
+export const AMEND_RECORD = API + "amend_record";
 
 /** A field of a record form, as Desk shows it. Section and Tab Breaks start a titled group. */
 export type RecordField = {
@@ -40,6 +41,7 @@ export type RecordValues = Record<string, unknown>;
 
 export type RecordForm = {
   name: string | null;
+  modified: string | null;
   fields: RecordField[];
   values: RecordValues;
   /** A new record whose doctype asks for its name (Email Template). */
@@ -51,6 +53,7 @@ export type RecordForm = {
   is_submittable: boolean;
   can_submit: boolean;
   can_cancel: boolean;
+  can_amend: boolean;
 };
 
 /** A submittable record's docstatus as a word, with its badge. */
@@ -286,7 +289,19 @@ export function useRecordEditor(form: { data: RecordForm | null | undefined }) {
 
   const missing = computed(() => {
     const fields = groups.value.flatMap((group) => group.fields);
+    // The name asked for apart from the fields (`needs_name`) counts as one.
+    const name =
+      form.data?.needs_name && !newName.value.trim()
+        ? [
+            {
+              fieldname: "__newname",
+              label: "Name",
+              fieldtype: "Data",
+            } as RecordField,
+          ]
+        : [];
     return [
+      ...name,
       ...fields.filter((field) => required(field) && !hasValue(field)),
       ...fields.flatMap((field) => missingCells(field)),
     ];
@@ -320,11 +335,7 @@ export function useRecordEditor(form: { data: RecordForm | null | undefined }) {
         : []
     );
   }
-  const ready = computed(
-    () =>
-      !missing.value.length &&
-      (!form.data?.needs_name || Boolean(newName.value.trim()))
-  );
+  const ready = computed(() => !missing.value.length);
 
   return {
     values,

@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import { Badge, Button } from "frappe-ui";
 import UserAvatar from "../../../components/UserAvatar.vue";
-import EmailBody from "./EmailBody.vue";
+import EmailBody from "../../../components/EmailBody.vue";
 import FadedScroll from "./FadedScroll.vue";
 import { parseDate, shortDate, timeLabel } from "../../../data/format";
 import type { Email } from "../utils/api";

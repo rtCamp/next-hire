@@ -1,5 +1,3 @@
-"""`has_permission` hooks."""
-
 import frappe
 
 from next_hire.utils.constants import JOB_APPLICANT

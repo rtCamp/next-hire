@@ -12,10 +12,8 @@ UPCOMING_DAYS = 14
 
 
 def sync_upcoming() -> None:
-	"""Scheduler: the replies of every interview Event in Google, from yesterday to
-	UPCOMING_DAYS ahead. Only calendars that are enabled and signed in are read, each
-	with one Google client. A calendar or an Event that fails is logged; the rest still
-	sync."""
+	"""Read the replies of interviews from yesterday to UPCOMING_DAYS ahead. A failing calendar or
+	Event is logged and skipped."""
 	calendars = signed_in_calendars()
 	if not calendars:
 		return
@@ -47,3 +45,4 @@ def sync_upcoming() -> None:
 			except Exception:
 				frappe.clear_last_message()
 				frappe.log_error(f"Next Hire could not read the invite replies of Event {name}")
+		frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit

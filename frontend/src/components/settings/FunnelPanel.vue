@@ -23,6 +23,8 @@ function reset() {
 watch(() => props.funnel.rows, reset, { immediate: true });
 
 const saving = ref(false);
+const error = ref<string | null>(null);
+watch(drafts, () => (error.value = null), { deep: true });
 const changed = computed(
 	() =>
 		JSON.stringify(drafts.value.map(({ step_name, stages }) => ({ step_name, stages }))) !==
@@ -60,7 +62,8 @@ async function save() {
 					stages: step.stages,
 				})),
 			},
-			"Funnel saved"
+			"Funnel saved",
+			(message) => (error.value = message)
 		);
 		if (ok) emit("changed");
 	} finally {
@@ -206,6 +209,7 @@ const CELLS = "flex min-w-0 flex-1 flex-col gap-2 sm:grid sm:grid-cols-2 sm:gap-
 		:changed="changed"
 		:ready="ready"
 		:saving="saving"
+		:error="error"
 		@cancel="reset"
 		@save="save"
 	/>

@@ -56,7 +56,7 @@ function remindersOf(data: Settings): Reminders {
 	};
 }
 
-const { form, changed, saving, reset, save } = useSettingsForm(
+const { form, changed, saving, error, reset, save } = useSettingsForm(
 	() => props.settings,
 	(data) => ({
 		settings: {
@@ -177,7 +177,7 @@ function saveInterviews() {
 				</SettingsField>
 				<SettingsField
 					label="Booking link email"
-					description="Sent by Resend in Scheduling links, with the candidate's own booking link. Empty turns Resend off."
+					description="Sent by Send in Scheduling links, with the candidate's own booking link. Empty turns Send off."
 				>
 					<LinkCombobox
 						v-model="form.settings.booking_link_template"
@@ -272,6 +272,7 @@ function saveInterviews() {
 		:changed="changed"
 		:ready="ready"
 		:saving="saving"
+		:error="error"
 		@cancel="reset"
 		@save="saveInterviews"
 	/>

@@ -105,6 +105,7 @@ export type JobPipelineAnalytics = {
 };
 
 export type SourceRow = {
+  key: string;
   source: string;
   applied: number;
   screened: number;
@@ -124,12 +125,12 @@ export type CandidateSourceAnalytics = {
     previous_applicants: number;
     hires: number;
     previous_hires: number;
-    best_source: { source: string; hire_rate: number } | null;
+    best_source: { key: string; source: string; hire_rate: number } | null;
     avg_match: number | null;
-    fastest_source: { source: string; days: number } | null;
+    fastest_source: { key: string; source: string; days: number } | null;
   };
   rows: SourceRow[];
-  totals: Omit<SourceRow, "source">;
+  totals: Omit<SourceRow, "key" | "source">;
   weeks: { week: string; counts: Record<string, number> }[];
   hiring_managers: Record<string, Person>;
 };

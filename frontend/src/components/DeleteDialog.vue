@@ -16,6 +16,7 @@ const props = defineProps<{
 	noun: string;
 	/** What the one record is called, for "Delete Rahul Verma?". */
 	label?: string;
+	labels?: Record<string, string>;
 	/** What else goes with a record, and what keeps it. */
 	description: string;
 }>();
@@ -24,6 +25,7 @@ const open = defineModel<boolean>("open", { required: true });
 const emit = defineEmits<{ deleted: [deleted: string[], kept: string[]] }>();
 
 const running = ref(false);
+const listed = computed(() => props.names.map((name) => props.labels?.[name] || name).join(", "));
 const title = computed(() =>
 	props.names.length === 1 && props.label
 		? `Delete ${props.label}?`
@@ -65,12 +67,8 @@ async function run() {
 		<Dialog.Description class="-mt-2 text-p-base text-ink-gray-6">
 			{{ description }} This action cannot be undone.
 		</Dialog.Description>
-		<p
-			v-if="names.length > 1"
-			class="mt-2 truncate text-p-sm text-ink-gray-5"
-			:title="names.join(', ')"
-		>
-			{{ names.join(", ") }}
+		<p v-if="names.length > 1" class="mt-2 truncate text-p-sm text-ink-gray-5" :title="listed">
+			{{ listed }}
 		</p>
 
 		<template #actions>

@@ -1,6 +1,6 @@
 import frappe
 
-from next_hire.utils import pipeline, resume
+from next_hire.utils import applicant_match, pipeline
 from next_hire.utils.constants import STAGE_LOG, STATUS_LOG
 from next_hire.utils.interviews import cancel_on_rejection
 from next_hire.utils.referrals import create_referral
@@ -20,7 +20,7 @@ def before_update_after_submit(doc, method=None):
 
 def on_update(doc, method=None):
 	pipeline.on_applicant_update(doc)
-	resume.on_applicant_update(doc)
+	applicant_match.on_applicant_update(doc)
 	cancel_on_rejection(doc)
 
 

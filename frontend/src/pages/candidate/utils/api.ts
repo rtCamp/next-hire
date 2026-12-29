@@ -140,7 +140,7 @@ export type Candidate = {
   resume_flags: ResumeFlag[];
 };
 
-/** Hidden text, invisible characters or words aimed at an AI. See next_hire/resume_check.py. */
+/** Hidden text, invisible characters or words aimed at an AI. See next_hire/utils/resume_check.py. */
 export type ResumeFlag = {
   kind: "hidden" | "invisible_chars" | "instruction";
   why: string;
@@ -180,7 +180,7 @@ export function matchLevel(score: number | null): {
   return { label: "Weak match", theme: "gray" };
 }
 
-/** One match provider's result. See next_hire/matching.py. */
+/** One match provider's result. See next_hire/utils/matching.py. */
 export type MatchResult = {
   provider: string;
   label: string;
@@ -315,24 +315,28 @@ export type Documents = {
   rows: Document[];
 };
 
+export type Note = {
+  kind: "note";
+  /** The Comment. */
+  name: string;
+  on: string;
+  by: string;
+  text: string | null;
+  /** The note as saved, with its @ mentions; sanitized on the server. */
+  html: string;
+  edited: boolean;
+  /** Only the writer edits a note; the writer or a System Manager deletes it. */
+  can_edit: boolean;
+  can_delete: boolean;
+  /** Oldest first; only with frappe_comment_xt. */
+  replies?: Note[];
+};
+
 export type ActivityItem =
   | { kind: "applied"; on: string; by: string }
   | { kind: "status"; on: string; by: string; from: string; to: string }
   | { kind: "stage"; on: string; by: string; from: string; to: string }
-  | {
-      kind: "note";
-      /** The Comment. */
-      name: string;
-      on: string;
-      by: string;
-      text: string | null;
-      /** The note as saved, with its @ mentions; sanitized on the server. */
-      html: string;
-      edited: boolean;
-      /** Only the writer edits a note; the writer or a System Manager deletes it. */
-      can_edit: boolean;
-      can_delete: boolean;
-    }
+  | Note
   | Email
   | {
       kind: "interview";

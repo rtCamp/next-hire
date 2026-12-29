@@ -53,7 +53,7 @@ const biggestDrop = computed(() => {
 <template>
 	<SectionCard
 		title="Recruitment funnel"
-		info="Candidates who applied in this period and reached each step. The steps are set in Settings, Recruitment funnel."
+		info="Candidates who applied in this period and reached each step. The steps are set in Settings > Recruitment funnel."
 	>
 		<DataState
 			:loading="funnel.pending"

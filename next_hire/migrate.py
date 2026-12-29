@@ -10,8 +10,9 @@ from next_hire.install import (
 	make_property_setters,
 	store_settings_defaults,
 )
-from next_hire.utils.constants import JOB_OPENING, JOB_OPENING_OPEN, VERSION
+from next_hire.utils.constants import JOB_OPENING, JOB_OPENING_CLOSED, JOB_OPENING_OPEN, VERSION
 from next_hire.utils.integrations.frappe_appointment import link_existing_bookings
+from next_hire.utils.job_approval import never_opened
 
 
 def after_migrate():
@@ -25,14 +26,19 @@ def after_migrate():
 
 
 def fill_opened_on():
-	"""Opened On for jobs that have none: the last time their status became Open (from
-	the Version rows Track Changes keeps), else their posted date, else their created date.
-	Runs after each migrate and only fills empty ones."""
+	"""Opened On for open and closed jobs that have none: the last time their status became
+	Open (from the Version rows Track Changes keeps), else their posted date, else their
+	created date. Runs after each migrate and only fills empty ones. Draft and Approved jobs
+	get theirs when they open; a job closed before it opened keeps none."""
 	jobs = frappe.get_all(
 		JOB_OPENING,
-		filters={"custom_nh_opened_on": ["is", "not set"]},
+		filters={
+			"custom_nh_opened_on": ["is", "not set"],
+			"status": ["in", [JOB_OPENING_OPEN, JOB_OPENING_CLOSED]],
+		},
 		fields=["name", "posted_on", "creation"],
 	)
+	jobs = [job for job in jobs if not never_opened(job)]
 	if not jobs:
 		return
 	reopened = {}

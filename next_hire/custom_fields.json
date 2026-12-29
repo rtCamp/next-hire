@@ -347,7 +347,7 @@
 			"insert_after": "custom_nh_resume_text",
 			"read_only": 1,
 			"no_copy": 1,
-			"description": "Hidden text, invisible characters or instructions aimed at an AI found in the resume or the cover letter. See next_hire/resume_check.py."
+			"description": "Hidden text, invisible characters or instructions aimed at an AI found in the resume or the cover letter. See next_hire/utils/resume_check.py."
 		},
 		{
 			"fieldname": "custom_nh_assignment_tab",
@@ -386,6 +386,31 @@
 			"read_only": 1,
 			"no_copy": 1,
 			"description": "What the candidate answered on the application form, in order, as a list of question and answer. Only the questions not saved to a Job Applicant field (Application Form Field, applicant_field)."
+		}
+	],
+	"Staffing Plan Detail": [
+		{
+			"fieldname": "custom_nh_currency",
+			"fieldtype": "Link",
+			"label": "Currency",
+			"options": "Currency",
+			"insert_after": "vacancies",
+			"description": "The currency of the pay band."
+		},
+		{
+			"fieldname": "custom_nh_lower_range",
+			"fieldtype": "Currency",
+			"label": "Lower Range (per year)",
+			"options": "custom_nh_currency",
+			"insert_after": "custom_nh_currency"
+		},
+		{
+			"fieldname": "custom_nh_upper_range",
+			"fieldtype": "Currency",
+			"label": "Upper Range (per year)",
+			"options": "custom_nh_currency",
+			"insert_after": "custom_nh_lower_range",
+			"description": "Job approval checks a job's pay band, turned into a yearly amount, against this."
 		}
 	]
 }

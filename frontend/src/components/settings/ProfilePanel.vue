@@ -79,16 +79,23 @@ function uploaded(file: { file_url?: string }) {
 }
 
 const saving = ref(false);
+const error = ref<string | null>(null);
+watch(form, () => (error.value = null), { deep: true });
 async function save() {
 	saving.value = true;
 	try {
-		const ok = await saveSetting("next_hire.api.account.save_profile", {
-			values: {
-				first_name: form.value.first_name.trim(),
-				last_name: form.value.last_name.trim() || null,
-				mobile_no: form.value.mobile_no.trim() || null,
+		const ok = await saveSetting(
+			"next_hire.api.account.save_profile",
+			{
+				values: {
+					first_name: form.value.first_name.trim(),
+					last_name: form.value.last_name.trim() || null,
+					mobile_no: form.value.mobile_no.trim() || null,
+				},
 			},
-		});
+			"Saved",
+			(message) => (error.value = message)
+		);
 		if (!ok) return;
 		await profile.reload();
 		if (profile.data) setFullName(profile.data.full_name);
@@ -169,6 +176,7 @@ async function save() {
 		:changed="changed"
 		:ready="ready"
 		:saving="saving"
+		:error="error"
 		@cancel="profile.data && (form = fromProfile(profile.data))"
 		@save="save"
 	/>

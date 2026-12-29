@@ -1,25 +1,11 @@
 """Interview pipeline: the stages of each job and the stage of each candidate.
 
-Stages are Interview Stage records. A Job Opening lists its own stages, in order, in
-`custom_nh_stages`, each with its people in `team` (email addresses). A Job
-Applicant's `custom_nh_stage` must be one of its job's stages.
-
-When the stage changes, Next Hire:
-- sets `custom_nh_stage_since`,
-- writes a Stage Log row,
-- sends the stage's candidate and team emails after the save is committed, or asks
-  first, per Next Hire Settings (see `_stage_emails_on_change`),
-- calls every `next_hire_stage_changed` hook with (applicant, from_stage, to_stage),
-  so another app can add its own steps without changing Next Hire. It runs inside the
-  save, before the emails are sent, so a document it creates is in their context.
-
-Stage and reminder emails render with `email_context`; a `next_hire_email_context`
-hook can add values to it.
+A Job Opening lists its own stages, in order, in `custom_nh_stages`. A Job Applicant's
+`custom_nh_stage` must be one of them. Other apps extend this through the `next_hire_stage_changed`
+and `next_hire_email_context` hooks.
 """
 
 import re
-from collections import defaultdict
-from datetime import timedelta
 
 import frappe
 from frappe import _
@@ -34,9 +20,8 @@ from frappe.utils import (
 	validate_email_address,
 )
 
-from next_hire.utils import applicant_jobs, retry_on_conflict
+from next_hire.utils import COUNT, STAGES_FIELD, applicant_jobs, job_approval
 from next_hire.utils.constants import (
-	COMMUNICATION,
 	DOCSTATUS_CANCELLED,
 	DOCSTATUS_SUBMITTED,
 	EMAIL_TEMPLATE,
@@ -48,9 +33,9 @@ from next_hire.utils.constants import (
 	JOB_APPLICANT,
 	JOB_APPLICANT_REJECTED,
 	JOB_OPENING,
+	JOB_OPENING_CLOSED,
 	JOB_OPENING_OPEN,
 	JOB_OPENING_STAGE,
-	REJECTION_REASON,
 	REQUIRED_SKILLS_FIELD,
 	STAFFING_PLAN,
 	STAFFING_PLAN_DETAIL,
@@ -59,7 +44,7 @@ from next_hire.utils.constants import (
 	STATUS_LOG,
 )
 from next_hire.utils.email import can_send_email, send_template, template_sender
-from next_hire.utils.resume import validate_resume_type
+from next_hire.utils.resume import validate_resume_access, validate_resume_type
 from next_hire.utils.settings import closed_statuses, get_settings
 
 STAGE_CHANGED_HOOK = "next_hire_stage_changed"
@@ -79,7 +64,6 @@ STAGE_COLUMNS = (
 
 
 def job_stages(job: str | None) -> list[frappe._dict]:
-	"""The stage rows of a job, in order."""
 	if not job:
 		return []
 	return frappe.get_all(
@@ -91,16 +75,21 @@ def job_stages(job: str | None) -> list[frappe._dict]:
 			"candidate_email_template",
 			"team_email_template",
 		],
-		filters={"parent": job, "parenttype": JOB_OPENING, "parentfield": "custom_nh_stages"},
+		filters={"parent": job, "parenttype": JOB_OPENING, "parentfield": STAGES_FIELD},
 		order_by="idx asc",
 	)
+
+
+def stage_row(job: str | None, stage: str | None) -> frappe._dict | None:
+	"""The job's row (`job_stages`) for `stage`, or None."""
+	return next((row for row in job_stages(job) if row.stage == stage), None)
 
 
 def stage_team(job: str, stage: str) -> list[str]:
 	"""Email addresses of the people of one stage of a job."""
 	team = frappe.db.get_value(
 		JOB_OPENING_STAGE,
-		{"parent": job, "parenttype": JOB_OPENING, "parentfield": "custom_nh_stages", "stage": stage},
+		{"parent": job, "parenttype": JOB_OPENING, "parentfield": STAGES_FIELD, "stage": stage},
 		"team",
 	)
 	return split_emails(team)
@@ -121,32 +110,51 @@ def split_list(text: str | None, lower: bool = True) -> list[str]:
 	return values
 
 
-def validate_job_opening(doc, method=None) -> None:
-	"""The title is not used by another opening of the company, the stages come from
-	the pipeline template when one is picked and the job has none, a stage is in the
-	pipeline once, each stage's Team is a list of valid email addresses, stored as
-	"a@x.com, b@x.com", the staffing plan covers the job, and the application form
-	saves answers to real fields. The required skills start as the designation's."""
+def validate_job_opening(doc) -> None:
 	plain_text(doc, "job_title")
 	validate_unique_title(doc)
 	set_opened_on(doc)
 	fill_required_skills(doc)
 	apply_pipeline_template(doc)
-	validate_stage_rows(doc.get("custom_nh_stages") or [])
+	validate_stage_rows(doc.get(STAGES_FIELD) or [])
 	validate_removed_stages(doc)
 	validate_staffing_plan(doc)
 	validate_application_form(doc)
+	validate_pay_range(doc, "lower_range", "upper_range")
+
+
+def validate_pay_range(doc, lower: str, upper: str, where: str | None = None) -> None:
+	"""The low end of a pay range is not above its high end, when both are set."""
+	low, high = flt(doc.get(lower)), flt(doc.get(upper))
+	if low and high and low > high:
+		message = _("{0} cannot be above {1}.").format(
+			_(doc.meta.get_label(lower)), _(doc.meta.get_label(upper))
+		)
+		frappe.throw(f"{where}: {message}" if where else message, title=_("Check the pay range"))
 
 
 def set_opened_on(doc) -> None:
 	"""Opened On: when the job last opened, from which days open count. A new job opens
-	on its posted date (or today); a job set back to Open opens again today."""
-	if not doc.meta.has_field("custom_nh_opened_on") or doc.status != JOB_OPENING_OPEN:
+	on its posted date (or today); a job set back to Open opens again today, or on its old
+	date when Undo reopens it."""
+	if not doc.meta.has_field("custom_nh_opened_on"):
+		return
+	if doc.status == JOB_OPENING_CLOSED and not doc.is_new() and doc.has_value_changed("status"):
+		if doc.get_doc_before_save().status in job_approval.WAITING and job_approval.never_opened(doc):
+			doc.custom_nh_opened_on = None
+		return
+	if doc.status != JOB_OPENING_OPEN:
 		return
 	if doc.is_new():
 		doc.custom_nh_opened_on = doc.custom_nh_opened_on or doc.posted_on or today()
-	elif doc.has_value_changed("status"):
-		doc.custom_nh_opened_on = today()
+	elif doc.has_value_changed("status") and (
+		not doc.custom_nh_opened_on
+		or doc.get_doc_before_save().status == JOB_OPENING_CLOSED
+		or job_approval.never_opened(doc)
+	):
+		# A job approved again after a change of seats or pay keeps its opening (job approval
+		# clears it on reopen).
+		doc.custom_nh_opened_on = doc.flags.opened_on or today()
 
 
 def fill_required_skills(doc) -> None:
@@ -175,13 +183,13 @@ def validate_removed_stages(doc) -> None:
 	"""A stage that still has candidates in the process (not Accepted or Rejected) cannot
 	be removed from the job: move them to another stage first, so no candidate is left
 	in a stage the job no longer has. Read without permissions: only the counts."""
-	if doc.is_new() or not doc.meta.has_field("custom_nh_stages"):
+	if doc.is_new() or not doc.meta.has_field(STAGES_FIELD):
 		return
 	before = doc.get_doc_before_save()
 	if not before:
 		return
-	kept = {row.stage for row in doc.get("custom_nh_stages") or []}
-	removed = [row.stage for row in before.get("custom_nh_stages") or [] if row.stage not in kept]
+	kept = {row.stage for row in doc.get(STAGES_FIELD) or []}
+	removed = [row.stage for row in before.get(STAGES_FIELD) or [] if row.stage not in kept]
 	if not removed:
 		return
 	waiting = frappe.get_all(
@@ -191,7 +199,7 @@ def validate_removed_stages(doc) -> None:
 			"custom_nh_stage": ["in", removed],
 			"status": ["not in", closed_statuses()],
 		},
-		fields=["custom_nh_stage", {"COUNT": "*", "as": "count"}],
+		fields=["custom_nh_stage", COUNT],
 		group_by="custom_nh_stage",
 		order_by=None,
 	)
@@ -238,7 +246,7 @@ def apply_pipeline_template(doc) -> None:
 	job that has stages keeps them: the job form replaces them itself when HR picks a
 	template, so a Desk save never overwrites stages HR edited.
 	"""
-	if not doc.meta.has_field("custom_nh_stages") or doc.get("custom_nh_stages"):
+	if not doc.meta.has_field(STAGES_FIELD) or doc.get(STAGES_FIELD):
 		return
 	if doc.is_new() and not doc.get("custom_nh_pipeline_template"):
 		doc.custom_nh_pipeline_template = get_settings().default_pipeline_template or None
@@ -250,7 +258,7 @@ def apply_pipeline_template(doc) -> None:
 	)
 
 	for row in template_stages(template):
-		doc.append("custom_nh_stages", row)
+		doc.append(STAGES_FIELD, row)
 
 
 def validate_staffing_plan(doc) -> None:
@@ -342,9 +350,8 @@ def validate_unique_title(doc) -> None:
 
 
 def plain_text(doc, fieldname: str) -> None:
-	"""A name or title is plain text: HTML tags typed into it are dropped, wherever it is
-	saved (Next Hire, Desk, careers' form, the API). Frappe's sanitizer keeps harmless tags
-	such as <b>, which the pages would show as text."""
+	"""Drop HTML tags from a name or title. Frappe's sanitizer keeps harmless ones such as <b>,
+	which the pages would show as text."""
 	value = doc.get(fieldname)
 	if not value or ("<" not in value and ">" not in value):
 		return
@@ -357,7 +364,7 @@ def plain_text(doc, fieldname: str) -> None:
 	doc.set(fieldname, text)
 
 
-def validate_applicant(doc, method=None) -> None:
+def validate_applicant(doc) -> None:
 	"""Start a new candidate in the job's first stage, and allow only the job's stages.
 	A new candidate needs an open job, whichever way they come in (HRMS refuses only
 	Closed, and only in its own controller). The assignment links are web addresses. The
@@ -366,6 +373,7 @@ def validate_applicant(doc, method=None) -> None:
 	validate_assignment_links(doc)
 	validate_salary_range(doc)
 	validate_resume_type(doc)
+	validate_resume_access(doc)
 	set_default_rejection_reason(doc)
 	if doc.is_new() and doc.job_title:
 		status = frappe.db.get_value(JOB_OPENING, doc.job_title, "status")
@@ -396,9 +404,18 @@ def validate_applicant(doc, method=None) -> None:
 		start_assignment(doc)
 
 
+# Maximum Currency field value (12 digits)
+MAX_AMOUNT = 999_999_999_999
+
+
 def validate_salary_range(doc) -> None:
-	"""The expected salary's maximum is at least its minimum, when both are set."""
+	"""The expected salary fits its column, and its maximum is at least its minimum, when both are set."""
 	lower, upper = flt(doc.get("lower_range")), flt(doc.get("upper_range"))
+	if max(abs(lower), abs(upper)) > MAX_AMOUNT:
+		frappe.throw(
+			_("The expected salary can be at most {0}").format(f"{MAX_AMOUNT:,}"),
+			title=_("Invalid salary range"),
+		)
 	if lower and upper and upper < lower:
 		frappe.throw(
 			_("The maximum expected salary ({0}) must be at least the minimum ({1})").format(
@@ -456,16 +473,17 @@ def start_assignment(doc) -> None:
 def set_default_rejection_reason(doc) -> None:
 	"""A candidate rejected without a reason (an automated job, Desk, another app) gets
 	Next Hire Settings' Default Rejection Reason, when one is set. The Reject dialog
-	starts with it and sends the reason the person kept or picked."""
-	if (
-		doc.status == JOB_APPLICANT_REJECTED
-		and doc.has_value_changed("status")
-		and not doc.get("custom_nh_rejection_reason")
-	):
+	starts with it and sends the reason the person kept or picked. A candidate who leaves
+	Rejected loses the reason, so an old one is not read as current."""
+	if not doc.has_value_changed("status") or not doc.meta.has_field("custom_nh_rejection_reason"):
+		return
+	if doc.status != JOB_APPLICANT_REJECTED:
+		doc.custom_nh_rejection_reason = None
+	elif not doc.get("custom_nh_rejection_reason"):
 		doc.custom_nh_rejection_reason = get_settings().get("default_rejection_reason") or None
 
 
-def on_applicant_update(doc, method=None) -> None:
+def on_applicant_update(doc) -> None:
 	"""Log the status and stage changes, and run the stage change's follow-ups. Runs
 	after insert too, where `has_value_changed` is always true."""
 	_log_status_on_change(doc)
@@ -487,18 +505,14 @@ def on_applicant_update(doc, method=None) -> None:
 
 
 def create_stage_interview(doc, stage: str) -> str | None:
-	"""Create the Interview of a stage that has an Interview Type, when the candidate
-	enters it, and return its name. Runs inside the save, before the stage emails, so
-	an email can refer to it (an app adds a booking link through `next_hire_email_context`).
+	"""Create the Interview of a stage with an Interview Type and return its name. Runs before the
+	stage emails, so they can refer to it. None when an undecided or submitted one exists: HRMS
+	allows one submitted Interview per type.
 
-	The Interview is stock HRMS: the stage's type, the candidate, the job, the
-	candidate's designation and the type's interviewers as the panel. It has no date
-	yet; scheduling it sets the date and time. The date and times are optional (setup.py),
-	so later saves work too, and this insert skips the mandatory check, so a field a site
-	makes mandatory cannot stop the move. No Interview is made when the candidate already has an undecided or a
-	submitted one of that type for the job: HRMS allows one submitted Interview per type.
+	It has no date yet, and skips the mandatory check so a field a site makes mandatory cannot stop
+	the move.
 	"""
-	row = next((row for row in job_stages(doc.job_title) if row.stage == stage), None)
+	row = stage_row(doc.job_title, stage)
 	interview_type = row.interview_type if row else None
 	if not interview_type:
 		return None
@@ -556,7 +570,7 @@ def stage_interview(name: str, stage: str, send_emails: bool):
 		{
 			"parent": doc.job_title,
 			"parenttype": JOB_OPENING,
-			"parentfield": "custom_nh_stages",
+			"parentfield": STAGES_FIELD,
 			"stage": stage,
 		},
 		"interview_type",
@@ -593,14 +607,8 @@ def stage_interview(name: str, stage: str, send_emails: bool):
 
 
 def _stage_emails_on_change(doc, stage: str) -> None:
-	"""Send the stage emails, or ask first, per Next Hire Settings.
-
-	The caller can decide by setting `doc.flags.send_stage_emails` to True or False
-	(the Next Hire page asks before it saves). Otherwise: the job's first stage always
-	sends, since a candidate who applies on the website enters it with nobody to ask.
-	Other stages send when the setting is Send automatically. When it is Ask before
-	sending, a Desk user gets a message with a Send emails button.
-	"""
+	"""Send the stage emails or ask first. `doc.flags.send_stage_emails` decides when set. The first
+	stage always sends, since a website applicant has nobody to ask."""
 	stages = job_stages(doc.job_title)
 	row = next((row for row in stages if row.stage == stage), None)
 	if not row or not (row.candidate_email_template or row.team_email_template):
@@ -696,7 +704,6 @@ def log_stage_change(doc, from_stage: str | None, to_stage: str | None) -> None:
 	).insert(ignore_permissions=True)
 
 
-@retry_on_conflict
 def send_stage_emails(applicant: str, stage: str) -> None:
 	"""The stage's candidate email to the candidate, and its team email to the stage team.
 	The email's Communication saves the applicant (`_comments`), and other jobs on a new
@@ -705,7 +712,7 @@ def send_stage_emails(applicant: str, stage: str) -> None:
 	if doc.get("custom_nh_stage") != stage:
 		# The candidate moved on before this job ran.
 		return
-	row = next((row for row in job_stages(doc.job_title) if row.stage == stage), None)
+	row = stage_row(doc.job_title, stage)
 	if not row:
 		return
 	context = email_context(doc, row)
@@ -743,7 +750,6 @@ def email_context(doc, row: frappe._dict | None) -> dict:
 		"stage": doc.get("custom_nh_stage"),
 		"interview_type": frappe.get_cached_doc("Interview Type", interview_type) if interview_type else None,
 	}
-	# Another app can add its own values, for example a booking link for the interview.
 	for method_path in frappe.get_hooks(EMAIL_CONTEXT_HOOK):
 		context.update(frappe.get_attr(method_path)(doc, row, context) or {})
 	return context

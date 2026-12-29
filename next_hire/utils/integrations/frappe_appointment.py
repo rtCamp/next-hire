@@ -1,29 +1,17 @@
-"""frappe_appointment: candidate self-booking and Zoom, when that app is installed.
+"""Optional frappe_appointment integration: booking pages and Zoom.
 
-Next Hire works without it. With it:
-
-- Booking pages (Appointment Group) and interviewer availability (User Appointment
-  Availability) are Setup pages (`app_doctypes`). frappe_appointment's own permissions
-  apply: Next Hire adds none. Booking pages create their own meeting links (Google Meet,
-  Zoom); Next Hire creates none.
-- Interview Type's Scheduler Link picks a booking page (`booking_page_options`).
-- A slot a candidate books sets the Interview's date and times, and its Event gets the
-  stock link to the Interview (`link_booking`), so the Calendar shows it like an
-  interview HR scheduled.
-- An interview HR schedules gets its meeting from frappe_appointment: Google Meet
-  through its `custom_meeting_provider` (its Google push adds the Meet), and Zoom
-  through its Zoom helpers with the user's Google Calendar (`create_zoom`). The Zoom
-  meeting is kept in `custom_meet_link` and `custom_meet_data` without the Zoom
-  provider: that provider makes frappe_appointment move and delete the meeting through
-  an Appointment Group, which an interview has not, so Next Hire does it
-  (`move_zoom`, `drop_zoom`).
+Zoom is kept without the Zoom provider, because that provider moves and deletes meetings through an
+Appointment Group, which an interview does not have.
 """
 
 import json
-from urllib.parse import unquote, urlsplit, urlunsplit
+from urllib.parse import parse_qs, unquote, urlencode, urlsplit, urlunsplit
 
 import frappe
+from cryptography.fernet import Fernet, InvalidToken
+from frappe import _
 from frappe.utils import get_datetime, get_system_timezone, get_time, get_url, getdate
+from frappe.utils.password import encrypt, get_encryption_key
 
 from next_hire.utils.constants import (
 	APPOINTMENT_GROUP,
@@ -35,8 +23,12 @@ from next_hire.utils.constants import (
 	FRAPPE_APPOINTMENT,
 	GOOGLE_CALENDAR,
 	INTERVIEW,
+	INTERVIEW_TYPE,
+	INTERVIEW_UNDECIDED,
+	SCHEDULER_LINK,
 	USER_APPOINTMENT_AVAILABILITY,
 )
+from next_hire.utils.integrations.calendar_push import delete_event
 
 # The doctypes Next Hire shows when frappe_appointment is installed.
 BOOKING_DOCTYPES = (APPOINTMENT_GROUP, USER_APPOINTMENT_AVAILABILITY)
@@ -51,8 +43,12 @@ EVENT_FIELDS = (
 )
 # Rolls back a failed booking link without touching the booking itself.
 LINK_SAVEPOINT = "next_hire_link_booking"
-# Booking pages the Scheduler Link picker lists.
 MAX_BOOKING_PAGES = 200
+# The booking link's query key that proves which Interview a booking is for.
+BOOKING_TOKEN = "interview_token"
+# The token's claim starts so, so no other token encrypted with the site's key passes.
+BOOKING_TOKEN_PREFIX = "nh-interview:"
+BOOKING_TOKEN_TTL = 90 * 24 * 60 * 60
 # The provider that makes frappe_appointment's Google push add a Meet to the Event.
 GOOGLE_MEET_PROVIDER = "Google Meet"
 
@@ -62,12 +58,10 @@ def installed() -> bool:
 
 
 def app_doctypes() -> tuple[str, ...]:
-	"""frappe_appointment's doctypes Next Hire shows, when it is installed."""
 	return BOOKING_DOCTYPES if installed() else ()
 
 
 def booking_page_url(group: str) -> str:
-	"""A booking page's public link."""
 	return without_default_port(get_url(f"{BOOKING_PAGE_ROUTE}{group}"))
 
 
@@ -136,7 +130,6 @@ def booking_page_options(current: str | None) -> list[str]:
 
 
 def meeting_type(provider: str | None) -> str | None:
-	"""Next Hire's meeting type for a frappe_appointment provider."""
 	return PROVIDER_TYPES.get(provider or "")
 
 
@@ -146,35 +139,50 @@ def is_booked(event) -> bool:
 	return bool(installed() and (event.get("custom_appointment_group") or event.get("custom_user_calendar")))
 
 
-def link_booking(doc, method=None) -> None:
-	"""Event hook: a booked Event that frappe_appointment's link table ties to an
-	Interview gets the stock link to it (`reference_doctype`), and the Interview gets the
-	Event's date and times, also when the candidate reschedules on the booking page.
-
-	An Interview keeps one Event: an older Event of the Interview (one HR scheduled, or
-	an earlier booking) is deleted, so its invite is cancelled and only the booked time
-	stands. When it was a time HR scheduled, the candidate is emailed that it no longer
-	applies (`interview_email.email_replaced`): they are not a guest on HR's Event, so
-	Google tells them nothing.
-
-	Booking runs as the candidate (Guest), so the Interview is saved without permission
-	checks, as careers' booking webhook did. A failure is rolled back to before this
-	hook, logged and never raised or shown: the booking must not fail because of Next
-	Hire."""
+def refuse_closed_booking(doc) -> None:
+	"""Event `before_insert`: refuse a booking from an interview's link once the interview is
+	cancelled or decided, so the guest sees why and no one's time is held. A booking without a
+	valid token is not Next Hire's and is left alone."""
 	if not is_booked(doc):
 		return
-	interview = _booked_interview(doc)
-	if not interview or not frappe.db.exists(INTERVIEW, interview):
+	interview = _token_interview(doc)
+	if not interview or _undecided(interview):
+		return
+	# frappe_appointment made the booking's Zoom meeting before this hook.
+	if doc.get("custom_meeting_provider") == "Zoom" and doc.get("custom_meet_data"):
+		calendar = frappe.db.get_value(APPOINTMENT_GROUP, doc.custom_appointment_group, "event_creator")
+		_delete_zoom(calendar, _zoom_id(doc))
+	frappe.throw(_("This interview is no longer open for booking. Please contact the hiring team."))
+
+
+def link_booking(doc) -> None:
+	"""Tie a booked Event to its Interview and copy its time. Other Events of the Interview are
+	deleted, and the candidate is emailed when HR had scheduled one.
+
+	The Event's link fields come from whoever saves it, so they prove nothing: the Event moves
+	its Interview only when Next Hire linked the two before this save, or when the booking
+	carries the booking link's `interview_token`. An unproven link is removed. Runs as Guest,
+	so the Interview is saved without permission checks. A failure is logged, never raised, so
+	the booking stands.
+	"""
+	if not is_booked(doc):
+		return
+	linked = _linked_before(doc)
+	interview = linked or _token_interview(doc)
+	if not interview:
+		_drop_unproven_link(doc)
+		return
+	if not _undecided(interview):
 		return
 	frappe.db.savepoint(LINK_SAVEPOINT)
 	replaced = []
 	try:
-		if (doc.reference_doctype, doc.reference_docname) != (INTERVIEW, interview):
-			replaced = _drop_other_events(interview, doc.name)
+		_set_interview_time(interview, doc)
+		if not linked:
 			doc.db_set(
 				{"reference_doctype": INTERVIEW, "reference_docname": interview}, update_modified=False
 			)
-		_set_interview_time(interview, doc)
+			replaced = _drop_other_events(interview, doc.name)
 	except Exception:
 		frappe.db.rollback(save_point=LINK_SAVEPOINT)
 		frappe.clear_last_message()
@@ -184,21 +192,70 @@ def link_booking(doc, method=None) -> None:
 		_email_replaced(interview, event)
 
 
-def _booked_interview(event) -> str | None:
-	"""The Interview frappe_appointment's link table ties the booked Event to."""
-	return next(
-		(
-			row.reference_docname
-			for row in event.get("custom_doctype_link_with_event") or []
-			if row.reference_doctype == INTERVIEW
-		),
-		None,
-	)
+def booking_link(link: str, interview: str) -> str:
+	"""A booking page link with the interview's `interview_token`. frappe_appointment passes the
+	page's query to the new Event as `event_info`, where `link_booking` reads it."""
+	parts = urlsplit(link)
+	if BOOKING_PAGE_ROUTE not in parts.path or BOOKING_TOKEN in parse_qs(parts.query):
+		return link
+	token = encrypt(f"{BOOKING_TOKEN_PREFIX}{interview}")
+	query = "&".join(filter(None, [parts.query, urlencode({BOOKING_TOKEN: token})]))
+	return urlunsplit(parts._replace(query=query))
+
+
+def _linked_before(doc) -> str | None:
+	"""The Interview Next Hire linked this booked Event to before this save, when the save keeps it."""
+	before = doc.get_doc_before_save()
+	if not before or not is_booked(before) or before.get("reference_doctype") != INTERVIEW:
+		return None
+	interview = before.get("reference_docname")
+	if doc.get("reference_doctype") == INTERVIEW and doc.get("reference_docname") == interview:
+		return interview
+	return None
+
+
+def _drop_unproven_link(doc) -> None:
+	"""Remove an Interview link the saver set, so a later save does not take it as Next Hire's."""
+	if doc.get("reference_doctype") == INTERVIEW:
+		doc.db_set({"reference_doctype": None, "reference_docname": None}, update_modified=False)
+
+
+def _undecided(interview: str) -> bool:
+	values = frappe.db.get_value(INTERVIEW, interview, ["docstatus", "status"], as_dict=True)
+	return bool(values and values.docstatus == 0 and values.status in INTERVIEW_UNDECIDED)
+
+
+def _token_interview(event) -> str | None:
+	"""The Interview the booking's `interview_token` names, when the token is the site's, less
+	than BOOKING_TOKEN_TTL old, and the booking page is the one the Interview Type sends."""
+	info = getattr(event, "event_info", None)
+	token = info.get(BOOKING_TOKEN) if isinstance(info, dict) else None
+	if not token or not isinstance(token, str):
+		return None
+	try:
+		claim = Fernet(get_encryption_key()).decrypt(token, ttl=BOOKING_TOKEN_TTL).decode()
+	except InvalidToken:
+		return None
+	# Another installed app may issue the bare name; Next Hire's own links carry the prefix. The
+	# group match below binds both.
+	interview = claim.removeprefix(BOOKING_TOKEN_PREFIX)
+	group = event.get("custom_appointment_group")
+	if group and group == _booking_group(interview):
+		return interview
+	return None
+
+
+def _booking_group(interview: str) -> str | None:
+	"""The Appointment Group of the booking link the Interview's type sends."""
+	interview_type = frappe.db.get_value(INTERVIEW, interview, "interview_type")
+	if not interview_type:
+		return None
+	return group_of(frappe.db.get_value(INTERVIEW_TYPE, interview_type, SCHEDULER_LINK))
 
 
 def _drop_other_events(interview: str, keep: str) -> list:
-	"""Delete the Interview's other Events: their invites are cancelled (Frappe, or
-	frappe_appointment for its Zoom meeting), and the booked Event is the one left.
+	"""Delete the Interview's other Events: Google emails the guests their cancel
+	(`delete_event`; frappe_appointment deletes its Zoom meeting), and the booked Event is the one left.
 	Returns the ones HR scheduled (not booked), with their times."""
 	meta = frappe.get_meta(EVENT)
 	events = frappe.get_all(
@@ -212,7 +269,7 @@ def _drop_other_events(interview: str, keep: str) -> list:
 		],
 	)
 	for event in events:
-		frappe.delete_doc(EVENT, event.name, ignore_permissions=True)
+		delete_event(event.name)
 	return [event for event in events if not is_booked(event)]
 
 
@@ -250,10 +307,8 @@ def _set_interview_time(interview: str, event) -> None:
 
 
 def link_existing_bookings() -> int:
-	"""Link the Events booked before this integration to their Interviews. Runs after
-	each migrate. Only the stock link is set, on the newest booked Event of each Interview
-	that has no linked Event yet. The Interview's date and times are left as they are:
-	HR may have moved it after the booking. Returns how many it linked."""
+	"""Link the Events booked before this integration to their Interviews, after each migrate. The
+	Interview's times are left: HR may have moved it since. Returns how many it linked."""
 	if not installed():
 		return 0
 	rows = frappe.get_all(
@@ -314,9 +369,8 @@ def zoom_ready(calendar: str | None) -> bool:
 	return bool(frappe.db.get_value(GOOGLE_CALENDAR, calendar, "custom_zoom_user_email"))
 
 
-def create_zoom(event, calendar: str) -> str:
-	"""Make the Event's Zoom meeting with frappe_appointment, keep it on the Event and
-	return its link. The meeting is made before the Event is saved (its link goes in the
+def create_zoom(event, calendar: str) -> None:
+	"""Make the Event's Zoom meeting with frappe_appointment and keep it on the Event. The meeting is made before the Event is saved (its link goes in the
 	invite), so a rolled back request deletes it again."""
 	from frappe_appointment.helpers.zoom import create_meeting
 
@@ -332,7 +386,6 @@ def create_zoom(event, calendar: str) -> str:
 	event.custom_meet_data = json.dumps(data, indent=4)
 	meeting = data.get("id")
 	frappe.db.after_rollback.add(lambda: _delete_zoom(calendar, meeting))
-	return link
 
 
 def move_zoom(event) -> None:
@@ -369,7 +422,7 @@ def _restore_zoom(calendar: str, meeting, before) -> None:
 		frappe.log_error(f"Next Hire could not move Zoom meeting {meeting} back")
 
 
-def drop_zoom(event, method=None) -> None:
+def drop_zoom(event) -> None:
 	"""Take the Zoom meeting Next Hire made off an interview's Event (also the Event hook
 	on delete), and delete it once the change is committed. A booked Event's meeting is
 	frappe_appointment's own."""

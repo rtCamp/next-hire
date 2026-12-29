@@ -58,6 +58,11 @@ function segments(values: (number | null)[]): string[] {
 	return runs.filter((run) => run.length).map((run) => run.join(" "));
 }
 
+/** A value with no neighbour is a line of one point, which draws nothing: it gets a dot. */
+function alone(values: (number | null)[], index: number): boolean {
+	return values[index - 1] == null && values[index + 1] == null;
+}
+
 function areaPoints(segment: string): string {
 	const points = segment.split(" ");
 	const first = points[0].split(",")[0];
@@ -182,7 +187,10 @@ const reading = computed(() =>
 				<template v-for="s in series" :key="`dots-${s.key}`">
 					<template v-for="(value, index) in s.values" :key="index">
 						<span
-							v-if="value != null && (dots || hovered === index)"
+							v-if="
+								value != null &&
+								(dots || hovered === index || alone(s.values, index))
+							"
 							aria-hidden="true"
 							class="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-outline-base"
 							:style="{

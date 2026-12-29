@@ -285,7 +285,5 @@ function rowRoute(row: RecordListRow) {
 		:label="page.doctype"
 		:name="openName"
 		:description="page.description"
-		@changed="refresh"
-		@deleted="refresh"
 	/>
 </template>

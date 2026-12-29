@@ -1,18 +1,5 @@
-"""Integrations: the user's Google Calendar, through Frappe's own Google integration.
-
-Settings, Integrations has one Connect button. It makes (or turns on) the user's Frappe
-Google Calendar record on their primary Google calendar and signs them in with Google.
-With it, an interview's Event syncs to Google, which sends the invites and adds a Meet
-link, and the user's Google events come into Frappe, so their busy times count when
-Schedule interview looks for free times.
-
-The site's Google (Frappe's Google Settings: the OAuth client of a Google Cloud project)
-is set up in Desk. Without it, Connect is not offered and the panel links to Desk.
-
-Next Hire signs users in through its own callback (`google_callback`), not Frappe's:
-Frappe's sends the user to the Desk form afterwards, and an app such as Frappe
-Appointment may already override it. The callback's address (`redirect_uri`) must be
-an authorised redirect URI of the Google OAuth client.
+"""The user's Google Calendar, through Frappe's Google integration. Uses its own callback: Frappe's
+returns the user to Desk, and another app may override it.
 """
 
 from urllib.parse import urlencode, urlsplit
@@ -24,6 +11,7 @@ from frappe.integrations.google_oauth import GoogleOAuth
 from frappe.utils import get_url, now_datetime
 
 from next_hire.utils.constants import APP_ROUTE, GOOGLE_CALENDAR, USER
+from next_hire.utils.integrations.frappe_appointment import without_default_port
 
 GOOGLE_SETTINGS = "Google Settings"
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
@@ -43,6 +31,7 @@ LOCAL_HOSTS = ("localhost", "127.0.0.1")
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_google(origin: str | None = None) -> dict:
 	"""Whether the site's Google is set up, and the user's own Google Calendar. The redirect
 	URI is the one a sign-in from `origin` (the page's address) uses."""
@@ -88,7 +77,8 @@ def connect_google_calendar(return_to: str | None = None, origin: str | None = N
 			{
 				"doctype": GOOGLE_CALENDAR,
 				"user": user,
-				"calendar_name": _("{0}'s calendar").format(full_name),
+				# Unique: it names the record, and two people may share a name.
+				"calendar_name": _("{0}'s calendar ({1})").format(full_name, user),
 				"google_calendar_id": PRIMARY,
 				"enable": 1,
 				"push_to_google_calendar": 1,
@@ -149,14 +139,21 @@ def google_callback(code: str | None = None, state: str | None = None, error: st
 		frappe.log_error(title="Next Hire: Google sign-in failed")
 		return _back("failed", back_to)
 	if not answer.get("refresh_token"):
-		frappe.log_error(title="Next Hire: Google gave no refresh token", message=str(answer))
+		# Only the error: the answer may hold a live access token.
+		frappe.log_error(
+			title="Next Hire: Google gave no refresh token",
+			message=f"{answer.get('error')}: {answer.get('error_description')}",
+		)
 		return _back("failed", back_to)
-	values = {"refresh_token": answer["refresh_token"]}
-	if frappe.get_meta(GOOGLE_CALENDAR).has_field(APPOINTMENT_AUTHORIZED):
-		values[APPOINTMENT_AUTHORIZED] = 1
-	frappe.db.set_value(GOOGLE_CALENDAR, pending["calendar"], values)
+	doc = frappe.get_doc(GOOGLE_CALENDAR, pending["calendar"])
+	# Saved, not set_value: a save keeps the Password field encrypted.
+	doc.refresh_token = answer["refresh_token"]
+	if doc.meta.has_field(APPOINTMENT_AUTHORIZED):
+		doc.set(APPOINTMENT_AUTHORIZED, 1)
+	# The state is bound to the session user and to their own calendar, made in `connect_google_calendar`.
+	doc.save(ignore_permissions=True)
 	# A GET request is not committed by Frappe; the token must stay.
-	frappe.db.commit()  # nosemgrep
+	frappe.db.commit()  # nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit
 	return _back("connected", back_to)
 
 
@@ -165,8 +162,8 @@ def update_google_calendar(pull: bool, push: bool) -> None:
 	"""What the user's Google Calendar syncs: Google events into Next Hire (`pull`, so
 	they count as busy) and interviews out to Google (`push`, with their invites)."""
 	doc = frappe.get_doc(GOOGLE_CALENDAR, _my_calendar_name())
-	doc.pull_from_google_calendar = 1 if frappe.utils.sbool(pull) else 0
-	doc.push_to_google_calendar = 1 if frappe.utils.sbool(push) else 0
+	doc.pull_from_google_calendar = 1 if pull else 0
+	doc.push_to_google_calendar = 1 if push else 0
 	# The user's own record, as in `connect_google_calendar`.
 	doc.save(ignore_permissions=True)
 
@@ -177,14 +174,22 @@ def sync_google_calendar() -> None:
 	from frappe.integrations.doctype.google_calendar.google_calendar import (
 		sync_events_from_google_calendar,
 	)
+	from google.auth.exceptions import RefreshError
 
 	name = _my_calendar_name()
 	try:
 		sync_events_from_google_calendar(name)
 		frappe.defaults.set_user_default(SYNCED_AT, str(now_datetime()))
-	except Exception:
+	except RefreshError:
 		frappe.log_error(title="Next Hire: Google Calendar sync failed")
-		reason = _google_refusal(name)
+		frappe.throw(
+			_("Google no longer accepts your sign-in. Connect your Google Calendar again."),
+			title=_("Sync failed"),
+		)
+	except Exception as error:
+		frappe.log_error(title="Next Hire: Google Calendar sync failed")
+		# Frappe throws inside `except HttpError`, so Google's reason is on the context.
+		reason = getattr(error.__context__, "reason", None)
 		frappe.throw(
 			_("Google refused the sync: {0}").format(reason)
 			if reason
@@ -195,77 +200,38 @@ def sync_google_calendar() -> None:
 		)
 
 
-def _google_refusal(name: str) -> str | None:
-	"""Google's own reason for refusing the user's calendar, such as the Calendar API being
-	off in the Cloud project. Frappe's sync keeps only the status code."""
-	import google.oauth2.credentials
-	from frappe.integrations.doctype.google_calendar.google_calendar import SCOPES as CALENDAR_SCOPES
-	from googleapiclient.discovery import build
-	from googleapiclient.errors import HttpError
-
-	try:
-		account = frappe.get_doc(GOOGLE_CALENDAR, name)
-		settings = frappe.get_cached_doc(GOOGLE_SETTINGS)
-		credentials = google.oauth2.credentials.Credentials(
-			token=account.get_access_token(),
-			refresh_token=account.get_password("refresh_token", raise_exception=False),
-			token_uri=GoogleOAuth.OAUTH_URL,
-			client_id=settings.client_id,
-			client_secret=_secret(settings),
-			scopes=[CALENDAR_SCOPES],
-		)
-		service = build(serviceName="calendar", version="v3", credentials=credentials, static_discovery=False)
-		service.calendars().get(calendarId=account.google_calendar_id or PRIMARY).execute()
-	except HttpError as error:
-		return error.reason or None
-	except Exception:
-		return None
-	return None
-
-
 @frappe.whitelist(methods=["POST"])
 def disconnect_google_calendar() -> None:
-	"""Stop syncing the user's Google Calendar: invites stop going out from it and its
-	events stop coming in. The record stays, so connecting again needs one sign-in."""
+	"""Turn the user's Google Calendar off. The record stays, so connecting again needs one sign-in."""
 	calendar = _my_calendar()
 	if not calendar:
 		return
 	doc = frappe.get_doc(GOOGLE_CALENDAR, calendar.name)
-	doc.enable = 0
+	# Frappe's push and pull check these, not `enable`. Connect turns them on again.
+	doc.update({"enable": 0, "push_to_google_calendar": 0, "pull_from_google_calendar": 0})
 	# The user's own record, as in `connect_google_calendar`.
 	doc.save(ignore_permissions=True)
 
 
 def redirect_uri(origin: str | None = None) -> str:
-	"""The address Google sends users back to. It must be an authorised redirect URI of
-	the site's Google OAuth client. It is on the site's own address, or, in developer mode,
-	on a localhost address the user works from (the Vite dev server forwards `/api` to the
-	site): Google allows plain http only for localhost."""
+	"""The OAuth redirect URI: the site's address, or a localhost origin in developer mode (Google
+	allows http only there)."""
 	return f"{_base_url(origin)}/api/method/{CALLBACK}"
 
 
 def _base_url(origin: str | None) -> str:
-	site = _without_default_port(get_url())
+	site = without_default_port(get_url().rstrip("/"))
 	if not origin:
 		return site
 	parts = urlsplit(origin)
 	if parts.path.strip("/") or parts.query or parts.fragment:
 		return site
-	origin = _without_default_port(origin)
+	origin = without_default_port(origin.rstrip("/"))
 	if origin == site:
 		return site
 	if frappe.conf.developer_mode and parts.scheme in ("http", "https") and parts.hostname in LOCAL_HOSTS:
 		return origin
 	return site
-
-
-def _without_default_port(url: str) -> str:
-	"""`http://site:80` as `http://site`: Google matches the redirect URI letter by letter."""
-	parts = urlsplit(url.rstrip("/"))
-	default = {"http": 80, "https": 443}.get(parts.scheme)
-	host = parts.hostname or ""
-	port = f":{parts.port}" if parts.port and parts.port != default else ""
-	return f"{parts.scheme}://{host}{port}"
 
 
 def connected_calendars(users: list[str], pulling: bool = True, pushing: bool = False) -> dict[str, str]:

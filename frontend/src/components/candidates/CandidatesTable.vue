@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, watch } from "vue";
-import { useRoute } from "vue-router";
+import { RouterLink, useRoute } from "vue-router";
 import { Tooltip } from "frappe-ui";
 import UserAvatar from "../UserAvatar.vue";
 import MatchAvatar from "./MatchAvatar.vue";
@@ -20,6 +20,7 @@ import {
 import { useListCount, usePageLength, usePagedCall } from "../../data/paged";
 import { jobRoute } from "../../data/jobs";
 import { DocType } from "../../constants";
+import { canRead } from "../../data/boot";
 import { relativeTime, shortDate } from "../../data/format";
 
 const props = withDefaults(
@@ -107,6 +108,8 @@ defineExpose({
 	reload: () => Promise.all([candidates.reload(), count.reload()]),
 	names: () => (candidates.data?.rows ?? []).map((row) => row.name),
 });
+
+const canOpenJob = canRead(DocType.JOB_OPENING);
 </script>
 
 <template>
@@ -153,11 +156,13 @@ defineExpose({
 					v-else-if="column.key === 'role' && row.job_opening && row.job_title"
 					:text="row.job_title"
 				>
-					<RouterLink
-						:to="jobRoute(row.job_opening)"
+					<component
+						:is="canOpenJob ? RouterLink : 'span'"
+						:to="canOpenJob ? jobRoute(row.job_opening) : undefined"
 						@click.stop
-						class="relative truncate text-ink-gray-8 hover:underline"
-						>{{ row.job_title }}</RouterLink
+						class="relative truncate text-ink-gray-8"
+						:class="{ 'hover:underline': canOpenJob }"
+						>{{ row.job_title }}</component
 					>
 				</Tooltip>
 				<span v-else-if="column.key === 'role'" class="text-ink-gray-6">—</span>

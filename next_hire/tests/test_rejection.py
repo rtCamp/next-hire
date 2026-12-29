@@ -1,12 +1,10 @@
-# Run on a test site:
-#   bench --site <test-site> run-tests --module next_hire.tests.test_rejection
-
 from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
 
 from next_hire.api import candidates
+from next_hire.tests.utils import make_applicant
 from next_hire.utils.constants import (
 	EMAIL_TEMPLATE,
 	JOB_APPLICANT_REJECTED,
@@ -59,18 +57,8 @@ class TestRejection(IntegrationTestCase):
 
 
 class TestRejectFlow(IntegrationTestCase):
-	"""Reject on a real candidate of the site. Every change rolls back with the test."""
-
 	def setUp(self):
-		self.applicant = frappe.db.get_value(
-			"Job Applicant",
-			{"status": "Open", "docstatus": 0, "email_id": ["is", "set"], "job_title": ["is", "set"]},
-			"name",
-		)
-		if not self.applicant or not frappe.db.exists(
-			"Job Opening", frappe.db.get_value("Job Applicant", self.applicant, "job_title")
-		):
-			self.skipTest("No open candidate with a job on this site")
+		self.applicant = make_applicant().name
 		template = frappe.get_doc(
 			{"doctype": EMAIL_TEMPLATE, "name": "nh-test-reject", "subject": "Update", "response": "Hi"}
 		).insert(ignore_permissions=True, ignore_if_duplicate=True)
@@ -106,3 +94,39 @@ class TestRejectFlow(IntegrationTestCase):
 		options = candidates.get_rejection_options(self.applicant, self.reason)
 		self.assertTrue(options["can_email"])
 		self.assertEqual(options["email"]["reason"], self.reason)
+
+	def test_no_email_account_refuses_before_the_rejection(self):
+		with (
+			patch("next_hire.api.candidates.can_send_email", return_value=False),
+			patch("next_hire.api.candidates.send_template") as send,
+		):
+			result = candidates.reject([self.applicant], self.reason, 1)
+		send.assert_not_called()
+		self.assertEqual([row["name"] for row in result["failed"]], [self.applicant])
+		self.assertEqual(frappe.db.get_value("Job Applicant", self.applicant, "status"), "Open")
+
+	def test_preview_leaves_out_fields_the_user_cannot_read(self):
+		template = frappe.get_doc(
+			{
+				"doctype": EMAIL_TEMPLATE,
+				"name": "nh-test-reject-name",
+				"subject": "Update",
+				"response": "Hi {{ applicant_name }}",
+			}
+		).insert(ignore_permissions=True, ignore_if_duplicate=True)
+		reason = frappe.get_doc(
+			{"doctype": REJECTION_REASON, "reason": "nh-test-reason-name", "email_template": template.name}
+		).insert(ignore_permissions=True, ignore_if_duplicate=True)
+		with patch("next_hire.utils.field_layout.unreadable_fields", return_value={"applicant_name"}):
+			options = candidates.get_rejection_options(self.applicant, reason.name)
+		self.assertNotIn("Test Candidate", options["email"]["message"])
+
+	def test_a_failed_bulk_move_undoes_its_writes(self):
+		def save(doc, *args, **kwargs):
+			frappe.db.set_value("Job Applicant", doc.name, "custom_nh_current_title", "Half done")
+			raise frappe.ValidationError("A hook failed")
+
+		with patch("frappe.model.document.Document.save", save):
+			result = candidates.bulk_update([self.applicant], "custom_nh_stage", "nh-any-stage")
+		self.assertEqual([row["name"] for row in result["failed"]], [self.applicant])
+		self.assertFalse(frappe.db.get_value("Job Applicant", self.applicant, "custom_nh_current_title"))

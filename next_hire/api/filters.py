@@ -1,5 +1,6 @@
-"""The Filter menu of every list page: the fields and operators Desk's list view
-offers for the doctype (see the Desk-style filters in `next_hire/utils.py`)."""
+"""The Filter menu of every list page: the fields and operators Desk's list view offers for the
+doctype (see `next_hire.utils.filter_fields`).
+"""
 
 import frappe
 
@@ -9,6 +10,7 @@ from next_hire.utils.constants import JOB_APPLICANT, JOB_OPENING
 
 
 @frappe.whitelist(methods=["GET"])
+@frappe.read_only()
 def get_filter_meta(doctype: str) -> dict:
 	"""`fields`: the Filter menu's fields, each with its operators."""
 	if doctype not in (JOB_OPENING, JOB_APPLICANT, *form_doctypes()):
