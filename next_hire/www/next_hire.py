@@ -2,6 +2,7 @@ from urllib.parse import quote
 
 import frappe
 from frappe import _
+from frappe.rate_limiter import rate_limit
 from frappe.sessions import get_csrf_token
 from frappe.utils import get_system_timezone
 
@@ -41,6 +42,7 @@ def get_context(context):
 # Vite serves without Frappe, so fetch boot data here.
 # Use GET since no CSRF token exists yet.
 @frappe.whitelist(methods=["GET"], allow_guest=True)
+@rate_limit(limit=60, seconds=60)
 def get_context_for_dev() -> dict:
 	if not frappe.conf.developer_mode:
 		frappe.throw(_("This method is only meant for developer mode"), frappe.PermissionError)

@@ -56,11 +56,13 @@ class TestInterviewDecision(IntegrationTestCase):
 		frappe.db.set_value(INTERVIEW, self.interview, "status", INTERVIEW_CLEARED)
 		frappe.get_doc(INTERVIEW, self.interview).submit()
 		frappe.get_doc(INTERVIEW, self.interview).cancel()
-		amended = frappe.copy_doc(frappe.get_doc(INTERVIEW, self.interview))
+		cancelled = frappe.get_doc(INTERVIEW, self.interview)
+		amended = frappe.copy_doc(cancelled)
 		amended.update({"amended_from": self.interview, "docstatus": 0})
 		with set_user(PANELIST):
 			amended.insert()
-		self.assertEqual(amended.status, INTERVIEW_CLEARED)
+		# Frappe HR 16 keeps the decision on a cancelled interview, 17 sets it to Cancelled.
+		self.assertEqual(amended.status, cancelled.status)
 		amended.status = INTERVIEW_REJECTED
 		with set_user(PANELIST), self.assertRaises(frappe.PermissionError):
 			amended.save()
