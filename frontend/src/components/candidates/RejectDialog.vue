@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { Button, call, Spinner, Dialog, toast } from "frappe-ui";
 import DialogBody from "../DialogBody.vue";
+import EmailBody from "../EmailBody.vue";
 import LinkCombobox from "../LinkCombobox.vue";
 import SettingsField from "../settings/SettingsField.vue";
 import { useCachedCall } from "../../data/call";
@@ -180,10 +181,9 @@ async function reject(sendEmail: boolean) {
 						<span class="text-sm text-ink-gray-6">
 							To {{ preview.to || "no email address" }} · {{ preview.subject }}
 						</span>
-						<div
-							class="max-h-56 overflow-y-auto rounded-3 bg-surface-gray-1 p-3 text-p-sm text-ink-gray-8"
-							v-html="preview.message"
-						/>
+						<div class="max-h-56 overflow-y-auto rounded-3 bg-surface-gray-1 p-3">
+							<EmailBody :html="preview.message" />
+						</div>
 						<span class="text-xs text-ink-gray-5">
 							The "{{ preview.template }}" template. The reason is not in the email
 							unless the template adds it.
