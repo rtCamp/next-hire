@@ -27,9 +27,23 @@ export type GoogleState = {
     push: boolean;
     /** The last Sync now from Next Hire. */
     synced_at: string | null;
+    /** The sign-in allows reading Google Meet transcripts. */
+    meet_access: boolean;
   } | null;
+  /** Download Interview Transcripts is on in Next Hire Settings. */
+  transcripts: boolean;
   email: string | null;
 };
+
+export function needsMeetAccess(
+  state: GoogleState | null | undefined
+): boolean {
+  return Boolean(
+    state?.transcripts &&
+      state.calendar?.connected &&
+      !state.calendar.meet_access
+  );
+}
 
 export function useGoogle() {
   // The redirect URI depends on the address the user works from (see `redirect_uri`).
@@ -39,10 +53,14 @@ export function useGoogle() {
 }
 
 /** Opens Google's consent page; Google sends the user back to this page. */
-export async function connectGoogleCalendar(): Promise<void> {
+/** `reauthorize` renews a connected calendar's sign-in and keeps what it syncs. */
+export async function connectGoogleCalendar(
+  reauthorize = false
+): Promise<void> {
   const { url } = (await call(API + "connect_google_calendar", {
     return_to: window.location.pathname + window.location.search,
     origin: window.location.origin,
+    reauthorize,
   })) as { url: string };
   window.location.href = url;
 }

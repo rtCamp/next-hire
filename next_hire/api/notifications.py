@@ -14,6 +14,7 @@ from next_hire.utils.constants import (
 	APP_NAME,
 	APP_ROUTE,
 	COMMENT,
+	INTERVIEW_NOTES,
 	JOB_APPLICANT,
 	JOB_OPENING,
 	JOB_OPENING_STAGE,
@@ -223,7 +224,43 @@ def _titles(rows: list) -> dict[tuple[str, str], dict]:
 			else None,
 		}
 	titles.update({(JOB_OPENING, name): {"title": job_titles.get(name)} for name in names[JOB_OPENING]})
+	titles.update(_interview_notes_titles(rows))
 	return titles
+
+
+def _interview_notes_titles(rows: list) -> dict[tuple[str, str], dict]:
+	"""The candidate and job of each Interview Notes record, read as the other titles are."""
+	names = {row.document_name for row in rows if row.document_type == INTERVIEW_NOTES}
+	if not names:
+		return {}
+	notes = frappe.get_all(
+		INTERVIEW_NOTES,
+		fields=["name", "job_applicant", "job_opening"],
+		filters={"name": ["in", list(names)]},
+	)
+	applicants = dict(
+		frappe.get_all(
+			JOB_APPLICANT,
+			fields=["name", "applicant_name"],
+			filters={"name": ["in", [row.job_applicant for row in notes]]},
+			as_list=True,
+		)
+	)
+	jobs = dict(
+		frappe.get_all(
+			JOB_OPENING,
+			fields=["name", "job_title"],
+			filters={"name": ["in", [row.job_opening for row in notes if row.job_opening]]},
+			as_list=True,
+		)
+	)
+	return {
+		(INTERVIEW_NOTES, row.name): {
+			"title": applicants.get(row.job_applicant),
+			"subtitle": jobs.get(row.job_opening),
+		}
+		for row in notes
+	}
 
 
 def _journey_data(applicants: list) -> tuple[dict[str, list[str]], dict[str, dict]]:

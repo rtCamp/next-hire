@@ -35,6 +35,8 @@ declare module "vue-router" {
     /** The sidebar item to mark active on a page that has none, by route name. */
     navParent?: string;
     hrOnly?: boolean;
+    /** Shown only while Take Interview Notes is on; otherwise Not found. */
+    interviewNotes?: boolean;
     /** A Setup page: the doctype it lists (`pages/setup/index.vue`). */
     setup?: SetupPage;
   }
@@ -127,6 +129,28 @@ const routes: RouteRecordRaw[] = [
       title: "Calendar",
       fill: true,
       nav: { label: "Calendar", icon: "lucide-calendar" },
+    },
+  },
+  {
+    path: "/interview-notes",
+    name: "InterviewNotes",
+    component: () => import("./pages/interview-notes/index.vue"),
+    meta: {
+      doctype: DocType.INTERVIEW_NOTES,
+      title: DocType.INTERVIEW_NOTES,
+      fill: true,
+      nav: { label: DocType.INTERVIEW_NOTES, icon: "lucide-notebook-pen" },
+      interviewNotes: true,
+    },
+  },
+  {
+    path: "/interview-notes/:name",
+    name: "InterviewNote",
+    component: () => import("./pages/interview-note/index.vue"),
+    meta: {
+      doctype: DocType.INTERVIEW_NOTES,
+      title: DocType.INTERVIEW_NOTES,
+      interviewNotes: true,
     },
   },
   {
@@ -254,7 +278,10 @@ router.beforeEach(() => {
 
 router.beforeEach((to) => {
   const app = to.meta.setup?.app;
-  if (!app || installed(app)) return true;
+  const hidden =
+    (app && !installed(app)) ||
+    (to.meta.interviewNotes && !boot.interviewNotes);
+  if (!hidden) return true;
   return {
     name: "NotFound",
     params: { path: to.path.slice(1).split("/") },
@@ -273,5 +300,6 @@ export function canOpen(route: RouteLocationNormalizedLoaded): boolean {
 
 function canOpenMeta(meta: RouteMeta): boolean {
   if (meta.hrOnly && !boot.hrStaff) return false;
+  if (meta.interviewNotes && !boot.interviewNotes) return false;
   return !meta.doctype || canRead(meta.doctype);
 }

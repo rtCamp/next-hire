@@ -4,6 +4,8 @@ import { GUEST, type DocTypeName } from "../constants";
 
 // The name saved in Settings > Profile, so the sidebar shows it without a reload.
 const savedFullName = ref<string | null>(null);
+// Take Interview Notes as saved in Settings, so the sidebar and routes follow without a reload.
+const savedInterviewNotes = ref<boolean | null>(null);
 
 export const boot = {
   get user(): string | undefined {
@@ -29,7 +31,15 @@ export const boot = {
   get frappeCommentXt(): boolean {
     return Boolean(window.frappe_comment_xt);
   },
+  /** Take Interview Notes is on (Settings > Interviews). */
+  get interviewNotes(): boolean {
+    return savedInterviewNotes.value ?? Boolean(window.interview_notes);
+  },
 };
+
+export function setInterviewNotes(on: boolean): void {
+  savedInterviewNotes.value = on;
+}
 
 export function setFullName(name: string): void {
   savedFullName.value = name;

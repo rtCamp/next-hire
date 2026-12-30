@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { Select, SettingsRow, Switch, TimePicker } from "frappe-ui";
+import { Select, SettingsRow, Switch, TextInput, TimePicker } from "frappe-ui";
 import LinkCombobox from "../LinkCombobox.vue";
 import SettingsField from "./SettingsField.vue";
 import SettingsFooter from "./SettingsFooter.vue";
 import SettingsPage from "./SettingsPage.vue";
 import SettingsSection from "./SettingsSection.vue";
 import { EMAIL_TEMPLATE } from "../../constants";
+import { setInterviewNotes } from "../../data/boot";
 import type { Settings } from "../../data/settings";
 import { useSettingsForm } from "./settingsForm";
 
@@ -66,10 +67,15 @@ const { form, changed, saving, error, reset, save } = useSettingsForm(
 			candidate_interview_template: data.settings.candidate_interview_template,
 			booking_link_template: data.settings.booking_link_template,
 			feedback_alerts: data.settings.feedback_alerts,
+			interview_transcripts: data.settings.interview_transcripts,
+			interview_notes_keep_days: data.settings.interview_notes_keep_days ?? 90,
 		},
 		reminders: remindersOf(data),
 	}),
-	() => emit("saved")
+	() => {
+		setInterviewNotes(Boolean(form.value.settings.interview_transcripts));
+		emit("saved");
+	}
 );
 
 const canWriteReminders = computed(() => Boolean(props.settings.reminders?.can_write));
@@ -98,6 +104,11 @@ function saveInterviews() {
 			? {
 					...settings,
 					feedback_alerts: settings.feedback_alerts ? 1 : 0,
+					interview_transcripts: settings.interview_transcripts ? 1 : 0,
+					interview_notes_keep_days: Math.max(
+						0,
+						Number(settings.interview_notes_keep_days) || 0
+					),
 					interview_day_start: `${settings.interview_day_start}:00`,
 					interview_day_end: `${settings.interview_day_end}:00`,
 			  }
@@ -183,6 +194,37 @@ function saveInterviews() {
 						v-model="form.settings.booking_link_template"
 						:doctype="EMAIL_TEMPLATE"
 						placeholder="No email"
+						:disabled="!settings.can_write"
+					/>
+				</SettingsField>
+			</div>
+		</SettingsSection>
+
+		<SettingsSection title="Interview notes">
+			<SettingsRow
+				title="Take interview notes"
+				description="After an online interview, download its transcript, recording link and meeting notes into Interview Notes, for HR, the panel and the job's hiring managers. Off hides Interview Notes everywhere. Meet organizers must reauthorize Google Calendar once in Settings > Integrations, or their interviews are not fetched."
+			>
+				<Switch
+					:model-value="Boolean(form.settings.interview_transcripts)"
+					:disabled="!settings.can_write"
+					@update:model-value="
+						(on: boolean) => (form.settings.interview_transcripts = on ? 1 : 0)
+					"
+				/>
+			</SettingsRow>
+			<div
+				v-if="form.settings.interview_transcripts"
+				class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2"
+			>
+				<SettingsField
+					label="Keep interview notes for (days)"
+					description="Days after the hiring decision before an interview's notes and comments are deleted. Recordings stay with the meeting provider. 0 keeps them."
+				>
+					<TextInput
+						v-model="form.settings.interview_notes_keep_days"
+						type="number"
+						min="0"
 						:disabled="!settings.can_write"
 					/>
 				</SettingsField>

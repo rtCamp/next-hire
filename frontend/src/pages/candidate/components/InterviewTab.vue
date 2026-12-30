@@ -17,6 +17,7 @@ import { summaryTone, verdictOf, verdictSummary } from "../utils/evaluation";
 import { useFeedbackReminders } from "../utils/reminders";
 import { CANDIDATE_REPLY_BADGES, interviewRoute, scheduleRoute } from "../../../data/interviews";
 import { daysAgo, parseDate, shortDate, timeRange } from "../../../data/format";
+import { notesRoute } from "../../../data/interviewNotes";
 import { useQueryState } from "../../../data/query";
 import type { Interview, Interviews } from "../utils/api";
 
@@ -404,6 +405,12 @@ const evaluatedSelected = computed(() =>
 					</span>
 				</span>
 				<span class="flex items-center gap-2">
+					<Button
+						v-if="selected.notes"
+						icon-left="lucide-notebook-pen"
+						label="Interview notes"
+						:route="notesRoute(selected.name)"
+					/>
 					<Button
 						v-if="selected.can_evaluate"
 						variant="solid"

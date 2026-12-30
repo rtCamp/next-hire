@@ -26,6 +26,7 @@ export const DocType = {
   JOB_OFFER: "Job Offer",
   EMPLOYEE: "Employee",
   INTERVIEW: "Interview",
+  INTERVIEW_NOTES: "Interview Notes",
   INTERVIEW_FEEDBACK: "Interview Feedback",
   LEAVE_APPLICATION: "Leave Application",
   NEXT_HIRE_SETTINGS: "Next Hire Settings",
