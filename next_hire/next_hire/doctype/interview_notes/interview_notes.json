@@ -1,0 +1,183 @@
+{
+ "actions": [],
+ "autoname": "field:interview",
+ "creation": "2026-12-28 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "interview",
+  "job_applicant",
+  "job_opening",
+  "column_break",
+  "provider",
+  "meeting_link",
+  "recording_link",
+  "meeting_notes_link",
+  "started_on",
+  "ended_on",
+  "participants",
+  "transcript_section",
+  "transcript",
+  "meeting_notes_section",
+  "meeting_notes",
+  "meeting_notes_by",
+  "meeting_notes_on"
+ ],
+ "fields": [
+  {
+   "fieldname": "interview",
+   "fieldtype": "Link",
+   "label": "Interview",
+   "options": "Interview",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "job_applicant",
+   "fieldtype": "Link",
+   "label": "Job Applicant",
+   "options": "Job Applicant",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "job_opening",
+   "fieldtype": "Link",
+   "label": "Job Opening",
+   "options": "Job Opening",
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "provider",
+   "fieldtype": "Select",
+   "label": "Provider",
+   "options": "Google Meet\nZoom",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "meeting_link",
+   "fieldtype": "Data",
+   "label": "Meeting Link",
+   "options": "URL",
+   "read_only": 1
+  },
+  {
+   "fieldname": "recording_link",
+   "fieldtype": "Data",
+   "label": "Recording Link",
+   "options": "URL",
+   "read_only": 1
+  },
+  {
+   "fieldname": "meeting_notes_link",
+   "fieldtype": "Data",
+   "label": "Meeting Notes Link",
+   "options": "URL",
+   "read_only": 1
+  },
+  {
+   "fieldname": "started_on",
+   "fieldtype": "Datetime",
+   "label": "Started On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ended_on",
+   "fieldtype": "Datetime",
+   "label": "Ended On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "participants",
+   "fieldtype": "JSON",
+   "label": "Participants",
+   "description": "The names of everyone Google Meet saw in the call.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "transcript_section",
+   "fieldtype": "Section Break",
+   "label": "Transcript"
+  },
+  {
+   "fieldname": "transcript",
+   "fieldtype": "JSON",
+   "label": "Transcript",
+   "description": "Lines of the call: speaker, start time and text.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "meeting_notes_section",
+   "fieldtype": "Section Break",
+   "label": "Meeting Notes"
+  },
+  {
+   "fieldname": "meeting_notes",
+   "fieldtype": "Text Editor",
+   "label": "Meeting Notes",
+   "description": "The call's notes from the meeting provider (for Google Meet, Gemini's notes document) without their transcript.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "meeting_notes_by",
+   "fieldtype": "Link",
+   "label": "Meeting Notes By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "meeting_notes_on",
+   "fieldtype": "Datetime",
+   "label": "Meeting Notes On",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "links": [],
+ "modified": "2026-12-30 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Next Hire",
+ "name": "Interview Notes",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "delete": 1,
+   "read": 1,
+   "report": 1,
+   "role": "HR Manager",
+   "write": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "HR User"
+  },
+  {
+   "read": 1,
+   "role": "Interviewer"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "job_applicant"
+}

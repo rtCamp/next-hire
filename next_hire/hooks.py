@@ -141,10 +141,12 @@ before_uninstall = "next_hire.uninstall.before_uninstall"
 permission_query_conditions = {
 	"Stage Log": "next_hire.query_permissions.stage_log_conditions",
 	"Status Log": "next_hire.query_permissions.status_log_conditions",
+	"Interview Notes": "next_hire.query_permissions.interview_notes_conditions",
 }
 has_permission = {
 	"Stage Log": "next_hire.permissions.applicant_log_has_permission",
 	"Status Log": "next_hire.permissions.applicant_log_has_permission",
+	"Interview Notes": "next_hire.permissions.interview_notes_has_permission",
 }
 
 override_doctype_class = {"Job Opening": "next_hire.overrides.job_opening.OverrideJobOpening"}
@@ -174,6 +176,7 @@ doc_events = {
 	},
 	"Interview": {
 		"validate": "next_hire.doc_events.interview.validate",
+		"on_trash": "next_hire.doc_events.interview.on_trash",
 	},
 	"Interview Feedback": {
 		"on_submit": "next_hire.doc_events.interview_feedback.on_submit",
@@ -195,7 +198,10 @@ doc_events = {
 }
 
 scheduler_events = {
-	"daily": ["next_hire.tasks.reminders.send_overdue_reminders"],
+	"daily": [
+		"next_hire.tasks.reminders.send_overdue_reminders",
+		"next_hire.tasks.interview_notes.delete_expired_notes",
+	],
 	"hourly": [
 		"next_hire.tasks.reminders.send_feedback_reminders",
 		"next_hire.tasks.exports.delete_old_exports",
@@ -204,6 +210,7 @@ scheduler_events = {
 		"*/10 * * * *": [
 			"next_hire.tasks.invite_replies.sync_upcoming",
 			"next_hire.tasks.matching.resume_paused_rematches",
+			"next_hire.tasks.interview_notes.fetch_transcripts",
 		],
 		"0 4 * * *": ["next_hire.tasks.assignments.reject_missed_assignments"],
 		"30 9 * * *": [

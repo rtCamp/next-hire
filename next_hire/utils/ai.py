@@ -174,7 +174,7 @@ def ai_match(applicant) -> dict | None:
 			frappe.flags.next_hire_ai_skipped = True
 		return kept
 	# Counted only here, just before the call, so a pass that makes none costs nothing.
-	if not _within_daily_limit():
+	if not within_daily_limit():
 		return kept
 
 	# For `rematch_job`: a model answer is committed as soon as it is in.
@@ -293,7 +293,7 @@ def _limit_reached() -> bool:
 	return limit is not None and calls_today() >= limit
 
 
-def _within_daily_limit() -> bool:
+def within_daily_limit() -> bool:
 	"""Count one call against today's limit; False once it is reached. The count comes
 	first, so workers running at once never make more calls than the limit together."""
 	key = _calls_key()
