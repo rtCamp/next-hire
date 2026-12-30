@@ -40,6 +40,8 @@ SETTINGS_FIELDS = (
 	"feedback_alerts",
 	"candidate_interview_template",
 	"booking_link_template",
+	"interview_transcripts",
+	"interview_notes_keep_days",
 	"assignment_stage",
 	"assignment_status",
 	"assignment_missed_reason",

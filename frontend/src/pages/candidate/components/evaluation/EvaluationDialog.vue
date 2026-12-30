@@ -342,6 +342,7 @@ function close() {
 						:form="data.form"
 						:applicant-name="data.interview.applicant_name"
 						:job-title="data.interview.job_title"
+						:draft-from="data.can_draft ? data.interview.name : null"
 					/>
 				</template>
 				<div v-else class="flex flex-col gap-4" role="status">

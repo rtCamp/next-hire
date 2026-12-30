@@ -13,6 +13,7 @@ interface Window {
   can_export?: string[];
   time_zone?: string;
   hr_staff?: boolean;
+  interview_notes?: boolean;
   frappe_appointment?: boolean;
   frappe_comment_xt?: boolean;
   default_layouts?: Partial<

@@ -81,7 +81,7 @@ flowchart LR
 ```
 
 - Steps for one applicant never run side by side, so MariaDB snapshot errors do not happen.
-- Scheduled jobs (`tasks/`): overdue stage reminders (daily), feedback reminders and old export cleanup (hourly), Google invite replies (every 10 minutes), missed assignment rejection (4 AM), job approval and job review reminders (9:30 AM).
+- Scheduled jobs (`tasks/`): overdue stage reminders and expired interview notes cleanup (daily), feedback reminders and old export cleanup (hourly), Google invite replies and interview transcript fetch (every 10 minutes), missed assignment rejection (4 AM), job approval and job review reminders (9:30 AM).
 
 ## Job approval
 

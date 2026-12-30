@@ -17,6 +17,7 @@ from next_hire.utils.constants import (
 	USER,
 )
 from next_hire.utils.integrations import frappe_appointment, frappe_comment_xt
+from next_hire.utils.interview_notes import notes_enabled
 
 no_cache = 1
 
@@ -80,6 +81,7 @@ def get_boot() -> dict:
 			"frappe_appointment": frappe_appointment.installed(),
 			"frappe_comment_xt": frappe_comment_xt.installed(),
 			"hr_staff": is_hr_staff(),
+			"interview_notes": notes_enabled(),
 			"default_layouts": default_layouts(),
 		}
 	)

@@ -34,6 +34,8 @@ export type SettingsValues = {
   candidate_interview_template: string | null;
   /** The Email Template Send in Scheduling links sends; empty sends the built-in one. */
   booking_link_template: string | null;
+  interview_transcripts: number | null;
+  interview_notes_keep_days: number | null;
   /** Entering this Interview Stage starts the job's assignment. */
   assignment_stage: string | null;
   /** The Job Applicant status a candidate gets on entering the assignment stage. */

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, reactive } from "vue";
-import { Button, Checkbox, TabButtons, Textarea } from "frappe-ui";
+import { computed, onBeforeUnmount, reactive, ref } from "vue";
+import { Button, Checkbox, TabButtons, Textarea, call } from "frappe-ui";
 import type { Verdict } from "../../../../constants";
 import { plural } from "../../../../data/format";
+import { showError } from "../../../../data/notify";
 import {
 	VERDICT_OPTIONS,
 	answerPending,
@@ -14,11 +15,39 @@ const props = defineProps<{
 	form: EvaluationForm;
 	applicantName: string;
 	jobTitle: string | null;
+	/** The interview whose notes can draft the comment, or null. */
+	draftFrom: string | null;
 }>();
 const answers = defineModel<Answer[]>("answers", { required: true });
 const recommendation = defineModel<Verdict | null>("recommendation", { required: true });
 const comment = defineModel<string>("comment", { required: true });
 const section = defineModel<number>("section", { required: true });
+
+const drafting = ref(false);
+// "Generated" shows this long, then the button leaves: it is offered only on an empty comment.
+const DRAFTED_MS = 1500;
+const drafted = ref(false);
+let draftedTimer: ReturnType<typeof setTimeout> | undefined;
+const showDraft = computed(
+	() => Boolean(props.draftFrom) && (!comment.value.trim() || drafted.value)
+);
+async function draftComment() {
+	if (!props.draftFrom || drafting.value) return;
+	drafting.value = true;
+	try {
+		const draft = (await call("next_hire.api.interview_notes.get_feedback_draft", {
+			interview: props.draftFrom,
+		})) as { comment: string };
+		comment.value = draft.comment.trim();
+		drafted.value = true;
+		draftedTimer = setTimeout(() => (drafted.value = false), DRAFTED_MS);
+	} catch (error) {
+		showError(error, "Could not draft the comment");
+	} finally {
+		drafting.value = false;
+	}
+}
+onBeforeUnmount(() => clearTimeout(draftedTimer));
 
 const overallIndex = computed(() => props.form.skills.length);
 const isOverall = computed(() => section.value >= overallIndex.value);
@@ -219,14 +248,84 @@ function hint(answer: Answer): string {
 					<span class="select-none text-ink-red-5" aria-hidden="true">*</span>
 					<span class="sr-only">(required)</span>
 				</label>
-				<Textarea
-					id="evaluation-comment"
-					v-model="comment"
-					:rows="5"
-					required
-					placeholder="Explain why you gave this recommendation"
-				/>
+				<div class="relative">
+					<Textarea
+						id="evaluation-comment"
+						v-model="comment"
+						:rows="5"
+						required
+						placeholder="Explain why you gave this recommendation"
+					/>
+					<Transition
+						leave-active-class="transition duration-200 ease-in motion-reduce:transition-none"
+						leave-to-class="translate-y-1 opacity-0"
+					>
+						<Button
+							v-if="showDraft"
+							class="absolute bottom-2 right-2"
+							size="sm"
+							variant="subtle"
+							aria-label="Draft from interview notes"
+							:tooltip="
+								drafting || drafted ? undefined : 'Draft from interview notes'
+							"
+							:disabled="drafting || drafted"
+							@click="draftComment"
+						>
+							<span class="flex items-center">
+								<span
+									class="size-4"
+									:class="
+										drafted
+											? 'lucide-check'
+											: drafting
+											? 'lucide-loader-circle animate-spin'
+											: 'lucide-sparkles sparkle'
+									"
+									aria-hidden="true"
+								/>
+								<span
+									class="overflow-hidden whitespace-nowrap transition-[max-width,opacity,margin] duration-300 ease-out motion-reduce:transition-none"
+									:class="
+										drafting || drafted
+											? 'ms-1.5 max-w-60 opacity-100'
+											: 'ms-0 max-w-0 opacity-0'
+									"
+								>
+									{{ drafted ? "Generated" : "Drafting" }}
+								</span>
+							</span>
+						</Button>
+					</Transition>
+				</div>
 			</div>
 		</section>
 	</div>
 </template>
+
+<style scoped>
+/* A slow twinkle, so the idle sparkle draws the eye without moving the layout. */
+.sparkle {
+	animation: sparkle 2.4s ease-in-out infinite;
+}
+@keyframes sparkle {
+	0%,
+	70%,
+	100% {
+		transform: scale(1) rotate(0deg);
+		opacity: 1;
+	}
+	80% {
+		transform: scale(1.2) rotate(12deg);
+		opacity: 0.7;
+	}
+	90% {
+		transform: scale(0.95) rotate(-6deg);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.sparkle {
+		animation: none;
+	}
+}
+</style>

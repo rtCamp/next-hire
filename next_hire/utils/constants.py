@@ -53,6 +53,7 @@ EXPORT_FOLDER = "Next Hire Exports"
 VERSION = "Version"
 EVENT = "Event"
 EVENT_PARTICIPANTS = "Event Participants"
+GOOGLE_SETTINGS = "Google Settings"
 GOOGLE_CALENDAR = "Google Calendar"
 EMAIL_ACCOUNT = "Email Account"
 EMAIL_TEMPLATE = "Email Template"
@@ -82,6 +83,7 @@ APPLICATION_FORM_FIELD = "Application Form Field"
 STAGE_LOG = "Stage Log"
 JOB_APPROVAL_LOG = "Job Approval Log"
 STATUS_LOG = "Status Log"
+INTERVIEW_NOTES = "Interview Notes"
 LIST_LAYOUT = "List Layout"
 # The list pages a List Layout can belong to, by the doctype each one lists.
 LAYOUT_PAGES = {"Candidates": JOB_APPLICANT, "Jobs": JOB_OPENING}
@@ -118,6 +120,7 @@ APP_DOCTYPES = (
 	INTERVIEW_QUESTION,
 	EMAIL_TEMPLATE,
 	REJECTION_REASON,
+	INTERVIEW_NOTES,
 )
 
 HIRING_DOCTYPES = (
@@ -128,6 +131,7 @@ HIRING_DOCTYPES = (
 	EMPLOYEE_REFERRAL,
 	INTERVIEW,
 	INTERVIEW_FEEDBACK,
+	INTERVIEW_NOTES,
 	JOB_OFFER,
 	"Appointment Letter",
 )

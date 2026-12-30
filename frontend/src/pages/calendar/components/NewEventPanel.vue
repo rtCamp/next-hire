@@ -9,8 +9,9 @@ import SlotPicker from "./SlotPicker.vue";
 import TruncatedText from "./TruncatedText.vue";
 import { LinkDocType } from "../../../constants";
 import { longDate, timeRange } from "../../../data/format";
-import { useGoogle } from "../../../data/integrations";
+import { needsMeetAccess, useGoogle } from "../../../data/integrations";
 import { showError } from "../../../data/notify";
+import { openSettings } from "../../../data/settingsDialog";
 import { personOf, type Person } from "../../../data/people";
 import { typeColor } from "../../../data/typeColors";
 import { busyColors, busyHues } from "../../../data/avatarTheme";
@@ -437,6 +438,18 @@ async function save() {
 				{{ CANDIDATE_EMAIL_SETTING }}.
 			</p>
 			<ConnectGoogleNote v-if="google.data && !canInvite" />
+			<span
+				v-else-if="meetingType === 'google_meet' && needsMeetAccess(google.data)"
+				class="flex items-center justify-between gap-2 text-xs text-ink-gray-5"
+			>
+				Reauthorize Google Calendar to save this interview's transcript.
+				<Button
+					size="sm"
+					label="Open settings"
+					class="shrink-0"
+					@click="openSettings('integrations')"
+				/>
+			</span>
 			<p v-if="notice" class="flex items-start gap-1.5 text-xs text-ink-amber-8">
 				<span class="lucide-triangle-alert mt-px size-3.5 shrink-0" aria-hidden="true" />
 				{{ notice }}

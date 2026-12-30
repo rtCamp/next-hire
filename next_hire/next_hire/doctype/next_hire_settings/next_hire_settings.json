@@ -25,6 +25,8 @@
   "feedback_alerts",
   "candidate_interview_template",
   "booking_link_template",
+  "interview_transcripts",
+  "interview_notes_keep_days",
   "jobs_section",
   "jobs_column",
   "default_pipeline_template",
@@ -191,6 +193,22 @@
    "label": "Booking Link Email",
    "options": "Email Template",
    "description": "Emailed by Resend in Scheduling links. Rendered with name, round, job and link, HTML-escaped. For the subject, use name_text, round_text and job_text. Empty turns Resend off."
+  },
+  {
+   "default": "0",
+   "fieldname": "interview_transcripts",
+   "fieldtype": "Check",
+   "label": "Take Interview Notes",
+   "description": "After an online interview, download its transcript, recording link and meeting notes into Interview Notes, for HR, the panel and the job's hiring managers. Off hides Interview Notes everywhere."
+  },
+  {
+   "default": "90",
+   "depends_on": "interview_transcripts",
+   "fieldname": "interview_notes_keep_days",
+   "fieldtype": "Int",
+   "label": "Keep Interview Notes For (Days)",
+   "non_negative": 1,
+   "description": "Days after the hiring decision before an interview's notes and comments are deleted. Recordings stay with the meeting provider. 0 keeps them."
   },
   {
    "fieldname": "jobs_section",
@@ -425,7 +443,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-07 12:00:00.000000",
+ "modified": "2026-12-28 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Next Hire",
  "name": "Next Hire Settings",

@@ -2,25 +2,23 @@
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { Button, call, Dropdown, toast, type DropdownOptions } from "frappe-ui";
-import UserAvatar from "../../../components/UserAvatar.vue";
+import UserAvatar from "../UserAvatar.vue";
 import NoteEditor from "./NoteEditor.vue";
-import { DocType } from "../../../constants";
-import { boot } from "../../../data/boot";
-import { copyText } from "../../../data/clipboard";
-import { showError } from "../../../data/notify";
-import { parseDate, timeLabel } from "../../../data/format";
-import { stripTags } from "../../../data/html";
-import type { Person } from "../../../data/people";
-import type { Note } from "../utils/api";
+import { boot } from "../../data/boot";
+import { copyText } from "../../data/clipboard";
+import { showError } from "../../data/notify";
+import { parseDate, timeLabel } from "../../data/format";
+import { stripTags } from "../../data/html";
+import type { Note, NoteTarget } from "../../data/notes";
+import type { Person } from "../../data/people";
 
 // frappe_comment_xt's Desk timeline stops replies at this depth too.
 const MAX_DEPTH = 7;
-const NOTE_API = "next_hire.api.candidate.";
 
 const props = withDefaults(
 	defineProps<{
 		note: Note;
-		candidate: string;
+		target: NoteTarget;
 		people: Record<string, Person> | undefined;
 		highlighted: string;
 		depth?: number;
@@ -42,6 +40,8 @@ const savingReply = ref(false);
 const author = computed(
 	() => (props.note.by && props.people?.[props.note.by]?.full_name) || props.note.by || "Someone"
 );
+const noun = computed(() => props.target.noun ?? "note");
+const Noun = computed(() => noun.value[0].toUpperCase() + noun.value.slice(1));
 const canReply = computed(() => boot.frappeCommentXt && props.depth < MAX_DEPTH);
 const replyCount = computed(() => countReplies(props.note));
 
@@ -81,11 +81,7 @@ const actions = computed<DropdownOptions>(() => {
 });
 
 async function copyLink() {
-	const path = router.resolve({
-		name: "Candidate",
-		params: { name: props.candidate },
-		query: { tab: "activity", activity: "notes", note: props.note.name },
-	}).href;
+	const path = router.resolve(props.target.link(props.note.name)).href;
 	const url = new URL(path, window.location.origin).toString();
 	if (await copyText(url)) toast.success("Link copied");
 	else showError(`Could not copy. The link is ${url}`, "Could not copy");
@@ -101,12 +97,15 @@ async function saveEdit() {
 	if (isBlank(editDraft.value) || savingEdit.value) return;
 	savingEdit.value = true;
 	try {
-		await call(NOTE_API + "update_note", { name: props.note.name, content: editDraft.value });
+		await call(props.target.api + "update_note", {
+			name: props.note.name,
+			content: editDraft.value,
+		});
 		editing.value = false;
 		toast.success(props.depth ? "Reply updated" : "Note updated");
 		emit("changed");
 	} catch (error) {
-		showError(error, "Could not update the note");
+		showError(error, `Could not update the ${noun.value}`);
 	} finally {
 		savingEdit.value = false;
 	}
@@ -115,12 +114,12 @@ async function saveEdit() {
 async function deleteNote() {
 	deleting.value = true;
 	try {
-		await call(NOTE_API + "delete_note", { name: props.note.name });
+		await call(props.target.api + "delete_note", { name: props.note.name });
 		confirmingDelete.value = false;
-		toast.success(props.depth ? "Reply deleted" : "Note deleted");
+		toast.success(props.depth ? "Reply deleted" : `${Noun.value} deleted`);
 		emit("changed");
 	} catch (error) {
-		showError(error, "Could not delete the note");
+		showError(error, `Could not delete the ${noun.value}`);
 	} finally {
 		deleting.value = false;
 	}
@@ -131,8 +130,8 @@ async function addReply() {
 	savingReply.value = true;
 	try {
 		await call("frappe.desk.form.utils.add_comment", {
-			reference_doctype: DocType.JOB_APPLICANT,
-			reference_name: props.candidate,
+			reference_doctype: props.target.doctype,
+			reference_name: props.target.name,
 			content: replyDraft.value,
 			custom_reply_to: props.note.name,
 			// Frappe fills in the author from the session (the API still requires the parameter)
@@ -156,7 +155,7 @@ async function addReply() {
 		<p class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-ink-gray-6">
 			<UserAvatar :label="author" :image="people?.[note.by]?.image ?? undefined" size="xs" />
 			<span class="font-medium text-ink-gray-9">{{ author }}</span>
-			{{ depth ? "replied" : "added a note" }}
+			{{ depth ? "replied" : `added a ${noun}` }}
 			<span class="text-xs text-ink-gray-5">· {{ time(note.on) }}</span>
 			<span v-if="note.edited" class="text-xs text-ink-gray-5">· Edited</span>
 			<span v-if="!editing" class="ms-auto flex items-center gap-1">
@@ -185,7 +184,7 @@ async function addReply() {
 		>
 			<NoteEditor
 				v-model="editDraft"
-				:label="depth ? 'Edit reply' : 'Edit note'"
+				:label="depth ? 'Edit reply' : `Edit ${noun}`"
 				autofocus
 				@submit="saveEdit"
 			/>
@@ -215,10 +214,10 @@ async function addReply() {
 		<span v-if="confirmingDelete" class="flex items-center justify-end gap-2">
 			<span class="text-sm text-ink-gray-7">
 				<template v-if="replyCount">
-					Delete this {{ depth ? "reply" : "note" }} and its
+					Delete this {{ depth ? "reply" : noun }} and its
 					{{ replyCount === 1 ? "reply" : `${replyCount} replies` }}?
 				</template>
-				<template v-else>Delete this {{ depth ? "reply" : "note" }}?</template>
+				<template v-else>Delete this {{ depth ? "reply" : noun }}?</template>
 			</span>
 			<Button label="Cancel" @click="confirmingDelete = false" />
 			<Button
@@ -238,7 +237,7 @@ async function addReply() {
 				v-for="reply in note.replies"
 				:key="reply.name"
 				:note="reply"
-				:candidate="candidate"
+				:target="target"
 				:people="people"
 				:highlighted="highlighted"
 				:depth="depth + 1"

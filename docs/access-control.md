@@ -46,6 +46,7 @@ The frontend reads it through `src/data/boot.ts`: `canRead`, `canWrite`, `canCre
 - Add candidate, the talent pool and their reads need create on Job Applicant. Schedule interview and its options need write on Interview and on the Job Applicant.
 - With frappe_comment_xt, a note or reply follows its visibility (everyone, mentioned users, or only the writer), as in Desk.
 - Stage Log and Status Log follow their Job Applicant: a user reads a log only when they can read its applicant (`permissions.py`, `query_permissions.py`). They are deleted with the applicant.
+- An Interview Notes record is read by HR staff, the interview's panel and the job's hiring managers only (`permissions.py`, `query_permissions.py`). Stock HRMS lets the Interviewer role read every Interview, so the rule does not follow the Interview. Only HR staff and the meeting organizer add the meeting notes (`can_add_meeting_notes`). With Settings > Interviews > Take interview notes off, every Interview Notes page and API answers Not found (`check_notes_enabled`). Records are deleted with their interview or applicant, and after the hiring decision once Settings > Interviews > Keep Interview Notes For passes (0 keeps them).
 - Job Opening is not an entry doctype, because many sites give it Guest read for a job board.
 - Job Applicant's `source_name` ignores user permissions, so HR can open candidates referred by any employee.
 

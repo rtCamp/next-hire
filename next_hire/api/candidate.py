@@ -78,6 +78,8 @@ from next_hire.utils.field_layout import (
 	unreadable_fields,
 )
 from next_hire.utils.integrations import frappe_comment_xt
+from next_hire.utils.interview_notes import notes_states
+from next_hire.utils.notes import may_change_note, note_authors, notes, preview_text
 from next_hire.utils.offer import existing_offer, offer_defaults, offer_exists_message
 from next_hire.utils.pipeline import (
 	email_context,
@@ -95,7 +97,6 @@ MAX_ACTIVITY = 100
 ACTIVITY_KINDS = {"applied", "status", "stage", "note", "email", "interview", "feedback", "offer"}
 MAX_OTHER_APPLICATIONS = 20
 MAX_STATUS_CHANGES = 200
-TEXT_LENGTH = 600
 # Stops a broken amendment chain.
 MAX_AMENDMENTS = 20
 
@@ -400,7 +401,7 @@ def get_activity(name: str, limit: int = 50, kinds: str | list | None = None) ->
 			)
 		]
 	if "note" in wanted:
-		items += _notes(name, limit)
+		items += notes(JOB_APPLICANT, name, limit)
 	if "email" in wanted and _can_email(name):
 		items += _emails(name, limit)
 	if "interview" in wanted and frappe.has_permission(INTERVIEW, "read"):
@@ -421,7 +422,7 @@ def get_activity(name: str, limit: int = 50, kinds: str | list | None = None) ->
 
 	items.sort(key=lambda item: str(item["on"]), reverse=True)
 	items = items[:limit]
-	return {"items": items, "people": user_info(_authors(items))}
+	return {"items": items, "people": user_info(note_authors(items))}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -811,7 +812,7 @@ def _emails(name: str, limit: int) -> list[dict]:
 			"recipients": row.recipients,
 			"cc": row.cc,
 			"subject": row.subject,
-			"text": _text(row.content),
+			"text": preview_text(row.content),
 			"name": row.name,
 			# The email as sent, sanitized: the Activity tab shows it in a sandboxed frame.
 			"html": sanitize_html(row.content or ""),
@@ -886,61 +887,6 @@ def _reminder_templates() -> dict[str, str]:
 	return {template: kind for template, kind in templates.items() if template}
 
 
-def _notes(name: str, limit: int) -> list[dict]:
-	"""Comments on the candidate. Read like the Desk form timeline (`get_comments`). With
-	frappe_comment_xt, only the notes the user may see, each with its replies nested."""
-	fields = ["name", "creation", "modified", "owner", "content"]
-	filters = {"reference_doctype": JOB_APPLICANT, "reference_name": name, "comment_type": COMMENT_NOTE}
-	if not frappe_comment_xt.installed():
-		rows = frappe.get_all(COMMENT, fields=fields, filters=filters, order_by="creation desc", limit=limit)
-		return [_note_item(row) for row in rows]
-
-	filters["custom_reply_to"] = ["is", "not set"]
-	rows = frappe.get_all(
-		COMMENT,
-		fields=[*fields, *frappe_comment_xt.REPLY_FIELDS],
-		filters=filters,
-		order_by="creation desc",
-		limit=limit,
-	)
-	replies = frappe_comment_xt.replies(JOB_APPLICANT, name, fields)
-	return [_note_item(row, replies) for row in frappe_comment_xt.visible(rows)]
-
-
-def _note_item(row, replies: dict[str, list] | None = None) -> dict:
-	"""`html` keeps the @mentions. It is sanitized again here, JSON-looking text too, since
-	the page shows it as HTML and a row may not have gone through Comment's `validate`."""
-	item = {
-		"kind": "note",
-		"name": row.name,
-		"on": row.creation,
-		"by": row.owner,
-		"text": _text(row.content),
-		"html": sanitize_html(row.content or "", always_sanitize=True),
-		"edited": row.modified > row.creation,
-		"can_edit": _may_change_note(row.owner),
-		"can_delete": _may_change_note(row.owner, deleting=True),
-	}
-	if replies is not None:
-		item["replies"] = [_note_item(reply, replies) for reply in replies.get(row.name, [])]
-	return item
-
-
-def _authors(items: list[dict]):
-	for item in items:
-		yield item["by"]
-		yield from _authors(item.get("replies", []))
-
-
-def _may_change_note(owner: str, deleting: bool = False) -> bool:
-	"""Only the writer edits a note, as Desk's `update_comment`. The writer or a System
-	Manager deletes it, as the Desk timeline offers."""
-	user = frappe.session.user
-	if user in (owner, "Administrator"):
-		return True
-	return deleting and SYSTEM_MANAGER in frappe.get_roles(user)
-
-
 def _note(name: str, deleting: bool = False):
 	note = frappe.db.get_value(
 		COMMENT, name, ["name", "comment_type", "reference_doctype", "reference_name", "owner"], as_dict=True
@@ -948,7 +894,7 @@ def _note(name: str, deleting: bool = False):
 	if not note or note.comment_type != COMMENT_NOTE or note.reference_doctype != JOB_APPLICANT:
 		frappe.throw(_("Note {0} not found").format(name), frappe.DoesNotExistError)
 	_check_applicant(note.reference_name)
-	if not _may_change_note(note.owner, deleting):
+	if not may_change_note(note.owner, deleting):
 		frappe.throw(_("Only the person who wrote a note can change it"), frappe.PermissionError)
 	return note
 
@@ -1002,7 +948,7 @@ def _feedback_activity(name: str, limit: int) -> list[dict]:
 			"result": row.result,
 			"recommendation": row.custom_nh_recommendation or None,
 			"rating": _feedback_rating(row, answers.get(row.name, [])),
-			"text": _text(row.feedback),
+			"text": preview_text(row.feedback),
 		}
 		for row in rows
 	]
@@ -1042,6 +988,7 @@ def _interviews(name: str) -> list[dict]:
 	stage_order = _stage_order(name) if interviews else {}
 	now = now_datetime()
 	settable = _settable(name, interviews)
+	notes = notes_states(interviews, panels, now)
 
 	rows = []
 	for row in interviews:
@@ -1067,6 +1014,8 @@ def _interviews(name: str) -> list[dict]:
 				and bool(row.scheduled_on)
 				and row.scheduled_on <= now.date(),
 				"rating": _average_rating(feedback.get(row.name, [])),
+				# "saved" or "waiting" when the user may open the interview's notes.
+				"notes": notes.get(row.name),
 				"candidate_reply": replies.get(row.name),
 				"panel": [
 					{
@@ -1211,17 +1160,6 @@ def _feedback_rating(row, answers: list[dict]) -> float | None:
 def _average_rating(feedback: list[dict]) -> float | None:
 	ratings = [item["rating"] for item in feedback if item["rating"] is not None]
 	return round(sum(ratings) / len(ratings), 1) if ratings else None
-
-
-def _text(html: str | None) -> str | None:
-	text = _plain(html)
-	if len(text) > TEXT_LENGTH:
-		text = text[: TEXT_LENGTH - 1] + "…"
-	return text or None
-
-
-def _plain(html: str | None) -> str:
-	return " ".join(unescape(strip_html(html or "")).split())
 
 
 @frappe.whitelist(methods=["POST"])

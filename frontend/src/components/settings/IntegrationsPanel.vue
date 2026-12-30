@@ -10,6 +10,7 @@ import {
 	GOOGLE_SETTINGS_DESK,
 	googleCalendarDesk,
 	googleResult,
+	needsMeetAccess,
 	syncGoogleCalendar,
 	updateGoogleCalendar,
 	useGoogle,
@@ -149,6 +150,17 @@ async function connect() {
 	}
 }
 
+const reauthorizing = ref(false);
+async function reauthorize() {
+	reauthorizing.value = true;
+	try {
+		await connectGoogleCalendar(true);
+	} catch (error) {
+		showError(error, "Could not start the Google sign-in");
+		reauthorizing.value = false;
+	}
+}
+
 const saving = ref(false);
 async function setSync(field: "pull" | "push", value: boolean) {
 	if (!calendar.value) return;
@@ -249,6 +261,24 @@ function openLink(url: string) {
 							:aria-label="open ? 'Hide details' : 'Show details'"
 							@click="open = !open"
 						/>
+					</div>
+
+					<div v-if="needsMeetAccess(google.data)" class="px-3.5 pb-3.5">
+						<Alert
+							class="dark:!bg-surface-gray-2"
+							theme="amber"
+							title="Reauthorize to download interview transcripts"
+							description="Next Hire now saves the Google Meet transcripts of interviews you organize. Sign in to Google again and allow access to Google Meet. What your calendar syncs stays as it is."
+						>
+							<template #actions>
+								<Button
+									variant="solid"
+									label="Reauthorize"
+									:loading="reauthorizing"
+									@click="reauthorize"
+								/>
+							</template>
+						</Alert>
 					</div>
 
 					<div v-if="!google.data.configured" class="px-3.5 pb-3.5">

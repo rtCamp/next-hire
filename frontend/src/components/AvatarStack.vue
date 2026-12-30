@@ -6,7 +6,7 @@ import UserAvatar from "./UserAvatar.vue";
 const props = withDefaults(
 	defineProps<{
 		/**
-		 * `accepted` adds a green check: the person accepted the calendar invite.
+		 * `accepted` adds a green ring: the person accepted the calendar invite.
 		 * `unknown`: an address that is no user or employee, shown gray.
 		 */
 		people: {
@@ -15,6 +15,7 @@ const props = withDefaults(
 			image?: string | null;
 			accepted?: boolean;
 			unknown?: boolean;
+			note?: string;
 		}[];
 		/** How many people show before the "+N" bubble. */
 		max?: number;
@@ -35,7 +36,9 @@ const more = computed(() => (props.total ?? props.people.length) - shown.value.l
 			v-for="(person, index) in shown"
 			:key="person.key"
 			:text="
-				person.unknown
+				person.note
+					? `${person.name} · ${person.note}`
+					: person.unknown
 					? `${person.name} · Not a user or employee`
 					: person.accepted
 					? `${person.name} · accepted`
@@ -51,15 +54,13 @@ const more = computed(() => (props.total ?? props.people.length) - shown.value.l
 					:image="person.image ?? undefined"
 					:theme="person.unknown ? 'gray' : undefined"
 					:size="size"
-					class="ring-2 ring-[var(--nh-card-bg,var(--surface-base))]"
+					:class="
+						person.accepted
+							? 'ring-2 ring-outline-green-5 ring-offset-1 ring-offset-[color:var(--nh-card-bg,var(--surface-base))]'
+							: 'ring-2 ring-[var(--nh-card-bg,var(--surface-base))]'
+					"
 				/>
-				<span
-					v-if="person.accepted"
-					class="absolute -bottom-0.5 -right-0.5 flex size-3 items-center justify-center rounded-full bg-surface-green-7 text-white ring-2 ring-[var(--nh-card-bg,var(--surface-base))]"
-				>
-					<span class="lucide-check size-2" aria-hidden="true" />
-					<span class="sr-only">Accepted the invite</span>
-				</span>
+				<span v-if="person.accepted" class="sr-only">Accepted the invite</span>
 			</span>
 		</Tooltip>
 		<span

@@ -129,6 +129,7 @@ class TestApiAccess(IntegrationTestCase):
 			"filters": {"job": job},
 			"from_date": "2026-12-01",
 			"from_time": "10:00",
+			"html": "<p>x</p>",
 			"interview": interview,
 			"interview_type": make_interview_type(),
 			"interviewer": "Administrator",

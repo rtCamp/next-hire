@@ -10,12 +10,14 @@ from frappe import _
 from frappe.integrations.google_oauth import GoogleOAuth
 from frappe.utils import get_url, now_datetime
 
-from next_hire.utils.constants import APP_ROUTE, GOOGLE_CALENDAR, USER
+from next_hire.utils.constants import APP_ROUTE, GOOGLE_CALENDAR, GOOGLE_SETTINGS, USER
 from next_hire.utils.integrations.frappe_appointment import without_default_port
+from next_hire.utils.settings import get_settings
 
-GOOGLE_SETTINGS = "Google Settings"
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 SCOPES = "https://www.googleapis.com/auth/calendar"
+# Added while Download Interview Transcripts is on, meeting notes use a one-file grant in the browser.
+MEET_SCOPES = ("https://www.googleapis.com/auth/meetings.space.readonly",)
 CALLBACK = "next_hire.api.integrations.google_callback"
 # The user's main Google calendar: busy times and invites use it, not a new calendar.
 PRIMARY = "primary"
@@ -26,6 +28,8 @@ STATE_SECONDS = 600
 APPOINTMENT_AUTHORIZED = "custom_is_google_calendar_authorized"
 # When the user's Google Calendar last synced from Next Hire (a user default).
 SYNCED_AT = "next_hire_google_synced_at"
+# The scopes of the user's last sign-in (a user default), missing any of MEET_SCOPES asks to reauthorize.
+GRANTED_SCOPES = "next_hire_google_scopes"
 # Addresses a developer may sign in from, in developer mode.
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
 
@@ -50,21 +54,29 @@ def get_google(origin: str | None = None) -> dict:
 			"push": bool(calendar.push_to_google_calendar),
 			# The last Sync now; Frappe's hourly sync keeps no time.
 			"synced_at": frappe.defaults.get_user_default(SYNCED_AT),
+			"meet_access": set(MEET_SCOPES)
+			<= set((frappe.defaults.get_user_default(GRANTED_SCOPES) or "").split()),
 		},
+		"transcripts": bool(get_settings().interview_transcripts),
 		"email": frappe.db.get_value(USER, frappe.session.user, "email"),
 	}
 
 
 @frappe.whitelist(methods=["POST"])
-def connect_google_calendar(return_to: str | None = None, origin: str | None = None) -> dict:
+def connect_google_calendar(
+	return_to: str | None = None, origin: str | None = None, reauthorize: bool = False
+) -> dict:
 	"""Start the user's Google sign-in: make (or turn on) their Google Calendar record,
 	and return Google's consent page to open. Google sends them back to `google_callback`,
-	which returns them to `return_to` (a Next Hire page)."""
+	which returns them to `return_to` (a Next Hire page). `reauthorize` renews the sign-in
+	of a connected calendar and keeps what it syncs."""
 	if not _configured(frappe.get_cached_doc(GOOGLE_SETTINGS)):
 		frappe.throw(_("Google is not set up for this site yet. Set it up in Desk first."))
 	user = frappe.session.user
 	calendar = _my_calendar()
-	if calendar:
+	if calendar and reauthorize and _connected(calendar):
+		doc = frappe.get_doc(GOOGLE_CALENDAR, calendar.name)
+	elif calendar:
 		doc = frappe.get_doc(GOOGLE_CALENDAR, calendar.name)
 		doc.update({"enable": 1, "push_to_google_calendar": 1, "pull_from_google_calendar": 1})
 		doc.google_calendar_id = doc.google_calendar_id or PRIMARY
@@ -104,7 +116,7 @@ def connect_google_calendar(return_to: str | None = None, origin: str | None = N
 		"prompt": "consent",
 		"include_granted_scopes": "true",
 		"client_id": frappe.get_cached_doc(GOOGLE_SETTINGS).client_id,
-		"scope": SCOPES,
+		"scope": " ".join((SCOPES, *MEET_SCOPES)) if get_settings().interview_transcripts else SCOPES,
 		"redirect_uri": callback,
 		"state": state,
 	}
@@ -150,6 +162,7 @@ def google_callback(code: str | None = None, state: str | None = None, error: st
 	doc.refresh_token = answer["refresh_token"]
 	if doc.meta.has_field(APPOINTMENT_AUTHORIZED):
 		doc.set(APPOINTMENT_AUTHORIZED, 1)
+	frappe.defaults.set_user_default(GRANTED_SCOPES, answer.get("scope", ""))
 	# The state is bound to the session user and to their own calendar, made in `connect_google_calendar`.
 	doc.save(ignore_permissions=True)
 	# A GET request is not committed by Frappe; the token must stay.
