@@ -351,7 +351,7 @@ async function save() {
 					</SettingsField>
 					<SettingsField
 						label="Daily limit of model calls"
-						description="Over every job. Reused answers and retries do not count. Empty means no limit."
+						description="Over every job, including comments drafted from interview notes. Reused answers and retries do not count. Empty means no limit."
 					>
 						<TextInput
 							:model-value="form.daily_limit ?? ''"

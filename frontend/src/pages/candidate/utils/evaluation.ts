@@ -50,6 +50,8 @@ export type Evaluation = {
   } | null;
   /** Why the user cannot submit, or null. */
   blocker: string | null;
+  /** The interview has notes the user may see and AI is set up: Comments offers a draft. */
+  can_draft: boolean;
 };
 
 /** Badge colors of the verdicts. */

@@ -32,6 +32,7 @@ from next_hire.utils.constants import (
 	VERDICTS,
 )
 from next_hire.utils.feedback import RATING_STARS, evaluation_score, feedback_answers
+from next_hire.utils.interview_notes import can_draft_feedback
 
 # Skill cards and library questions the form editor loads; a search finds the rest.
 MAX_SKILLS = 24
@@ -226,6 +227,8 @@ def get_evaluation(interview: str) -> dict:
 		"form": form,
 		"mine": _my_evaluation(interview, user),
 		"blocker": _blocker(row, user, panel) or _form_blocker(form),
+		# The Comments field offers a draft from the interview notes.
+		"can_draft": can_draft_feedback(interview),
 	}
 
 

@@ -67,7 +67,7 @@ flowchart LR
 
 `next_hire.api.evaluation`:
 
-- `GET get_evaluation(interview)`: the form, the user's own evaluation and `blocker` (why they cannot submit).
+- `GET get_evaluation(interview)`: the form, the user's own evaluation, `blocker` (why they cannot submit) and `can_draft`: Comments shows **Draft from interview notes**, which calls `next_hire.api.interview_notes.get_feedback_draft` and fills an empty comment with the AI draft for the user to edit; the button shows only while Comments is empty.
 - `POST submit_evaluation(interview, recommendation, answers, comment)`: creates and submits a stock Interview Feedback. A second evaluation cancels and amends the first.
 - `GET get_form`, `get_skills`, `get_questions`, `POST save_form`: set up an Interview Type's form.
 
