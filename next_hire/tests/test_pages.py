@@ -18,6 +18,7 @@ from next_hire.utils import (
 )
 from next_hire.utils.constants import JOB_APPLICANT, JOB_OPENING
 from next_hire.utils.matching import calculate_match
+from next_hire.utils.notes import preview_text
 from next_hire.utils.resume import find_skills
 from next_hire.utils.settings import fresh_since
 
@@ -428,6 +429,6 @@ class TestCandidateHelpers(IntegrationTestCase):
 		self.assertIsNone(clock_time(None))
 
 	def test_text_is_plain_and_short(self):
-		self.assertEqual(candidate._text("<p>Fish &amp; chips</p>"), "Fish & chips")
-		self.assertTrue(candidate._text("x" * 1000).endswith("…"))
-		self.assertIsNone(candidate._text("<p> </p>"))
+		self.assertEqual(preview_text("<p>Fish &amp; chips</p>"), "Fish & chips")
+		self.assertTrue(preview_text("x" * 1000).endswith("…"))
+		self.assertIsNone(preview_text("<p> </p>"))

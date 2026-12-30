@@ -4,6 +4,7 @@ import { useCachedCall } from "../../../data/call";
 import type { Person } from "../../../data/people";
 import type { CandidateReply } from "../../../data/interviews";
 import type { Verdict } from "../../../constants";
+import type { Note } from "../../../data/notes";
 
 const API = "next_hire.api.candidate.";
 export const GET_CANDIDATE = API + "get_candidate";
@@ -285,6 +286,7 @@ export type Interview = {
   ended: boolean;
   /** The user is on the panel and may evaluate it now. */
   can_evaluate: boolean;
+  notes: "saved" | "waiting" | null;
   rating: number | null;
   candidate_reply: CandidateReply | null;
   panel: PanelMember[];
@@ -315,22 +317,7 @@ export type Documents = {
   rows: Document[];
 };
 
-export type Note = {
-  kind: "note";
-  /** The Comment. */
-  name: string;
-  on: string;
-  by: string;
-  text: string | null;
-  /** The note as saved, with its @ mentions; sanitized on the server. */
-  html: string;
-  edited: boolean;
-  /** Only the writer edits a note; the writer or a System Manager deletes it. */
-  can_edit: boolean;
-  can_delete: boolean;
-  /** Oldest first; only with frappe_comment_xt. */
-  replies?: Note[];
-};
+export type { Note };
 
 export type ActivityItem =
   | { kind: "applied"; on: string; by: string }

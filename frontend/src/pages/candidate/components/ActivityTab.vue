@@ -6,14 +6,15 @@ import EmptyState from "../../../components/state/EmptyState.vue";
 import SkeletonList from "../../../components/skeleton/SkeletonList.vue";
 import StatusBadge from "../../../components/StatusBadge.vue";
 import EmailCard from "./EmailCard.vue";
-import NoteEditor from "./NoteEditor.vue";
-import NoteItem from "./NoteItem.vue";
+import NoteEditor from "../../../components/notes/NoteEditor.vue";
+import NoteItem from "../../../components/notes/NoteItem.vue";
 import { DocType } from "../../../constants";
 import { boot } from "../../../data/boot";
 import { reopened } from "../../../data/notifications";
 import { showError } from "../../../data/notify";
 import { daysAgo, parseDate, shortDate, timeLabel } from "../../../data/format";
 import { stripTags } from "../../../data/html";
+import type { NoteTarget } from "../../../data/notes";
 import { useQueryState } from "../../../data/query";
 import {
 	ACTIVITY_CATEGORIES,
@@ -155,6 +156,17 @@ function emailSenderImage(email: Email): string | undefined {
 		? activity.data?.people[email.by]?.image ?? undefined
 		: undefined;
 }
+
+const noteTarget: NoteTarget = {
+	doctype: DocType.JOB_APPLICANT,
+	name: props.name,
+	api: "next_hire.api.candidate.",
+	link: (note) => ({
+		name: "Candidate",
+		params: { name: props.name },
+		query: { tab: "activity", activity: "notes", note },
+	}),
+};
 const draft = ref("");
 const savingNote = ref(false);
 
@@ -285,7 +297,7 @@ function time(value: string): string {
 									<NoteItem
 										v-if="item.kind === 'note'"
 										:note="item"
-										:candidate="name"
+										:target="noteTarget"
 										:people="activity.data?.people"
 										:highlighted="highlightedNote"
 										@changed="activity.reload()"

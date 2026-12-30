@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { CommentKit, Editor, EditorContent, SuggestionExtension } from "frappe-ui/editor";
 import MentionList from "./MentionList.vue";
-import type { Person } from "../../../data/people";
-import { searchMentions } from "../utils/mentions";
+import type { Person } from "../../data/people";
+import { searchMentions } from "../../data/mentions";
 
 withDefaults(
 	defineProps<{
