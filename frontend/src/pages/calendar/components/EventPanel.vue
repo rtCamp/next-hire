@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import type { RouteLocationRaw } from "vue-router";
 import { Badge, Button, Dropdown, Tooltip, call, toast } from "frappe-ui";
 import UserAvatar from "../../../components/UserAvatar.vue";
 import { DocType, INTERVIEW_UNDECIDED } from "../../../constants";
@@ -134,24 +135,34 @@ const candidateReply = computed(() =>
 	props.event.candidate_reply ? CANDIDATE_REPLY_BADGES[props.event.candidate_reply] : null
 );
 
-// Before the interview ends, the main action joins the meeting. After, it is feedback.
-const primary = computed(() => {
-	if (state.value !== "past") {
-		return props.event.meeting_link
-			? { label: "Join meeting", icon: "lucide-video", href: props.event.meeting_link }
-			: null;
-	}
+type Action = { label: string; icon: string; href?: string; route?: RouteLocationRaw };
+
+const onTheDay = computed(() => props.event.date === siteToday());
+const feedbackDue = computed(() => Boolean(onPanel.value && !onPanel.value.submitted));
+const feedbackAction = computed<Action | null>(() => {
 	if (!canOpenCandidate) return null;
-	const due = onPanel.value && !onPanel.value.submitted;
 	return {
-		label: due ? "Submit feedback" : "View feedback",
+		label: feedbackDue.value ? "Submit feedback" : "View feedback",
 		icon: "lucide-message-square-text",
 		// Feedback the user owes opens the Evaluate modal on the candidate's page.
-		route: due
+		route: feedbackDue.value
 			? evaluateRoute(props.event.job_applicant, props.event.name)
 			: feedbackLink.value,
 	};
 });
+
+const primary = computed<Action | null>(() => {
+	if (state.value === "past") return feedbackAction.value;
+	if (props.event.meeting_link) {
+		return { label: "Join meeting", icon: "lucide-video", href: props.event.meeting_link };
+	}
+	return onTheDay.value && feedbackDue.value ? feedbackAction.value : null;
+});
+const earlyFeedback = computed(() =>
+	state.value !== "past" && onTheDay.value && props.event.meeting_link && feedbackDue.value
+		? feedbackAction.value
+		: null
+);
 
 const panelSummary = computed(() => {
 	const panel = props.event.panel;
@@ -242,13 +253,13 @@ const outlook = computed<{ text: string; alert: boolean } | null>(() => {
 			? { text: `Waiting on ${waiting.value} feedback`, alert: true }
 			: { text: "All feedback is in", alert: false };
 	}
-	if (state.value === "now") {
+	if (onTheDay.value) {
 		return {
-			text: `Feedback opens when the interview ends at ${endedText.value}`,
+			text: `Feedback is due when the interview ends at ${endedText.value}`,
 			alert: false,
 		};
 	}
-	return { text: "Feedback opens after the interview", alert: false };
+	return { text: "Feedback opens on the interview day", alert: false };
 });
 
 function askNudge(person: PanelMember) {
@@ -406,6 +417,12 @@ const where = computed(() => {
 						:route="primary.route"
 					/>
 				</template>
+				<Button
+					v-if="earlyFeedback"
+					:icon-left="earlyFeedback.icon"
+					label="Feedback"
+					:route="earlyFeedback.route"
+				/>
 				<Button
 					v-if="canChange"
 					:class="primary ? '' : 'flex-1'"
