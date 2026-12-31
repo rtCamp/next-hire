@@ -13,7 +13,7 @@ import FormSetupDialog from "../../../components/evaluation/FormSetupDialog.vue"
 import { INTERVIEW_UNDECIDED, VERDICTS, type Verdict } from "../../../constants";
 import { boot } from "../../../data/boot";
 import { copyText } from "../../../data/clipboard";
-import { daysAgo, plural, shortDate } from "../../../data/format";
+import { daysAgo, plural, shortDate, siteToday } from "../../../data/format";
 import { showError } from "../../../data/notify";
 import type { Person } from "../../../data/people";
 import type { Feedback, Interview, Interviews } from "../utils/api";
@@ -87,7 +87,12 @@ function roundLabel(row: Interview): string {
 
 const rounds = computed(() =>
 	rows.value
-		.filter((row) => row.ended || row.panel.some((member) => member.submitted))
+		.filter(
+			(row) =>
+				row.ended ||
+				(row.date && row.date <= siteToday()) ||
+				row.panel.some((member) => member.submitted)
+		)
 		.map((row) => {
 			const open = INTERVIEW_UNDECIDED.includes(row.status);
 			const submitted = row.panel.filter((member) => member.submitted);

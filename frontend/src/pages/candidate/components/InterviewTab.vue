@@ -16,7 +16,7 @@ import { showError } from "../../../data/notify";
 import { summaryTone, verdictOf, verdictSummary } from "../utils/evaluation";
 import { useFeedbackReminders } from "../utils/reminders";
 import { CANDIDATE_REPLY_BADGES, interviewRoute, scheduleRoute } from "../../../data/interviews";
-import { daysAgo, parseDate, shortDate, timeRange } from "../../../data/format";
+import { daysAgo, parseDate, shortDate, siteToday, timeRange } from "../../../data/format";
 import { useQueryState } from "../../../data/query";
 import type { Interview, Interviews } from "../utils/api";
 
@@ -446,7 +446,9 @@ const evaluatedSelected = computed(() =>
 					<span class="text-sm text-ink-gray-5">{{
 						selected.ended && selected.date
 							? `Feedback due since ${shortDate(selected.date)}`
-							: "Feedback opens after the interview"
+							: selected.date && selected.date > siteToday()
+							? "Feedback opens on the interview day"
+							: "Feedback is due after the interview"
 					}}</span>
 					<ReminderLine
 						:reminders="remindersOf(selected, member)"
