@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { Alert, Badge, Button, Spinner, Switch, TextInput, toast } from "frappe-ui";
+import { Alert, Badge, Button, Spinner, Switch, TextInput, toast, Tooltip } from "frappe-ui";
 import CopyButton from "../CopyButton.vue";
 import SettingsPage from "./SettingsPage.vue";
 import SettingsSection from "./SettingsSection.vue";
@@ -99,6 +99,7 @@ function newAppointmentGroup() {
 const google = useGoogle();
 const calendar = computed(() => google.data?.calendar ?? null);
 const connected = computed(() => Boolean(calendar.value?.connected));
+const needsReauthorization = computed(() => Boolean(calendar.value?.needs_reauthorization));
 
 const open = ref(false);
 watch(connected, (value) => (open.value = value && googleResult.value === "connected"), {
@@ -107,20 +108,17 @@ watch(connected, (value) => (open.value = value && googleResult.value === "conne
 
 const status = computed(() => {
 	if (!google.data?.configured) return { label: "Not set up", theme: "amber" as const };
+	if (needsReauthorization.value)
+		return { label: "Needs reauthorization", theme: "red" as const };
 	if (connected.value) return { label: "Connected", theme: "green" as const };
 	return { label: "Not connected", theme: "gray" as const };
 });
-const sub = computed(() =>
-	connected.value
+const sub = computed(() => {
+	if (needsReauthorization.value)
+		return "Your Google sign-in has expired. Reauthorize to keep syncing";
+	return connected.value
 		? `Syncing for ${google.data?.email} · only you can see and change it`
-		: "Busy times and interview invites, from your own calendar"
-);
-
-// Frappe's records name the main calendar by the user's email; Next Hire's by "primary".
-const calendarLabel = computed(() => {
-	const id = calendar.value?.google_calendar_id;
-	if (!id || id === "primary" || id === google.data?.email) return "Your main Google calendar";
-	return id;
+		: "Busy times and interview invites, from your own calendar";
 });
 
 // A sign-in that did not finish: the last attempt Google sent back, or a record that
@@ -131,9 +129,10 @@ const FAILURES: Record<Exclude<GoogleResult, "connected">, string> = {
 	failed: "Google did not connect your calendar.",
 };
 const failure = computed(() => {
-	if (!google.data?.configured || connected.value) return null;
+	if (!google.data?.configured) return null;
 	if (googleResult.value && googleResult.value !== "connected")
 		return FAILURES[googleResult.value];
+	if (connected.value) return null;
 	if (calendar.value) return "Your Google Calendar is not connected yet.";
 	return null;
 });
@@ -243,7 +242,14 @@ function openLink(url: string) {
 							@click="connect"
 						/>
 						<Button
-							v-else-if="connected"
+							v-if="needsReauthorization"
+							variant="solid"
+							label="Reauthorize"
+							:loading="connecting"
+							@click="connect"
+						/>
+						<Button
+							v-if="connected"
 							variant="ghost"
 							:icon="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
 							:aria-label="open ? 'Hide details' : 'Show details'"
@@ -281,7 +287,8 @@ function openLink(url: string) {
 						<Alert class="dark:!bg-surface-gray-2" theme="red" :title="failure">
 							<template #description>
 								<template v-if="google.data.can_set_up">
-									Connect again. If it is still not working, go to
+									{{ connected ? "Reauthorize." : "Connect again." }} If it is
+									still not working, go to
 									<a
 										:href="GOOGLE_SETTINGS_DESK"
 										target="_blank"
@@ -293,8 +300,9 @@ function openLink(url: string) {
 									below is in the OAuth client's Authorized redirect URIs.
 								</template>
 								<template v-else>
-									Connect again. If it is still not working, ask your
-									administrator to check Google Settings.
+									{{ connected ? "Reauthorize." : "Connect again." }} If it is
+									still not working, ask your administrator to check Google
+									Settings.
 								</template>
 							</template>
 							<template #actions>
@@ -308,7 +316,6 @@ function openLink(url: string) {
 						</Alert>
 					</div>
 
-					<!-- Admins always see it; others until they connect, to send it to their admin. -->
 					<div
 						v-if="google.data.can_set_up || !connected"
 						class="flex flex-col gap-1.5 px-3.5 pb-3.5"
@@ -345,7 +352,19 @@ function openLink(url: string) {
 					>
 						<div class="flex flex-col gap-0.5">
 							<span class="text-sm text-ink-gray-5">Calendar</span>
-							<span class="text-base text-ink-gray-8">{{ calendarLabel }}</span>
+							<Tooltip text="Open in Desk">
+								<a
+									:href="googleCalendarDesk(calendar.name)"
+									target="_blank"
+									rel="noopener"
+									class="group flex min-w-0 items-center gap-1 self-start text-base text-ink-gray-8 hover:text-ink-gray-9"
+								>
+									<span
+										class="truncate underline-offset-2 group-hover:underline"
+										>{{ calendar.calendar_name }}</span
+									>
+								</a>
+							</Tooltip>
 						</div>
 						<label class="flex items-center justify-between gap-3">
 							<span class="flex flex-col gap-0.5">
@@ -386,7 +405,7 @@ function openLink(url: string) {
 						>
 							<template #description>
 								<template v-if="google.data.can_set_up">
-									Connect again. If it is still not working, go to
+									Reauthorize. If it is still not working, go to
 									<a
 										:href="GOOGLE_SETTINGS_DESK"
 										target="_blank"
@@ -396,13 +415,13 @@ function openLink(url: string) {
 									>.
 								</template>
 								<template v-else>
-									Connect again. If it is still not working, ask your
-									administrator to check Google Settings.
+									Reauthorize. If it is still not working, ask your administrator
+									to check Google Settings.
 								</template>
 							</template>
 							<template #actions>
 								<Button
-									label="Connect again"
+									label="Reauthorize"
 									:loading="connecting"
 									@click="connect"
 								/>
@@ -423,14 +442,14 @@ function openLink(url: string) {
 								@click="sync"
 							/>
 							<Button
-								variant="ghost"
-								label="Open in Desk"
-								icon-right="lucide-external-link"
-								@click="openLink(googleCalendarDesk(calendar.name))"
+								label="Reauthorize"
+								icon-left="lucide-key-round"
+								:loading="connecting"
+								@click="connect"
 							/>
 							<Button
 								class="ml-auto"
-								variant="ghost"
+								variant="subtle"
 								theme="red"
 								label="Disconnect"
 								:loading="disconnecting"

@@ -19,6 +19,8 @@ export type GoogleState = {
   calendar: {
     name: string;
     connected: boolean;
+    /** Connected, but Frappe Appointment's daily check found the sign-in no longer works. */
+    needs_reauthorization: boolean;
     calendar_name: string;
     google_calendar_id: string | null;
     /** Google events come into Next Hire, so they count as busy. */

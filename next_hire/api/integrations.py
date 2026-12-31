@@ -17,7 +17,7 @@ GOOGLE_SETTINGS = "Google Settings"
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 SCOPES = "https://www.googleapis.com/auth/calendar"
 CALLBACK = "next_hire.api.integrations.google_callback"
-# The user's main Google calendar: busy times and invites use it, not a new calendar.
+# Google's alias for the signed-in account's main calendar, older records saved it. Records now save the user's email, as Desk do.
 PRIMARY = "primary"
 # A sign-in started in Next Hire, keyed by its `state`, until Google sends the user back.
 STATE_KEY = "next_hire:google_sign_in:{}"
@@ -44,6 +44,7 @@ def get_google(origin: str | None = None) -> dict:
 		and {
 			"name": calendar.name,
 			"connected": _connected(calendar),
+			"needs_reauthorization": _needs_reauthorization(calendar),
 			"calendar_name": calendar.calendar_name,
 			"google_calendar_id": calendar.google_calendar_id,
 			"pull": bool(calendar.pull_from_google_calendar),
@@ -66,11 +67,18 @@ def connect_google_calendar(return_to: str | None = None, origin: str | None = N
 	calendar = _my_calendar()
 	if calendar:
 		doc = frappe.get_doc(GOOGLE_CALENDAR, calendar.name)
-		doc.update({"enable": 1, "push_to_google_calendar": 1, "pull_from_google_calendar": 1})
-		doc.google_calendar_id = doc.google_calendar_id or PRIMARY
+		# Reauthorize only renews the token: what syncs stays as the user set it.
+		if not _connected(calendar):
+			doc.update({"enable": 1, "push_to_google_calendar": 1, "pull_from_google_calendar": 1})
+		if doc.google_calendar_id in (None, "", PRIMARY):
+			doc.google_calendar_id = calendar_id(user)
 		# The record is the user's own (`user`), but Desk User may only write it as its
 		# owner, and an administrator may have made it for them.
 		doc.save(ignore_permissions=True)
+		# Frappe Appointment's save marks any record with a token authorized; only a finished
+		# sign-in (`google_callback`) may.
+		if calendar.get(APPOINTMENT_AUTHORIZED) == 0:
+			doc.db_set(APPOINTMENT_AUTHORIZED, 0, update_modified=False)
 	else:
 		full_name = frappe.db.get_value(USER, user, "full_name") or user
 		doc = frappe.get_doc(
@@ -79,7 +87,7 @@ def connect_google_calendar(return_to: str | None = None, origin: str | None = N
 				"user": user,
 				# Unique: it names the record, and two people may share a name.
 				"calendar_name": _("{0}'s calendar ({1})").format(full_name, user),
-				"google_calendar_id": PRIMARY,
+				"google_calendar_id": calendar_id(user),
 				"enable": 1,
 				"push_to_google_calendar": 1,
 				"pull_from_google_calendar": 1,
@@ -213,6 +221,11 @@ def disconnect_google_calendar() -> None:
 	doc.save(ignore_permissions=True)
 
 
+def calendar_id(user: str) -> str:
+	"""The user's main Google calendar, by its ID: their email."""
+	return frappe.db.get_value(USER, user, "email") or user
+
+
 def redirect_uri(origin: str | None = None) -> str:
 	"""The OAuth redirect URI: the site's address, or a localhost origin in developer mode (Google
 	allows http only there)."""
@@ -260,17 +273,20 @@ def connected_calendars(users: list[str], pulling: bool = True, pushing: bool = 
 
 
 def _my_calendar():
+	fields = [
+		"name",
+		"calendar_name",
+		"enable",
+		"refresh_token",
+		"google_calendar_id",
+		"pull_from_google_calendar",
+		"push_to_google_calendar",
+	]
+	if frappe.get_meta(GOOGLE_CALENDAR).has_field(APPOINTMENT_AUTHORIZED):
+		fields.append(APPOINTMENT_AUTHORIZED)
 	rows = frappe.get_all(
 		GOOGLE_CALENDAR,
-		fields=[
-			"name",
-			"calendar_name",
-			"enable",
-			"refresh_token",
-			"google_calendar_id",
-			"pull_from_google_calendar",
-			"push_to_google_calendar",
-		],
+		fields=fields,
 		filters={"user": frappe.session.user},
 		order_by="enable desc, modified desc",
 		limit=1,
@@ -294,6 +310,11 @@ def _app_path(path: str | None) -> str:
 
 def _connected(calendar) -> bool:
 	return bool(calendar and calendar.enable and calendar.refresh_token)
+
+
+def _needs_reauthorization(calendar) -> bool:
+	"""Frappe Appointment's daily check found the sign-in no longer works."""
+	return _connected(calendar) and calendar.get(APPOINTMENT_AUTHORIZED) == 0
 
 
 def _configured(settings) -> bool:
