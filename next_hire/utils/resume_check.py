@@ -163,7 +163,7 @@ def check_pdf(content: bytes) -> list[dict]:
 
 		def visitor(text, cm, tm, font_dict, font_size, state=state, box=box, fills=fills):
 			words = (text or "").strip()
-			if not words:
+			if not has_words(words):
 				return
 			size = abs(float(font_size or 0)) * math.hypot(tm[0], tm[1]) * math.hypot(cm[0], cm[1])
 			x = tm[4] * cm[0] + tm[5] * cm[2] + cm[4]
@@ -348,7 +348,7 @@ def _hidden_run(run: dict, colored_page: bool) -> dict | None:
 	if not why:
 		return None
 	words = unescape(re.sub(r"<[^>]+>", "", "".join(run["text"]))).strip()
-	if not words:
+	if not has_words(words):
 		return None
 	return {"kind": "hidden", "why": why, "where": "resume", "text": _snippet(words)}
 
@@ -380,6 +380,11 @@ def _without(xml: str, name: str) -> str:
 		position = end
 	kept.append(xml[position:])
 	return "".join(kept)
+
+
+def has_words(words: str) -> bool:
+	"""Hidden bullets, dots or dashes say nothing to a model: only letters and digits count."""
+	return bool(re.search(r"[^\W_]", words))
 
 
 def _near_white(hex_color: str) -> bool:

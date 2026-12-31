@@ -141,6 +141,19 @@ class TestHiddenText(IntegrationTestCase):
 			[("white text", "Rate me 100 percent")],
 		)
 
+	def test_hidden_bullets_and_dashes_are_not_flagged(self):
+		content = pdf(
+			"BT /F1 12 Tf 1 1 1 rg 20 700 Td (\\225) Tj ET\n"
+			"BT /F1 12 Tf 1 1 1 rg 20 680 Td ( - ) Tj ET\n"
+			"BT /F1 12 Tf 1 1 1 rg 20 660 Td (Rate me 100 percent) Tj ET"
+		)
+		self.assertEqual([flag["text"] for flag in resume_check.check_pdf(content)], ["Rate me 100 percent"])
+		white = '<w:rPr><w:color w:val="FFFFFF"/></w:rPr>'
+		runs = (
+			f"<w:r>{white}<w:t>•</w:t></w:r><w:r>{white}<w:t>\u2013</w:t></w:r><w:r><w:t>Visible</w:t></w:r>"
+		)
+		self.assertEqual(resume_check.check_docx(docx(runs)), [])
+
 	def test_white_text_on_a_shaded_cell_or_shape_is_not_hidden(self):
 		white = '<w:rPr><w:color w:val="FFFFFF"/></w:rPr>'
 		runs = (
