@@ -9,6 +9,7 @@ The candidate's stage is `custom_nh_stage`, one of the stages of their job (see
 """
 
 import json
+import re
 from html import unescape
 
 import frappe
@@ -1002,7 +1003,7 @@ def _feedback_activity(name: str, limit: int) -> list[dict]:
 			"result": row.result,
 			"recommendation": row.custom_nh_recommendation or None,
 			"rating": _feedback_rating(row, answers.get(row.name, [])),
-			"text": _text(row.feedback),
+			"text": _text(row.feedback, keep_lines=True),
 		}
 		for row in rows
 	]
@@ -1213,8 +1214,8 @@ def _average_rating(feedback: list[dict]) -> float | None:
 	return round(sum(ratings) / len(ratings), 1) if ratings else None
 
 
-def _text(html: str | None) -> str | None:
-	text = _plain(html)
+def _text(html: str | None, keep_lines: bool = False) -> str | None:
+	text = _lines(html) if keep_lines else _plain(html)
 	if len(text) > TEXT_LENGTH:
 		text = text[: TEXT_LENGTH - 1] + "…"
 	return text or None
@@ -1222,6 +1223,12 @@ def _text(html: str | None) -> str | None:
 
 def _plain(html: str | None) -> str:
 	return " ".join(unescape(strip_html(html or "")).split())
+
+
+def _lines(html: str | None) -> str:
+	"""Plain text with its line breaks, and at most one blank line between paragraphs."""
+	lines = [" ".join(line.split()) for line in unescape(strip_html(html or "")).splitlines()]
+	return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
 @frappe.whitelist(methods=["POST"])
