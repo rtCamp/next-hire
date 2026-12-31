@@ -353,7 +353,10 @@ function time(value: string): string {
 												>{{ item.rating }} / 5</span
 											>
 										</span>
-										<p v-if="item.text" class="text-p-sm text-ink-gray-7">
+										<p
+											v-if="item.text"
+											class="whitespace-pre-line text-p-sm text-ink-gray-7"
+										>
 											{{ item.text }}
 										</p>
 									</div>

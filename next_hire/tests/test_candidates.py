@@ -82,3 +82,12 @@ class TestTopMatches(IntegrationTestCase):
 		with patch("next_hire.utils.ai.ai_settings", return_value=None):
 			result = candidates.get_top_matches(self.job)
 		self.assertEqual((result["enabled"], result["rows"]), (False, []))
+
+
+class TestActivityText(IntegrationTestCase):
+	def test_feedback_keeps_its_line_breaks(self):
+		comment = "Strong   Vue.\n\n\n\n- Good tests\n- Clear &amp; calm"
+		self.assertEqual(
+			candidate._text(comment, keep_lines=True), "Strong Vue.\n\n- Good tests\n- Clear & calm"
+		)
+		self.assertEqual(candidate._text(comment), "Strong Vue. - Good tests - Clear & calm")
