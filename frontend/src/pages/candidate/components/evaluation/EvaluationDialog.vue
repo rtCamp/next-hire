@@ -57,6 +57,7 @@ const recommendation = ref<Verdict | null>(null);
 const comment = ref("");
 const section = ref(0);
 const previewing = ref(false);
+const submitted = ref<{ score: number | null } | null>(null);
 
 function start(loaded: Evaluation, keep = false) {
 	const form = loaded.form;
@@ -84,20 +85,25 @@ function start(loaded: Evaluation, keep = false) {
 	submitted.value = null;
 	step.value = !form.skills.length && form.can_edit ? "skills" : "evaluate";
 }
-// A new interview (or the modal opened again) starts over.
+function formKey(skills: FormSkill[]) {
+	return JSON.stringify(skills.map((row) => [row.skill, row.questions.map((q) => q.question)]));
+}
+
 watch(
-	() => (open.value ? data.value?.interview.name ?? null : null),
-	(name) => {
-		if (name && data.value) start(data.value);
-	}
+	() => (open.value ? data.value : null),
+	(loaded, previous) => {
+		if (!loaded) return;
+		const another = previous?.mine?.name !== loaded.mine?.name && step.value !== "done";
+		if (previous?.interview.name !== loaded.interview.name || another) start(loaded);
+		else if (formKey(loaded.form.skills) !== formKey(previous.form.skills))
+			start(loaded, true);
+	},
+	{ immediate: true }
 );
 
 const isSetup = computed(() => SETUP_STEPS.some((row) => row.step === step.value));
 const stepIndex = computed(() => SETUP_STEPS.findIndex((row) => row.step === step.value));
 
-function formKey(skills: FormSkill[]) {
-	return JSON.stringify(skills.map((row) => [row.skill, row.questions.map((q) => q.question)]));
-}
 const formDirty = computed(
 	() => Boolean(data.value) && formKey(draft.value) !== formKey(data.value!.form.skills)
 );
@@ -206,7 +212,6 @@ const nextLabel = computed(() => {
 });
 
 const submitting = ref(false);
-const submitted = ref<{ score: number | null } | null>(null);
 async function next() {
 	if (section.value < lastSection.value) {
 		section.value++;
@@ -371,7 +376,8 @@ function close() {
 									>Overall recommendation</span
 								>
 								<span class="text-sm text-ink-gray-5">
-									{{ rated.length }} of {{ answers.length }} rated ·
+									{{ rated.length }} of
+									{{ plural(answers.length, "question") }} rated ·
 									{{ data.interview.round ?? data.interview.interview_type }}
 								</span>
 							</span>
@@ -385,17 +391,34 @@ function close() {
 							<li
 								v-for="(answer, index) in rated"
 								:key="`${answer.skill}|${answer.question}`"
-								class="flex items-center gap-3 px-4 py-2"
+								class="flex gap-3 px-4 py-2.5"
 							>
-								<span class="w-8 text-sm tabular-nums text-ink-gray-5"
+								<span class="w-8 shrink-0 text-sm tabular-nums text-ink-gray-5"
 									>Q{{ index + 1 }}</span
 								>
-								<span class="flex-1 text-p-sm text-ink-gray-8">{{
-									answer.question ?? answer.skill
-								}}</span>
+								<span class="flex min-w-0 flex-1 flex-col gap-1">
+									<span class="text-p-sm text-ink-gray-8">{{
+										answer.question ?? `${answer.skill} as a whole`
+									}}</span>
+									<span class="text-xs text-ink-gray-5">{{ answer.skill }}</span>
+									<span
+										v-if="answer.note?.trim()"
+										class="whitespace-pre-line text-p-sm text-ink-gray-6"
+										>{{ answer.note }}</span
+									>
+								</span>
 								<VerdictBadge v-if="answer.verdict" :verdict="answer.verdict" />
 							</li>
 						</ol>
+						<div
+							v-if="comment.trim()"
+							class="flex flex-col gap-1 border-t border-outline-gray-1 px-4 py-3"
+						>
+							<span class="text-xs text-ink-gray-5">Comment</span>
+							<p class="whitespace-pre-line text-p-sm text-ink-gray-7">
+								{{ comment }}
+							</p>
+						</div>
 					</div>
 				</div>
 			</div>
