@@ -10,4 +10,5 @@ next_hire.patches.set_candidate_email_templates
 next_hire.patches.remove_unused_indexes
 next_hire.patches.clear_unopened_opened_on
 next_hire.patches.remove_interviewer_job_level_1
+next_hire.patches.set_google_calendar_email_id
 next_hire.patches.remove_unreadable_hidden_flags

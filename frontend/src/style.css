@@ -48,6 +48,11 @@
 	padding-block: 1px;
 }
 
+[data-theme="dark"] input:disabled,
+[data-theme="dark"] textarea:disabled {
+	@apply bg-surface-gray-2;
+}
+
 /*
  * Writing extensions(quillbot) draws its own caret using a text copy with `font-variation-settings: normal`,
  * which differs from frappe-ui's Inter `opsz 24` shapes and causes misalignment.

@@ -222,7 +222,12 @@ export type ScheduleOptions = {
   google_calendar: boolean;
 };
 
-type Block = { date: string; from: string; to: string };
+export type Block = {
+  date: string;
+  from: string;
+  to: string;
+  title?: string | null;
+};
 
 export type Busy = {
   busy: Record<string, Block[]>;

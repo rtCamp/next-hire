@@ -285,10 +285,28 @@ class TestBusyTimes(IntegrationTestCase):
 		self.assertEqual(
 			self.blocks(user),
 			[
-				{"date": "2031-03-03", "from": "10:00", "to": "10:30"},
-				{"date": "2031-03-10", "from": "10:00", "to": "10:30"},
+				{"date": "2031-03-03", "from": "10:00", "to": "10:30", "title": "Busy"},
+				{"date": "2031-03-10", "from": "10:00", "to": "10:30", "title": "Busy"},
 			],
 		)
+
+	def test_another_persons_private_event_shows_only_busy(self):
+		user = unique("nh-busy") + "@example.com"
+		busy_event(user, "2031-03-05 10:00:00", "2031-03-05 11:00:00", subject="Doctor")
+		self.assertEqual([block["title"] for block in self.blocks(user)], ["Busy"])
+
+	def test_a_public_event_shows_its_subject(self):
+		user = unique("nh-busy") + "@example.com"
+		busy_event(
+			user, "2031-03-05 10:00:00", "2031-03-05 11:00:00", subject="Townhall", event_type="Public"
+		)
+		self.assertEqual([block["title"] for block in self.blocks(user)], ["Townhall"])
+
+	def test_your_own_private_event_shows_its_subject(self):
+		user = make_user(f"nh-busy-{frappe.generate_hash(length=6)}@example.com", ["Interviewer"])
+		busy_event(user, "2031-03-05 10:00:00", "2031-03-05 11:00:00", subject="Doctor")
+		with set_user(user):
+			self.assertEqual([block["title"] for block in self.blocks(user)], ["Doctor"])
 
 	def test_a_repeat_stops_at_its_end(self):
 		row = frappe._dict(
@@ -320,11 +338,20 @@ class TestBusyTimes(IntegrationTestCase):
 		# An unknown repeat counts only its own date, here before the period.
 		self.assertEqual(days("Fortnightly"), [])
 
-	def test_an_all_day_event_ends_on_its_last_day(self):
+	def test_all_day_events_are_free(self):
 		user = unique("nh-busy") + "@example.com"
-		# Google's all-day end is the next day at midnight.
+		# A Google working location: all day, every weekday, with no end.
+		busy_event(
+			user,
+			"2031-03-03 00:00:00",
+			"2031-03-04 00:00:00",
+			all_day=1,
+			repeat_this_event=1,
+			repeat_on="Weekly",
+			monday=1,
+		)
 		busy_event(user, "2031-03-05 00:00:00", "2031-03-06 00:00:00", all_day=1)
-		self.assertEqual([block["date"] for block in self.blocks(user)], ["2031-03-05"])
+		self.assertEqual(self.blocks(user), [])
 
 	def test_closed_events_are_not_busy(self):
 		user = unique("nh-busy") + "@example.com"

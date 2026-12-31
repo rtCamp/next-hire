@@ -52,6 +52,7 @@ from next_hire.utils.constants import (
 	EVENT_DECLINED,
 	EVENT_OPEN,
 	EVENT_PARTICIPANTS,
+	EVENT_PUBLIC,
 	HR_SETTINGS,
 	INTERVIEW,
 	INTERVIEW_CANCELLED,
@@ -519,7 +520,9 @@ def get_busy(
 	users: str | list, from_date: str, to_date: str, applicant: str | None = None, exclude: str | None = None
 ) -> dict:
 	"""When people are busy, to suggest free times: busy times per user (`busy`), approved leave
-	days (`away`), the candidate's interviews and who has Google connected.
+	days (`away`), the candidate's interviews and who has Google connected. Each block has a
+	`title`: an Event's subject when it is the user's own or Public, else "Busy"; "Interview"
+	for an interview.
 
 	`exclude` is the interview being moved. Only times are returned, so interviews and Events are
 	read without permissions.
@@ -533,14 +536,14 @@ def get_busy(
 	busy = {user: [] for user in users}
 	if users:
 		for row in _panel_interviews(users, period, exclude):
-			busy[row.interviewer].append(_block(row.scheduled_on, row.from_time, row.to_time))
+			busy[row.interviewer].append(_block(row.scheduled_on, row.from_time, row.to_time, _("Interview")))
 		for user, block in _event_blocks(users, period, exclude):
 			busy[user].append(block)
 	candidate = []
 	# A panel member who cannot read the candidate still sees the panel's busy times.
 	if applicant and frappe.has_permission(JOB_APPLICANT, "read", doc=applicant):
 		candidate = [
-			_block(row.scheduled_on, row.from_time, row.to_time)
+			_block(row.scheduled_on, row.from_time, row.to_time, _("Interview"))
 			for row in frappe.get_all(
 				INTERVIEW,
 				fields=["scheduled_on", "from_time", "to_time"],
@@ -586,7 +589,7 @@ def _panel_interviews(users: list[str], period: Period, exclude: str | None) -> 
 
 def _event_blocks(users: list[str], period: Period, exclude: str | None):
 	"""(user, block) for each day an open Event of theirs covers: owned, joined, or pulled from their
-	Google Calendar. Interview Events are left out, as the interview is counted already."""
+	Google Calendar. Interview Events are left out, as the interview is counted already. All-day Events are free, as in Google: they are mostly working locations, birthdays and reminders."""
 	emails = dict(
 		frappe.get_all(USER, filters={"name": ["in", users]}, fields=["email", "name"], as_list=True)
 	)
@@ -609,11 +612,13 @@ def _event_blocks(users: list[str], period: Period, exclude: str | None):
 		# Google's deleted events are Closed.
 		& (event.status == EVENT_OPEN)
 		& (event.reference_doctype.isnull() | (event.reference_doctype != INTERVIEW))
+		& (event.all_day == 0)
 	)
 	columns = [
+		event.subject,
+		event.event_type,
 		event.starts_on,
 		event.ends_on,
-		event.all_day,
 		event.repeat_this_event,
 		event.repeat_on,
 		event.repeat_till,
@@ -648,18 +653,17 @@ def _event_blocks(users: list[str], period: Period, exclude: str | None):
 		user = emails.get(row.user, row.user)
 		if user not in users:
 			continue
+		# Another person's private Event shows only that they are busy.
+		title = row.subject if user == frappe.session.user or row.event_type == EVENT_PUBLIC else _("Busy")
 		for starts, ends in _spans(row, period):
-			for block in _day_blocks(row.all_day, starts, ends, period):
-				yield user, block
+			for block in _day_blocks(starts, ends, period):
+				yield user, {**block, "title": title}
 
 
 def _spans(row, period: Period):
 	"""Each (start, end) of the Event, repeats included, that may touch `period`."""
 	starts = get_datetime(row.starts_on)
 	ends = get_datetime(row.ends_on) if row.ends_on else starts + timedelta(hours=1)
-	if row.all_day and ends > starts and ends.time() == time.min:
-		# Google's all-day end is the next day, not part of the event.
-		ends -= timedelta(days=1)
 	if not (row.repeat_this_event and row.repeat_on):
 		yield starts, ends
 		return
@@ -687,15 +691,12 @@ def _repeats_on(repeat_on: str, day: date, starts: datetime, weekdays: set[int])
 	return day.day == starts.day and months_apart % months == 0
 
 
-def _day_blocks(all_day, starts: datetime, ends: datetime, period: Period):
+def _day_blocks(starts: datetime, ends: datetime, period: Period):
 	day = max(starts.date(), period.start)
 	while day <= min(ends.date(), period.end):
-		if all_day:
-			yield {"date": str(day), "from": "00:00", "to": "23:59"}
-		else:
-			first = starts.time() if day == starts.date() else time.min
-			last = ends.time() if day == ends.date() else time.max
-			yield {"date": str(day), "from": first.strftime("%H:%M"), "to": last.strftime("%H:%M")}
+		first = starts.time() if day == starts.date() else time.min
+		last = ends.time() if day == ends.date() else time.max
+		yield {"date": str(day), "from": first.strftime("%H:%M"), "to": last.strftime("%H:%M")}
 		day += timedelta(days=1)
 
 
@@ -726,12 +727,12 @@ def _leave_days(users: list[str], period: Period) -> dict[str, list[str]]:
 	return away
 
 
-def _block(day, from_time, to_time) -> dict | None:
+def _block(day, from_time, to_time, title: str | None = None) -> dict | None:
 	start = as_time(from_time)
 	if not day or not start:
 		return None
 	end = as_time(to_time) or (datetime.combine(date.min, start) + timedelta(hours=1)).time()
-	return {"date": str(day), "from": start.strftime("%H:%M"), "to": end.strftime("%H:%M")}
+	return {"date": str(day), "from": start.strftime("%H:%M"), "to": end.strftime("%H:%M"), "title": title}
 
 
 @frappe.whitelist(methods=["GET"])

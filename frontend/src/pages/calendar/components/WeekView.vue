@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { Tooltip } from "frappe-ui";
 import { parseDate, siteToday, timeRange } from "../../../data/format";
 import { typeColor } from "../../../data/typeColors";
 import { minutes, nowMinutes, placeEvents } from "../utils/dates";
+import { clock, useScheduleHours } from "../utils/slots";
 import type { CalendarEvent } from "../utils/api";
 
-/** A busy time while scheduling: whose (`key`), when and its colors. */
+/** A busy time while scheduling: whose (`key`, `who`), when, what (`titles`) and its colors. */
 export type Band = {
 	key: string;
+	who: string;
+	titles: string[];
 	day: string;
 	start: number;
 	end: number;
@@ -40,8 +44,6 @@ const emit = defineEmits<{
 	pickTime: [slot: { day: string; start: number; end: number }];
 }>();
 
-const FIRST_HOUR = 8;
-const LAST_HOUR = 19;
 const HOUR_PX = 48;
 // Shorter than this, an event shows its title only.
 const LONG_EVENT_MINUTES = 45;
@@ -58,9 +60,10 @@ const byDay = computed(() => {
 	return map;
 });
 
+const scheduleHours = useScheduleHours();
 const hours = computed(() => {
-	let first = FIRST_HOUR;
-	let last = LAST_HOUR;
+	let first = Math.floor(scheduleHours.value.start / 60);
+	let last = Math.ceil(scheduleHours.value.end / 60);
 	for (const event of props.events) {
 		if (!event.from_time) continue;
 		first = Math.min(first, Math.floor(minutes(event.from_time) / 60));
@@ -148,9 +151,10 @@ function mergeOwn(bands: Band[]): Band[] {
 	const merged: Band[] = [];
 	for (const band of sorted) {
 		const last = merged[merged.length - 1];
-		if (last && last.key === band.key && band.start <= last.end)
+		if (last && last.key === band.key && band.start <= last.end) {
 			last.end = Math.max(last.end, band.end);
-		else merged.push({ ...band });
+			last.titles = [...new Set([...last.titles, ...band.titles])];
+		} else merged.push({ ...band });
 	}
 	return merged.sort((a, b) => a.start - b.start || a.end - b.end);
 }
@@ -313,13 +317,20 @@ function ghostFor(day: string): { start: number; end: number } | null {
 					@pointerup="dragEnd"
 					@pointercancel="dragging = null"
 				>
-					<div
+					<Tooltip
 						v-for="(band, index) in busyFor(column.day)"
 						:key="`${band.key}-${index}`"
-						class="pointer-events-none absolute opacity-80"
-						:style="bandStyle(band)"
-						aria-hidden="true"
-					/>
+						:text="`${band.who}: ${band.titles.join(', ')} · ${timeRange(
+							clock(band.start),
+							clock(band.end)
+						)}`"
+					>
+						<div
+							class="absolute cursor-help opacity-80"
+							:style="bandStyle(band)"
+							title=""
+						/>
+					</Tooltip>
 					<div
 						v-if="ghostFor(column.day)"
 						class="pointer-events-none absolute inset-x-0.5 z-10 rounded-2 border-2 border-dashed border-outline-gray-5 bg-surface-gray-2 px-2 py-1 text-xs text-ink-gray-7"

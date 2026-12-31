@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { Button } from "frappe-ui";
+import { Button, Tooltip } from "frappe-ui";
 import UserAvatar from "../../../components/UserAvatar.vue";
 import TruncatedText from "./TruncatedText.vue";
-import { weekdayDate } from "../../../data/format";
+import { timeRange, weekdayDate } from "../../../data/format";
 import type { Person } from "../../../data/people";
 import { isPhone } from "../../../data/screen";
 import { minutes } from "../utils/dates";
-import { useScheduleHours } from "../utils/slots";
+import { ON_LEAVE, clock, useScheduleHours } from "../utils/slots";
 import { useCalendarCall, type Busy } from "../utils/api";
 
 const props = defineProps<{
@@ -59,10 +59,14 @@ const rows = computed(() =>
 	props.panel.map((person) => {
 		const away = busy.data?.away[person.user]?.includes(props.day) ?? false;
 		const blocks = away
-			? [{ from: hours.value.start, to: hours.value.end }]
+			? [{ from: hours.value.start, to: hours.value.end, title: ON_LEAVE }]
 			: (busy.data?.busy[person.user] ?? [])
 					.filter((block) => block.date === props.day)
-					.map((block) => ({ from: minutes(block.from), to: minutes(block.to) }));
+					.map((block) => ({
+						from: minutes(block.from),
+						to: minutes(block.to),
+						title: block.title || "Busy",
+					}));
 		const clash =
 			props.start != null &&
 			blocks.some(
@@ -121,13 +125,17 @@ const STRIPES =
 				class="relative h-5 rounded-1 bg-surface-gray-1"
 				:title="row.away ? 'On leave' : undefined"
 			>
-				<span
+				<Tooltip
 					v-for="(block, index) in row.blocks"
 					:key="index"
-					class="absolute inset-y-[3px] rounded-1"
-					:class="STRIPES"
-					:style="place(block.from, block.to)"
-				/>
+					:text="`${block.title} · ${timeRange(clock(block.from), clock(block.to))}`"
+				>
+					<span
+						class="absolute inset-y-[3px] cursor-help rounded-1"
+						:class="STRIPES"
+						:style="place(block.from, block.to)"
+					/>
+				</Tooltip>
 				<span
 					v-if="start != null"
 					class="absolute inset-y-0 rounded-1 ring-[1.5px] ring-inset"

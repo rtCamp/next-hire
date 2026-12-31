@@ -1,7 +1,7 @@
 import { computed } from "vue";
 import { addDays, minutes } from "./dates";
 import { parseDate, siteNow } from "../../../data/format";
-import { useCalendarCall, type Busy } from "./api";
+import { useCalendarCall, type Block, type Busy } from "./api";
 
 /** Office hours free times are offered in, from Next Hire Settings (`get_schedule_hours`). */
 export type Hours = {
@@ -31,7 +31,11 @@ export type Slot = {
   end: number;
   /** Panel members busy then (their user IDs). The candidate busy too, as "candidate". */
   busy: string[];
+  /** What makes each of them busy then, by user ID (block titles, "On leave"). */
+  reasons: Record<string, string[]>;
 };
+
+export const ON_LEAVE = "On leave";
 
 export function clock(value: number): string {
   const hours = String(Math.floor(value / 60)).padStart(2, "0");
@@ -77,19 +81,23 @@ export function slotsFor(
   ) {
     if (day < today || (day === today && start <= nowMinutes)) continue;
     const end = start + duration;
-    const who = users.filter(
-      (user) =>
-        busy?.away[user]?.includes(day) ||
-        (busy?.busy[user] ?? []).some(
+    const titlesThen = (blocks: Block[] = []) =>
+      blocks
+        .filter(
           (block) =>
             block.date === day && overlaps(start, end, block.from, block.to)
         )
-    );
-    const candidate = (busy?.candidate ?? []).some(
-      (block) =>
-        block.date === day && overlaps(start, end, block.from, block.to)
-    );
-    slots.push({ start, end, busy: candidate ? [...who, "candidate"] : who });
+        .map((block) => block.title || "Busy");
+    const reasons: Record<string, string[]> = {};
+    for (const user of users) {
+      const titles = busy?.away[user]?.includes(day)
+        ? [ON_LEAVE]
+        : titlesThen(busy?.busy[user]);
+      if (titles.length) reasons[user] = [...new Set(titles)];
+    }
+    const candidate = titlesThen(busy?.candidate);
+    if (candidate.length) reasons.candidate = [...new Set(candidate)];
+    slots.push({ start, end, busy: Object.keys(reasons), reasons });
   }
   return slots;
 }

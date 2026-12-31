@@ -184,6 +184,7 @@ DOCSTATUS_SUBMITTED = 1
 DOCSTATUS_CANCELLED = 2
 EVENT_ATTENDING = "Yes"
 EVENT_OPEN = "Open"
+EVENT_PUBLIC = "Public"
 EVENT_DECLINED = "No"
 # Job Opening custom_nh_job_type values. A site can add its own with a property setter.
 JOB_TYPES = ("Public", "Private")

@@ -109,9 +109,12 @@ const shown = computed(() =>
 );
 
 function busyNames(slot: Slot): string[] {
-	return slot.busy.map((user) =>
-		user === "candidate" ? props.applicantName || "Candidate" : props.names[user] ?? user
-	);
+	return slot.busy.map((user) => {
+		const name =
+			user === "candidate" ? props.applicantName || "Candidate" : props.names[user] ?? user;
+		const reasons = (slot.reasons[user] ?? []).filter((reason) => reason !== "Busy");
+		return reasons.length ? `${name} (${reasons.join(", ")})` : name;
+	});
 }
 function busyText(slot: Slot): string {
 	if (!slot.busy.length) return "Everyone free";

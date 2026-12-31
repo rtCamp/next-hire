@@ -57,10 +57,13 @@ export const reopened = ref(0);
 // No realtime socket in the app: the count refreshes every minute while the tab is
 // visible, when the window gets focus, and after each read or unread.
 const POLL_MS = 60_000;
+const FOCUS_GAP_MS = 15_000;
 let polling = false;
+let refreshedAt = 0;
 
 async function refreshUnread() {
   if (document.visibilityState !== "visible") return;
+  refreshedAt = Date.now();
   try {
     unreadCount.value = await getCall<number>(API + "get_unread_count");
   } catch {
@@ -73,7 +76,9 @@ export function startUnreadPolling(): void {
   polling = true;
   void refreshUnread();
   window.setInterval(refreshUnread, POLL_MS);
-  window.addEventListener("focus", refreshUnread);
+  window.addEventListener("focus", () => {
+    if (Date.now() - refreshedAt >= FOCUS_GAP_MS) void refreshUnread();
+  });
 }
 
 /** Marks notifications read (or unread). Without `names`, all the unread ones. */

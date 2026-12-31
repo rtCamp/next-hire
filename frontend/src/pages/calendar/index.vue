@@ -22,6 +22,7 @@ import GoogleSyncStatus from "./components/GoogleSyncStatus.vue";
 import NewEventPanel from "./components/NewEventPanel.vue";
 import MonthView from "./components/MonthView.vue";
 import WeekView, { type Band } from "./components/WeekView.vue";
+import { ON_LEAVE } from "./utils/slots";
 import { busyColors, busyHues } from "../../data/avatarTheme";
 import WhoMenu, { type Who } from "./components/WhoMenu.vue";
 import { useQueryJson, useQueryState } from "../../data/query";
@@ -163,17 +164,27 @@ const busyBands = computed<Band[]>(() => {
 	schedulePanel.value.forEach((person, index) => {
 		if (!visible(person.user)) return;
 		const colors = busyColors(hues[index]);
-		const band = (day: string, start: number, end: number) =>
-			bands.push({ key: person.user, day, start, end, ...colors });
+		const band = (day: string, start: number, end: number, title: string) =>
+			bands.push({
+				key: person.user,
+				who: person.full_name,
+				titles: [title],
+				day,
+				start,
+				end,
+				...colors,
+			});
 		for (const block of data.busy[person.user] ?? [])
 			if (!onGrid(block, person.user))
-				band(block.date, minutes(block.from), minutes(block.to));
-		for (const date of data.away[person.user] ?? []) band(date, 0, DAY_END);
+				band(block.date, minutes(block.from), minutes(block.to), block.title || "Busy");
+		for (const date of data.away[person.user] ?? []) band(date, 0, DAY_END, ON_LEAVE);
 	});
 	if (scheduleFor.value && visible(CANDIDATE_KEY))
 		for (const block of data.candidate.filter((item) => !onGrid(item, null)))
 			bands.push({
 				key: CANDIDATE_KEY,
+				who: "Candidate",
+				titles: [block.title || "Interview"],
 				day: block.date,
 				start: minutes(block.from),
 				end: minutes(block.to),

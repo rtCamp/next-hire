@@ -37,6 +37,9 @@ const hint = computed(() => {
 		? "Frappe Appointment creates the Zoom meeting"
 		: "Google creates the Meet link with the invite";
 });
+
+const NO_MEETING_TEXT =
+	"No meeting type: the invite has no link, so this is an in-person or in-office interview. Pick a meeting type for a video interview.";
 </script>
 
 <template>
@@ -69,6 +72,10 @@ const hint = computed(() => {
 			</span>
 			<span class="text-xs text-ink-gray-5">{{ hint }}</span>
 		</div>
+		<p v-else class="flex items-start gap-1.5 self-end text-xs text-ink-amber-8">
+			<span class="lucide-triangle-alert mt-px size-3.5 shrink-0" aria-hidden="true" />
+			{{ NO_MEETING_TEXT }}
+		</p>
 	</div>
 
 	<div v-else class="flex flex-col gap-1.5">
@@ -85,5 +92,9 @@ const hint = computed(() => {
 			aria-label="Meeting link"
 		/>
 		<span v-if="current" class="text-sm text-ink-gray-5">{{ hint }}</span>
+		<p v-else class="flex items-start gap-1.5 text-xs text-ink-amber-8">
+			<span class="lucide-triangle-alert mt-px size-3.5 shrink-0" aria-hidden="true" />
+			{{ NO_MEETING_TEXT }}
+		</p>
 	</div>
 </template>
