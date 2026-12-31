@@ -5,7 +5,7 @@
 </div>
 
 <div align="center">
-	<img src=".github/assets/hero.png" alt="Next Hire Home page"/>
+	<img src=".github/assets/banner.png" alt="Next Hire Calendar scheduling an interview, with the Dashboard, a job's candidate board and the Job pipeline report"/>
 </div>
 
 <div align="center">
@@ -30,6 +30,9 @@ Next Hire gives HR one app at `/next-hire` for the whole hiring flow: jobs, cand
 - **Match scoring**: a skills match against the job, and an optional AI assessment with Claude or an OpenAI-compatible API.
 - **Job offer**: create the Job Offer from the Candidate page.
 - **Dashboard and Analytics**: hiring numbers per job, stage and period.
+- **Staffing plans**: plan hires per designation; the Dashboard compares the plan with actual hires.
+- **Notes and notifications**: notes with @mentions on the Candidate page, and a Notifications panel in the app.
+- **Links into Next Hire**: notification emails, calendar invites and Desk forms open the record in Next Hire.
 - **Roles**: each user sees only the pages that their roles allow.
 
 <details open>
@@ -49,14 +52,14 @@ Install [ERPNext](https://github.com/frappe/erpnext) and [Frappe HR](https://git
 Run these commands from your bench folder:
 
 ```bash
-bench get-app https://github.com/rtCamp/next-hire.git --branch main
+bench get-app https://github.com/rtCamp/next-hire.git --branch version-16
 bench --site [site-name] install-app next_hire
 bench --site [site-name] migrate
 bench build --app next_hire
 bench restart
 ```
 
-Open `/next-hire` on your site. Users with the HR Manager, HR User or Interviewer role can sign in.
+Open `/next-hire` on your site. Desk users who can read Job Applicant or Interview can sign in: by default the HR Manager, HR User and Interviewer roles.
 
 ## Development Setup
 
