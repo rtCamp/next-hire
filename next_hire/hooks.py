@@ -46,6 +46,8 @@ add_to_apps_screen = [
 # doctype_js = {"doctype" : "public/js/doctype.js"}
 doctype_js = {
 	"Job Applicant": "public/js/job_applicant.js",
+	"Interview": "public/js/interview.js",
+	"Job Opening": "public/js/job_opening.js",
 }
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
