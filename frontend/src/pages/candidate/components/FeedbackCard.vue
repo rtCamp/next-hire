@@ -33,7 +33,7 @@ const sections = computed(() => {
 
 <template>
 	<article class="flex flex-col gap-3 rounded-4 border border-outline-gray-1 px-3 py-2.5">
-		<div class="flex items-center gap-3">
+		<div class="flex cursor-pointer items-center gap-3" @click="expanded = !expanded">
 			<UserAvatar
 				:label="feedback.interviewer.full_name"
 				:image="feedback.interviewer.image ?? undefined"
@@ -70,7 +70,7 @@ const sections = computed(() => {
 				:icon="expanded ? 'lucide-chevron-up' : 'lucide-chevron-down'"
 				:aria-label="expanded ? 'Hide the feedback' : 'Show the feedback'"
 				:aria-expanded="expanded"
-				@click="expanded = !expanded"
+				@click.stop="expanded = !expanded"
 			/>
 		</div>
 		<div v-if="expanded" class="flex flex-col gap-3 pl-11">
