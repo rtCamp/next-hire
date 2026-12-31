@@ -4,7 +4,7 @@ Route `/candidates/:name`, where `name` is the Job Applicant name. One candidate
 
 ## What it shows
 
-- Header: breadcrumbs, Previous and Next (when opened from a list), Refresh, Send email, Schedule interview, Create job offer and a "..." menu (copy link, download resume, Open in Desk, delete).
+- Header: breadcrumbs (Candidates or Jobs, whichever the candidate was opened from, then the job, then the candidate), Previous and Next (when opened from a list), Refresh, Send email, Schedule interview, Create job offer and a "..." menu (copy link, download resume, Open in Desk, delete).
 - Left panel: name, status, stage with days in stage, Move to stage, Change status and Reject. Then the user's own field sections, Campaign, and Skills and match.
 - Candidate journey: the job's stages with the date the candidate last entered each.
 - Tabs (`?tab=`):

@@ -329,20 +329,17 @@ const origin = computed(() => {
 const breadcrumbs = computed(() => {
 	const data = candidate.data;
 	const back = origin.value;
+	const fromList = back?.to.name === "Candidates";
 	const fromJob =
 		back?.to.name === "Job" && back.to.params.name === data?.job?.name ? back.path : null;
-	const items: { label: string; route: string | object }[] =
-		data?.job && back?.to.name !== "Candidates" && canRead(DocType.JOB_OPENING)
-			? [
-					{ label: "Jobs", route: { name: "Jobs" } },
-					{ label: data.job.title, route: fromJob ?? jobRoute(data.job.name) },
-			  ]
-			: [
-					{
-						label: "Candidates",
-						route: back?.to.name === "Candidates" ? back.path : { name: "Candidates" },
-					},
-			  ];
+	const showJob = Boolean(data?.job) && canRead(DocType.JOB_OPENING);
+	const items: { label: string; route: string | object }[] = [
+		fromList || !showJob
+			? { label: "Candidates", route: fromList ? back.path : { name: "Candidates" } }
+			: { label: "Jobs", route: { name: "Jobs" } },
+	];
+	if (showJob && data?.job)
+		items.push({ label: data.job.title, route: fromJob ?? jobRoute(data.job.name) });
 	items.push({
 		label: data?.applicant_name ?? name.value,
 		route: { name: "Candidate", params: { name: name.value } },
