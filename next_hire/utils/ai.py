@@ -164,7 +164,7 @@ def ai_match(applicant) -> dict | None:
 		# The same words went to the model, but the flags may have changed since: the
 		# reasons to check the answer are worked out again.
 		return _weighted({**stored, "check": check_reasons(applicant)}, settings)
-	kept = _weighted(stored, settings) if stored else None
+	kept = _weighted({**stored, "check": check_reasons(applicant)}, settings) if stored else None
 	closed = applicant.get("status") in closed_statuses() or job.status == JOB_OPENING_CLOSED
 	if (closed and not frappe.flags.next_hire_force_ai) or frappe.cache.get_value(PAUSE_KEY):
 		return kept
