@@ -49,6 +49,7 @@ flowchart TD
 ```
 
 - The panel members are Event participants. The candidate is not, so they never see other addresses.
+- Every interview Event, scheduled or booked, starts its description with links to the candidate and the interview in Next Hire (`feedback.event_links`). A booking gets them in Event `before_insert`, before frappe_appointment sends it to Google.
 - With the link left empty, Next Hire makes a Google Meet or Zoom meeting when the user's calendar can.
 - A booked slot comes from frappe_appointment (`next_hire.utils.integrations.frappe_appointment`). It shows like any interview. frappe_appointment sends its emails and moves its meeting.
 - A booking from an interview's link (its `interview_token`) is refused once the interview is cancelled or decided: the guest sees "This interview is no longer open for booking".

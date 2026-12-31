@@ -69,7 +69,7 @@ flowchart TD
 - Job Offer: refuses a second open offer for the same job and designation.
 - Interview Feedback: on submit, emails the candidate's owner when the whole panel is in.
 - Employee: logs HRMS's Accepted status on hire.
-- Notification Log: marks Next Hire mentions with `app = next_hire` and a Next Hire link.
+- Notification Log: marks Next Hire mentions with `app = next_hire`. Every notification on a hiring record (mention, assignment, share, alert) gets a Next Hire link, which its email uses too. An interview, feedback, offer or appointment letter links to its candidate's page.
 - Event: links a frappe_appointment booking to its Interview, holds unchanged Google pushes, deletes a dropped Zoom meeting.
 
 ## Background work

@@ -302,6 +302,26 @@ def candidate_url(applicant: str, **query) -> str:
 	return without_default_port(get_url(path))
 
 
+def event_links(interview: str) -> str:
+	"""An interview event's links to the candidate and the interview in Next Hire."""
+	row = frappe.db.get_value(INTERVIEW, interview, ["job_applicant", "interview_type"], as_dict=True)
+	if not (row and row.job_applicant):
+		return ""
+	name = frappe.db.get_value(JOB_APPLICANT, row.job_applicant, "applicant_name") or row.job_applicant
+	interview_url = candidate_url(row.job_applicant, tab="interview", interview=interview)
+	# <br>, not a newline: Desk's editor joins lines that only a newline splits.
+	return "<br>".join(
+		(
+			_("Job Applicant: {0}").format(_anchor(candidate_url(row.job_applicant), name)),
+			_("Interview: {0}").format(_anchor(interview_url, row.interview_type or interview)),
+		)
+	)
+
+
+def _anchor(url: str, label: str) -> str:
+	return f'<a href="{escape_html(url)}">{escape_html(label)}</a>'
+
+
 def due_reminders(now) -> dict[str, list[str]]:
 	"""The emails to remind about each interview: the panel members of a Pending,
 	unsubmitted interview that ended at least REMIND_AFTER before `now`, without

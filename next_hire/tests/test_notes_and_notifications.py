@@ -9,14 +9,17 @@ from next_hire.api.candidate import journey_steps
 from next_hire.tests.utils import make_user
 from next_hire.utils.constants import (
 	COMMENT,
+	INTERVIEW,
+	INTERVIEW_FEEDBACK,
 	JOB_APPLICANT,
 	JOB_OPENING,
 	NOTIFICATION_LOG,
 	NOTIFICATION_MENTION,
+	STAFFING_PLAN,
 	USER,
 )
 from next_hire.utils.integrations import frappe_comment_xt
-from next_hire.utils.notifications import set_page_link
+from next_hire.utils.notifications import candidate_page, set_page_link
 
 WRITER = "nh-notes-writer@example.com"
 TAGGED = "nh-notes-tagged@example.com"
@@ -93,11 +96,16 @@ class TestNotes(IntegrationTestCase):
 		set_page_link(doc)
 		self.assertTrue(doc.link.endswith(f"?tab=activity&activity=notes&note={self.note}"))
 
-		# Frappe's own kinds stay as Frappe made them: its app and its Desk link.
+		# Frappe's own kinds stay in the Desk bell, but open Next Hire, there and in their email.
 		doc.update({"type": "Assignment", "app": "hrms", "link": "/desk/job-applicant/x"})
 		set_page_link(doc)
 		self.assertEqual(doc.app, "hrms")
-		self.assertEqual(doc.link, "/desk/job-applicant/x")
+		self.assertTrue(doc.link.endswith(f"/next-hire/candidates/{self.applicant}"))
+
+		# Next Hire's own alerts keep the page they link to.
+		doc.update({"type": "Alert", "link": "/next-hire/candidates/x?tab=interview"})
+		set_page_link(doc)
+		self.assertEqual(doc.link, "/next-hire/candidates/x?tab=interview")
 
 		doc.update({"document_type": USER, "document_name": WRITER, "link": "/desk/user/x", "app": "frappe"})
 		set_page_link(doc)
@@ -341,6 +349,20 @@ class TestNotifications(IntegrationTestCase):
 	def test_job_link(self):
 		self.assertIsNone(notifications.page_path(JOB_OPENING, None))
 		self.assertEqual(notifications.page_path(JOB_OPENING, "HR/1"), "/next-hire/jobs/HR%2F1")
+
+	def test_interview_feedback_and_plan_links(self):
+		with patch("next_hire.utils.notifications.frappe.db.get_value", return_value="JA-1"):
+			self.assertEqual(
+				candidate_page(INTERVIEW, "INT-1"), "/next-hire/candidates/JA-1?tab=interview&interview=INT-1"
+			)
+			self.assertEqual(
+				candidate_page(INTERVIEW_FEEDBACK, "FB-1"), "/next-hire/candidates/JA-1?tab=evaluation"
+			)
+		# The sheet reads no record for them: it uses the link stored on save.
+		self.assertIsNone(notifications.page_path(INTERVIEW, "INT-1"))
+		self.assertEqual(
+			notifications.page_path(STAFFING_PLAN, "SP 1"), "/next-hire/staffing-plans?open=SP%201"
+		)
 
 	def test_sheet_shows_only_mentions(self):
 		frappe.set_user("Administrator")

@@ -70,7 +70,7 @@ from next_hire.utils.constants import (
 	USER,
 )
 from next_hire.utils.email import send_template
-from next_hire.utils.feedback import reminder_context
+from next_hire.utils.feedback import event_links, reminder_context
 from next_hire.utils.integrations import calendar_push, frappe_appointment, invite_replies
 from next_hire.utils.integrations.invite_replies import interview_event as _interview_event
 from next_hire.utils.pipeline import job_stages, stage_interview
@@ -1190,6 +1190,7 @@ def _sync_event(doc, meeting_type: str | None, location: str | None, invite: boo
 	if invite and calendar and not synced and not event.get("google_calendar_event_id"):
 		event.update({"sync_with_google_calendar": 1, "google_calendar": calendar})
 	_set_meeting(event, meeting_type, location, moved)
+	event.description = "\n".join(filter(None, (event_links(doc.name), event.description)))
 	attending = {row.email: row.attending for row in event.get("event_participants") or []}
 	interviewers = [row.interviewer for row in doc.interview_details]
 	emails = dict(

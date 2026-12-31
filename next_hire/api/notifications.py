@@ -76,8 +76,8 @@ def get_notifications(tab: str = "all", limit: int = 20, offset: int = 0) -> dic
 				"journey": title.get("journey") if row.type == NOTIFICATION_MENTION else None,
 				"text": _plain(row.subject),
 				"quote": _quote(row.email_content) if row.type == NOTIFICATION_MENTION else None,
-				"path": page_path(row.document_type, row.document_name, row.type, _note(row))
-				or _app_path(row.link),
+				"path": _app_path(row.link)
+				or page_path(row.document_type, row.document_name, row.type, _note(row)),
 				"reply": _is_reply(row),
 			}
 		)
