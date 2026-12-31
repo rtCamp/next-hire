@@ -1,0 +1,14 @@
+# Secrets and per-machine state
+.env
+auth/
+
+# Run output
+node_modules/
+test-results/
+playwright-report/
+allure-results/
+allure-report/
+results.json
+
+# Records a run created, kept so a crashed run can be cleaned up next time
+data/created/

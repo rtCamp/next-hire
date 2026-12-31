@@ -1,0 +1,32 @@
+{
+  "name": "next-hire-e2e",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Playwright end-to-end tests for Next Hire",
+  "type": "commonjs",
+  "scripts": {
+    "pree2e:tests": "node -e \"require('fs').rmSync('allure-results',{recursive:true,force:true})\"",
+    "e2e:tests": "playwright test",
+    "e2e:pr": "playwright test --grep @pr",
+    "e2e:list": "playwright test --list",
+    "e2e:coverage": "node scripts/check-coverage.js",
+    "e2e:env": "node scripts/check-env.js",
+    "lint": "eslint --config eslint.config.js .",
+    "allure:report": "allure generate allure-results --clean -o allure-report",
+    "allure:serve": "allure serve allure-results",
+    "format": "prettier --write \"**/*.{js,cjs}\"",
+    "format:check": "prettier --check \"**/*.{js,cjs}\""
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.66.1",
+    "allure-commandline": "^2.36.0",
+    "allure-js-commons": "3.4.5",
+    "allure-playwright": "3.4.5",
+    "dotenv": "^17.2.3",
+    "eslint": "^10.10.0",
+    "eslint-plugin-playwright": "^2.12.2",
+    "globals": "^16.0.0",
+    "prettier": "2.7.1"
+  }
+}

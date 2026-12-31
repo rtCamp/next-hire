@@ -1,0 +1,7594 @@
+[
+ {
+  "id": "H-01",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Home loads without errors",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-02",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Greeting line and stat cards match the data",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-03",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Jobs card shows correct counts",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-04",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Jobs card layout",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-05",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Job row menu: View candidates",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-06",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Job row menu: Open in Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-07",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Schedule tabs keep their place in the URL",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-08",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Feedback opens the Evaluation tab",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-09",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Mini calendar month arrows",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-10",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Applicants to review: View all",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-11",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Applicant row opens the candidate",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-12",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "No Shortlist or X on applicant rows",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-13",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Add ToDo needs some text",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-14",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Add ToDo saves and lists it",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-15",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Adding a ToDo shows no error toast",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-16",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "No due date saves the ToDo with today's date",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-17",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Tick a ToDo to complete it",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-18",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Add ToDo dialog and the keyboard",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-19",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Pending feedback matches Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-20",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "A failed request shows loading, then an error",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-21",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Evaluations tabs keep their place in the URL",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-22",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Empty cards explain themselves",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-23",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Request time off link",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-24",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Whole page by keyboard",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-25",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Layout at MacBook laptop size (1440 x 900)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-28",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Out of office shows interviewers on leave today",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-29",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Open roles number matches Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-30",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "\"openings\" under Open roles matches Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-31",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "New applicants, Interviews this week and Joined match Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-32",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Offers out matches Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-33",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Jobs table counts match Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-34",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Applicants to review lists the newest open applicants",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-35",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "\"ToDos overdue\" matches Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-36",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Match ring and New tags on Applicants to review",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-37",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Pending feedback lists who owes feedback",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-38",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "A success toast shows when a ToDo is added",
+  "auto": "Manual only",
+  "st": "Ignored"
+ },
+ {
+  "id": "H-39",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Pending feedback lists feedback older than 30 days",
+  "auto": "Manual only",
+  "st": "Ignored"
+ },
+ {
+  "id": "H-40",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Nudge and Remind show once the templates are set",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-41",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Nudge and Remind ask first, then send",
+  "auto": "To do",
+  "st": "Blocked"
+ },
+ {
+  "id": "H-42",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Evaluations card matches Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-43",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Schedule tabs and calendar days list the right interviews",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-44",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Time-off balances match Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-45",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "My ToDos list and overdue counts match Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-46",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Tick a ToDo: list and overdue count update",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-47",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "A linked ToDo shows the record it points to",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-48",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "A long ToDo is cut with an ellipsis",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-49",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Special characters in a ToDo show as typed",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-50",
+  "page": "home",
+  "role": "HR User",
+  "title": "Home shows the same cards as HR Manager",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-51",
+  "page": "home",
+  "role": "HR User",
+  "title": "Home numbers match Desk as HR User",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-52",
+  "page": "home",
+  "role": "HR User",
+  "title": "Add new on the Jobs card works for HR User",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-53",
+  "page": "home",
+  "role": "HR User",
+  "title": "Settings is read only for HR User",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-54",
+  "page": "home",
+  "role": "HR User",
+  "title": "HR User sees contact details and salary",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-55",
+  "page": "home",
+  "role": "HR User",
+  "title": "Sidebar shows the pages HR User may use",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-56",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Home numbers match Desk on the full data",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-57",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Pending feedback matches Desk on the full data",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-58",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Evaluations card matches Desk on the full data",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-59",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Offers in flight shows expiry and history",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-60",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Nudge and Remind dialogs and the failure toast",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-61",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Remind is hidden on the user's own row",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-62",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Out of office with the full data",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-63",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Applicants to review \"N new\" follows the New window",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-64",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Jobs card counts for the QA jobs",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-65",
+  "page": "home",
+  "role": "HR User",
+  "title": "Home tiles match Desk (HR User, later run)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-66",
+  "page": "home",
+  "role": "HR User",
+  "title": "Home lower cards match Desk (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-67",
+  "page": "home",
+  "role": "HR User",
+  "title": "Nudge and Remind dialogs and failure toast as HR User",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-68",
+  "page": "home",
+  "role": "HR User",
+  "title": "Add ToDo as HR User; the & rule narrowed",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-69",
+  "page": "home",
+  "role": "HR User",
+  "title": "Schedule tabs and Evaluations tabs as HR User",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-70",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Home tiles and cards match Desk as HR Manager (later run)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-71",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Nudge and Remind dialogs and failure toast (HR Manager, later run)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-72",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Add ToDo (HR Manager, later run)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-73",
+  "page": "home",
+  "role": "HR User",
+  "title": "Home loads without errors (HR User, fresh tab)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-74",
+  "page": "home",
+  "role": "HR User",
+  "title": "Job row menu, Applicants View all and an applicant row (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-75",
+  "page": "home",
+  "role": "HR User",
+  "title": "Feedback link, schedule tabs in the URL and the mini calendar (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-76",
+  "page": "home",
+  "role": "HR User",
+  "title": "Add ToDo: needs text, saves, today's date, no toast, tick completes (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-77",
+  "page": "home",
+  "role": "HR User",
+  "title": "Special characters in a ToDo show as typed (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-78",
+  "page": "home",
+  "role": "HR User",
+  "title": "ToDo dialog: Save, Delete with Keep it, long text and linked ToDos (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-79",
+  "page": "home",
+  "role": "HR User",
+  "title": "A failed request shows loading, then an error (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-80",
+  "page": "home",
+  "role": "HR User",
+  "title": "Add ToDo dialog and the whole page by keyboard (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-81",
+  "page": "home",
+  "role": "HR User",
+  "title": "Layout at MacBook laptop size (1440 x 900) (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-82",
+  "page": "home",
+  "role": "HR User",
+  "title": "Time off card and Request time off link (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-83",
+  "page": "home",
+  "role": "HR User",
+  "title": "Out of office, Offers in flight and Applicants \"N new\" (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-84",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Search palette (Cmd+K): candidates and jobs",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-85",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Sidebar: Notifications, account menu and dark mode",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-86",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Pages that do not exist",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-87",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Sidebar Collapse",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-88",
+  "page": "home",
+  "role": "Interviewer",
+  "title": "Home shows only the Interviewer's own schedule, feedback and time off",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-89",
+  "page": "home",
+  "role": "Interviewer",
+  "title": "Cards left out when the role cannot read the data",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-90",
+  "page": "home",
+  "role": "Interviewer",
+  "title": "Home requests and Search palette as Interviewer",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-91",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Dark mode on Home, Calendar and the Job page",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-92",
+  "page": "home",
+  "role": "Interviewer",
+  "title": "Schedule tabs Today, This week, Past events",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-93",
+  "page": "home",
+  "role": "Interviewer",
+  "title": "Evaluations filters Waiting for panel and Ready to decide",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-94",
+  "page": "home",
+  "role": "Interviewer",
+  "title": "Remind opens a confirm dialog",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-95",
+  "page": "home",
+  "role": "Interviewer",
+  "title": "My ToDos: add and delete",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-96",
+  "page": "home",
+  "role": "Interviewer",
+  "title": "Home links",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-97",
+  "page": "home",
+  "role": "HR User",
+  "title": "Tiles, greeting and counts equal Desk after the new QA data (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-98",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Tiles, greeting and ToDos equal Desk after the QA HRU data (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-99",
+  "page": "home",
+  "role": "Interviewer",
+  "title": "Dark mode: applied on every page I opened (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-100",
+  "page": "home",
+  "role": "HR User",
+  "title": "My ToDos: add with whitespace, edit description, due date and priority, mark done (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-101",
+  "page": "home",
+  "role": "HR User",
+  "title": "Add new job on the Jobs card: same form, Escape drops the title (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-102",
+  "page": "home",
+  "role": "Interviewer",
+  "title": "Schedule row click opens the interview on the Calendar (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-103",
+  "page": "home",
+  "role": "Interviewer",
+  "title": "Schedule avatars: no hover text (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-104",
+  "page": "home",
+  "role": "Interviewer",
+  "title": "Keyboard: Tab order and focus rings on Home (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-105",
+  "page": "home",
+  "role": "HR User",
+  "title": "My ToDos: a ToDo linked to a Job Applicant shows and opens its form (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-106",
+  "page": "home",
+  "role": "HR User",
+  "title": "Out of office: an interviewer on approved leave today (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-107",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Regression 10 Nov: tiles, greeting, applicants, offers, pending feedback and evaluations equal Desk (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-108",
+  "page": "home",
+  "role": "Interviewer",
+  "title": "Regression 10 Nov: Home shows only the Interviewer's own interviews, feedback and evaluations (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-109",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Home tiles equal Desk (HR Manager, 16 Nov)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-110",
+  "page": "home",
+  "role": "HR User",
+  "title": "Home tiles equal Desk (HR User, 16 Nov)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-111",
+  "page": "home",
+  "role": "Interviewer",
+  "title": "Home shows only the Interviewer's own data (16 Nov)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-112",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Change the owner of a ToDo (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-113",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "Home loads clean and its numbers match Desk (private window, 16 Nov)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-114",
+  "page": "home",
+  "role": "HR User",
+  "title": "HR User: Home loads clean, numbers match Desk, Add new job shows",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-115",
+  "page": "home",
+  "role": "Interviewer",
+  "title": "Interviewer: Home shows only the Interviewer's own interviews and cards",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "H-116",
+  "page": "home",
+  "role": "HR Manager",
+  "title": "HR Manager cannot create an Employee or read the Email Queue",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-01",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Dashboard loads without errors",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-02",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Open Jobs tile matches Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-03",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Received Applications and its change match Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-04",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Last 12 months numbers match Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-05",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Date range menu and URL",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-06",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Total applications chart matches Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-07",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Recruitment funnel matches the data",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-08",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Applicants by source follow the source rules",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-09",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Hiring plan vs actual follows the Staffing Plan",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-10",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Hire cards show a clear empty state",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-11",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Hire cards with real hires",
+  "auto": "To do",
+  "st": "Blocked"
+ },
+ {
+  "id": "D-12",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Offer acceptance with accepted and rejected offers",
+  "auto": "To do",
+  "st": "Blocked"
+ },
+ {
+  "id": "D-13",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Job pipeline counts match Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-14",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Job pipeline search",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-15",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Job pipeline department filter",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-16",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Job pipeline Columns picker",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-17",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Job pipeline lists newest jobs first",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-18",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Every Job pipeline column can be reached by keyboard",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-19",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "A failed request shows loading, then an error",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-20",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Whole Dashboard by keyboard",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-21",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Info icons explain the cards",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-22",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Layout at MacBook laptop size (1440 x 900)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-23",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Last 90 days numbers match Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-24",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "Dashboard opens for HR User with every card",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-25",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "Tiles and changes match Desk (last 30 days)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-26",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "Last 90 days and Last 12 months match Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-27",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "Recruitment funnel equals the Stage Log in all three ranges",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-28",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "Applicants by source and the 12 month chart match Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-29",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "Hiring plan vs actual and Average Time to Hire rows",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-30",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "Job pipeline: counts, search, department filter, row, See all and More options",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-31",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "Hire cards count the hires HR User can read",
+  "auto": "To do",
+  "st": "Blocked"
+ },
+ {
+  "id": "D-32",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "What HR User may read and change in Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-33",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "Every Job pipeline column can be reached (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-34",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "Dashboard numbers after the day's changes (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-35",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "Job pipeline Columns picker",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-36",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Dashboard numbers and ranges as HR Manager (later run)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-37",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Job Pipeline search and department filter as HR Manager",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-38",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "Date range menu, URL and a wrong range (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-39",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "Dashboard loads without errors and the loading state (HR User, fresh tab)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-40",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "Info icons explain the cards (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-41",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "A failed request shows loading, then an error (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-42",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "Whole Dashboard by keyboard and layout at 1440 x 900 (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-43",
+  "page": "dashboard",
+  "role": "Interviewer",
+  "title": "Dashboard numbers for the Interviewer equal the manager view",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-44",
+  "page": "dashboard",
+  "role": "Interviewer",
+  "title": "Date range Last 12 months equals Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-45",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "Forced failure on each Dashboard card (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-46",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "Chart hover tooltip on Total applications",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-47",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "Hover tooltip on the funnel info icon",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-48",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "Cards equal Desk after the new QA data: applications, sources, funnel (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-49",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Cards equal Desk (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-50",
+  "page": "dashboard",
+  "role": "Interviewer",
+  "title": "Chart bars have no hover text; See all pipeline opens Job pipeline (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-51",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Regression 10 Nov: tiles, applications, funnel, sources, hiring plan and Job Pipeline rows equal Desk (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-52",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Job Pipeline fits and Hired is visible (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-53",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "Job Pipeline fits and Hired is visible (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-54",
+  "page": "dashboard",
+  "role": "Interviewer",
+  "title": "Job Pipeline fits and Hired is visible (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-55",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Failed Dashboard load ends in a clear error (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-56",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "Failed Dashboard load ends in a clear error (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-57",
+  "page": "dashboard",
+  "role": "Interviewer",
+  "title": "Failed Dashboard load ends in a clear error (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-58",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Dashboard tiles and sources equal Desk (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-59",
+  "page": "dashboard",
+  "role": "Interviewer",
+  "title": "Dashboard tiles equal Desk (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-60",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Job Pipeline card: failed request ends in an error",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-61",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Open jobs of the earlier period equal Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-62",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Hiring plan vs actual equals Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-63",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "Dark mode looks fine (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-64",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Dashboard numbers match Desk (private window, 16 Nov)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-65",
+  "page": "dashboard",
+  "role": "HR User",
+  "title": "HR User: Dashboard loads clean",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-66",
+  "page": "dashboard",
+  "role": "HR Manager",
+  "title": "Dark mode: contrast and light blocks on the Dashboard (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "D-67",
+  "page": "dashboard",
+  "role": "Interviewer",
+  "title": "Interviewer: Dashboard loads clean",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-01",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Jobs loads without errors",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-02",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Subtitle numbers match Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-03",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Row numbers match Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-04",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Applicant status bar and hover card match Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-05",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Days open and its colours",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-06",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Last activity follows the rule",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-07",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Default sort is Last Updated On, newest first",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-08",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Status menu: All jobs, Open, Closed",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-09",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Every sort field and both directions",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-10",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Search",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-11",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Department and designation pickers",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-12",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Filter menu: add, change and clear a filter",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-13",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Load More and page size",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-14",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Row opens the Job page; row menu",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-15",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Job type badge",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-16",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "A failed request shows an error toast",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-17",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Whole page by keyboard",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-18",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Table fits at MacBook laptop size (1440 x 900)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-19",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Hiring team and Priority columns",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-20",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Create job",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-21",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Bulk Close and Open",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-22",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Refresh button",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-23",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Not Equals and Not In keep jobs with an empty field",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-24",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "The subtitle is fully readable at 1440 x 900",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-25",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Odd values in the link",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-26",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Dark mode",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-27",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Jobs list for HR User: Create job, checkboxes and the same numbers",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-28",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Create job: form, required fields, template and a saved job",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-29",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Create job without any stage is refused with a message",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-30",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "A new job takes the Staffing Plan of its designation",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-31",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Selection bar and bulk Close and Open",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-32",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Create job: Copy a job start",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-33",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Create job form: job types, Closes On, hiring managers and the question editor",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-34",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Create job closes without a warning when Escape or the dark area is used",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-35",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Filter menu by hand: date, check and child table fields match Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-36",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Retest: Not Equals still hides jobs with an empty field",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-37",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Jobs list numbers after the day's changes (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-38",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Jobs list as HR Manager (later run): numbers and missing write controls",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-39",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Jobs loads without errors (HR User, fresh tab)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-40",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Subtitle numbers and all 125 rows match Desk (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-41",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Applicant status bar and hover card (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-42",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Last activity follows the rule (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-43",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Default sort and every sort field, both directions (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-44",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Status menu and search (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-45",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Department and designation pickers and the Filter menu (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-46",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Load More, page size and Refresh (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-47",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Row opens the Job page, row menu, badges and hiring team (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-48",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Odd values in the link and a failed request (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-49",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Whole page by keyboard (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-50",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Table fits at MacBook laptop size (1440 x 900) (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-51",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "The subtitle is fully readable at 1440 x 900 (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-52",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Dark mode (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-53",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Bulk Close and Open on selected jobs",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-54",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Create a job with a special-character title",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-55",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Create a job with a 300 character title or a blank title",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-56",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Search and page size across reload and history",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-57",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Bulk Close and Open, Create job and the job write calls",
+  "auto": "Manual only",
+  "st": "Ignored"
+ },
+ {
+  "id": "J-58",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Special-character title, search and history",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-59",
+  "page": "jobs",
+  "role": "Interviewer",
+  "title": "Jobs list without write",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-60",
+  "page": "jobs",
+  "role": "Interviewer",
+  "title": "Search, status, sort and page size for the Interviewer",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-61",
+  "page": "jobs",
+  "role": "Interviewer",
+  "title": "Forced failed request on Jobs",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-62",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Hover tooltip on a Hiring team avatar",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-63",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Filter menu on Jobs: every field and operator against Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-64",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Jobs sort: every sort and direction equals Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-65",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Create job: required fields and the skills filled from the designation",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-66",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Create job: Closes On in the past",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-67",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Create job: no stage",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-68",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Create job from the screen: every field saved and every number moves",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-69",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Copy a job from the Create job dialog",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-70",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Edit job: Details and Description tabs",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-71",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Jobs row menu",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-72",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Filter menu by hand: two filters, URL, count and Clear",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-73",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "List counts and the HR User jobs equal Desk (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-74",
+  "page": "jobs",
+  "role": "Interviewer",
+  "title": "Keyboard: Tab order and focus rings on Jobs (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-75",
+  "page": "jobs",
+  "role": "Interviewer",
+  "title": "Failed request shows an error toast (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-76",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Filter menu by hand: Created On with the Timespan operator (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-77",
+  "page": "jobs",
+  "role": "Interviewer",
+  "title": "Filter menu and sort by hand: Status = Closed, sort by Job Title (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-78",
+  "page": "jobs",
+  "role": "Interviewer",
+  "title": "Hover cards on the Jobs list (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-79",
+  "page": "jobs",
+  "role": "Interviewer",
+  "title": "Page size 2500 on Jobs (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-80",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Create job: designation fills the skills; Staffing Plan hint and Salary range fields (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-81",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Filter menu does not offer Comments (BJ-08)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-82",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Create job with no stage names the Stages tab (BJ-09)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-83",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Filter menu does not offer Comments (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-84",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Create job with no stage names the Stages tab (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-85",
+  "page": "jobs",
+  "role": "Interviewer",
+  "title": "Jobs header and table fit (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-86",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Jobs header equals Desk (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-87",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Default sort order matches the Last activity column",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-88",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Filter Before with a typed date equals Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-89",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Days open colours follow the rule",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-90",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Filter After a typed date equals Desk (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-91",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Filter Between two typed dates equals Desk (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-92",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Open in Desk opens a real new tab (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-93",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Last updated sort follows the Last activity column in both directions (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-94",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Jobs header counts match Desk (private window, 16 Nov)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-95",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "HR User: Create job, row checkboxes and the selection bar show",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-96",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Create job: the Staffing Plan list shows only submitted plans that have the designation (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-97",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Create job: Benefits and the Assignment tab are saved and shown on the Posting tab (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-98",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Dark mode: contrast and light blocks on the Jobs list (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-99",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Create job: Escape with a typed title asks to discard (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-100",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Create job: Closes On in the past is refused (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-101",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Create job: a spaces-only title and a 386 character title (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-102",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Create job with a special-character title (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-103",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Create job: required fields and the skills filled from the designation (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-104",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Copy a job from the Create job dialog (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-105",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Create job form: job types, Closes On, staffing hint and the question editor (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-106",
+  "page": "jobs",
+  "role": "Interviewer",
+  "title": "Interviewer: no Create job and no row checkboxes on Jobs",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-107",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Jobs loads clean in a fresh tab (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-108",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Sort by Days Open, Posted On, Vacancies, Priority and Job Title equals the rule, both directions (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-109",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Priority, job type and Hiring team columns equal Desk on all 134 jobs (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-110",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Department and designation pickers filter like Desk (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-111",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Odd values in the link do not break the page (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-112",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Row opens the Job page; row menu: View candidates (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-113",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Whole Jobs page by keyboard (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-114",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Load More, page size and Refresh (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-115",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Bulk Close of three QA jobs with candidates in several statuses",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-116",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Jobs loads clean and the header equals Desk (HR User) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-117",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Every sort and direction equals the rule (HR User) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-118",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Priority, job type and Hiring team columns equal Desk on all 134 jobs (HR User) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-119",
+  "page": "jobs",
+  "role": "HR User",
+  "title": "Bulk Close and Open: more than 100 jobs in one call is refused and nothing is changed (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-120",
+  "page": "jobs",
+  "role": "HR Manager",
+  "title": "Bulk Close and Open: more than 100 jobs in one call is refused and nothing is changed (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "J-121",
+  "page": "jobs",
+  "role": "Interviewer",
+  "title": "Bulk Close and Open: more than 100 jobs in one call is refused and nothing is changed (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-01",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Job page loads without errors",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-02",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Header shows the job facts",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-03",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "The four summary tiles match Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-04",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Header buttons and the ... menu",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-05",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Tabs keep their place in the URL",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-06",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Board columns and counts match Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-07",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "List view, status menu, search and sort",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-08",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Hiring plan: Openings and dates, Role and budget",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-09",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Stages and time limits match Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-10",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Hiring team card matches Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-11",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Required skills",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-12",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Posting tab",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-13",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Closed job",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-14",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Job with no candidates",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-15",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Add candidate: menu, a valid add, an invalid email and a duplicate",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-16",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "A job that does not exist",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-17",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "A failed request shows an error toast",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-18",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Whole page by keyboard",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-19",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Candidates list fits at MacBook laptop size (1440 x 900)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-20",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Hiring team names can be told apart",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-21",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Dark mode",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-22",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Job page board has one column per job stage",
+  "auto": "Manual only",
+  "st": "Ignored"
+ },
+ {
+  "id": "JP-23",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Edit job, Edit stages, Edit skills and the stage dialog",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-24",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Move a candidate with the Move menu and by dragging",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-26",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Summary tiles and tab count follow a move",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-27",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Upload resumes",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-28",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Import from spreadsheet",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-29",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Add from talent pool",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-30",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Board paging and a job with many candidates",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-31",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Board with a status, a search and the view switch",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-32",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "A card opens the candidate",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-33",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Closed job's Hiring plan and the Staffing plan link",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-34",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Job with no stages, skills or description",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-35",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Edit buttons, Ask the team for referrals",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-25",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Overdue badge on a stage",
+  "auto": "To do",
+  "st": "Blocked"
+ },
+ {
+  "id": "JP-36",
+  "page": "job",
+  "role": "HR User",
+  "title": "Edit button and the job form for HR User",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-37",
+  "page": "job",
+  "role": "HR User",
+  "title": "A duplicate title is refused",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-38",
+  "page": "job",
+  "role": "HR User",
+  "title": "A title change keeps the job reachable",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-39",
+  "page": "job",
+  "role": "HR User",
+  "title": "Stage dialog: change a time limit",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-40",
+  "page": "job",
+  "role": "HR User",
+  "title": "Edit stages: reorder, save, and removing a stage with a candidate",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-41",
+  "page": "job",
+  "role": "HR User",
+  "title": "Edit skills: remove a skill",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-42",
+  "page": "job",
+  "role": "HR User",
+  "title": "Ask the team for referrals as HR User",
+  "auto": "To do",
+  "st": "Blocked"
+ },
+ {
+  "id": "JP-43",
+  "page": "job",
+  "role": "HR User",
+  "title": "Summary text with an ampersand shows as typed",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-44",
+  "page": "job",
+  "role": "HR User",
+  "title": "View in Candidates and the Candidates page match the job",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-45",
+  "page": "job",
+  "role": "HR User",
+  "title": "Add candidate to a chosen stage updates the job at once",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-46",
+  "page": "job",
+  "role": "HR User",
+  "title": "Edit job: Assignment tab, link check and days",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-47",
+  "page": "job",
+  "role": "HR User",
+  "title": "Edit job Details: job type, Closes On, hiring manager, staffing plan",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-48",
+  "page": "job",
+  "role": "HR User",
+  "title": "Edit job Description and Benefits show on the Posting tab",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-49",
+  "page": "job",
+  "role": "HR User",
+  "title": "Edit job Application form: a Select question can be saved with no options",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-50",
+  "page": "job",
+  "role": "HR User",
+  "title": "Edit stages: Duplicate, Move, Edit details, Remove with Undo and Add stage",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-51",
+  "page": "job",
+  "role": "HR User",
+  "title": "Add candidate: source, referrer, owner, designation, duplicate and Save and add another",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-52",
+  "page": "job",
+  "role": "HR User",
+  "title": "Reject: reason is required, Reject only works, Reject and email fails cleanly",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-53",
+  "page": "job",
+  "role": "HR User",
+  "title": "Tiles and Candidates tab count after a Reject",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-54",
+  "page": "job",
+  "role": "HR User",
+  "title": "Upload resumes: PDF read, no email, duplicate and 10 MB limit",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-55",
+  "page": "job",
+  "role": "HR User",
+  "title": "Edit job closes without a warning when Escape is used",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-56",
+  "page": "job",
+  "role": "HR User",
+  "title": "Job page tiles after the day's changes (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-57",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Job page as HR Manager (later run): tiles and no edit rights",
+  "auto": "To do",
+  "st": "Ignored"
+ },
+ {
+  "id": "JP-58",
+  "page": "job",
+  "role": "HR User",
+  "title": "Job page loads without errors (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-59",
+  "page": "job",
+  "role": "HR User",
+  "title": "Header facts and the four tiles match Desk (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-60",
+  "page": "job",
+  "role": "HR User",
+  "title": "Header buttons and the ... menu (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-61",
+  "page": "job",
+  "role": "HR User",
+  "title": "Tabs keep their place in the URL; ?edit=stages (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-62",
+  "page": "job",
+  "role": "HR User",
+  "title": "Board, list, status menu, search, sort and the view switch (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-63",
+  "page": "job",
+  "role": "HR User",
+  "title": "Hiring plan tab: dates, role and budget, hiring team, stages, skills (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-64",
+  "page": "job",
+  "role": "HR User",
+  "title": "Posting tab (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-65",
+  "page": "job",
+  "role": "HR User",
+  "title": "Closed job, job with no candidates, job with no stages, skills or description (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-66",
+  "page": "job",
+  "role": "HR User",
+  "title": "Closed job's Hiring plan and the Staffing plan link (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-67",
+  "page": "job",
+  "role": "HR User",
+  "title": "A job that does not exist (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-68",
+  "page": "job",
+  "role": "HR User",
+  "title": "A failed request shows an error toast (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-69",
+  "page": "job",
+  "role": "HR User",
+  "title": "Whole page by keyboard (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-70",
+  "page": "job",
+  "role": "HR User",
+  "title": "Candidates list fits at MacBook laptop size (1440 x 900) (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-71",
+  "page": "job",
+  "role": "HR User",
+  "title": "Hiring team names can be told apart (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-72",
+  "page": "job",
+  "role": "HR User",
+  "title": "Dark mode (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-73",
+  "page": "job",
+  "role": "HR User",
+  "title": "Job page board has one column per job stage (HR User)",
+  "auto": "Manual only",
+  "st": "Ignored"
+ },
+ {
+  "id": "JP-74",
+  "page": "job",
+  "role": "HR User",
+  "title": "Move a candidate with the Move menu and by dragging (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-75",
+  "page": "job",
+  "role": "HR User",
+  "title": "Summary tiles and the tab count follow a move (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-76",
+  "page": "job",
+  "role": "HR User",
+  "title": "Import from spreadsheet (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-77",
+  "page": "job",
+  "role": "HR User",
+  "title": "Add from talent pool (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-78",
+  "page": "job",
+  "role": "HR User",
+  "title": "Board paging with 1216 candidates (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-79",
+  "page": "job",
+  "role": "HR User",
+  "title": "A card opens the candidate with its list (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-80",
+  "page": "job",
+  "role": "HR User",
+  "title": "Overdue badge on a stage (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-81",
+  "page": "job",
+  "role": "HR User",
+  "title": "Edit skills: Add a skill, Use designation's skills, Save",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-82",
+  "page": "job",
+  "role": "HR User",
+  "title": "Edit stages: tabs and interview types",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-83",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Edit, Edit skills and Edit stages are hidden",
+  "auto": "To do",
+  "st": "Ignored"
+ },
+ {
+  "id": "JP-84",
+  "page": "job",
+  "role": "Interviewer",
+  "title": "Job page is read only for the Interviewer",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-85",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Keyboard: Tab order and focus ring on the Job page",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-86",
+  "page": "job",
+  "role": "Interviewer",
+  "title": "Job page tiles, List view and status filters for the Interviewer",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-87",
+  "page": "job",
+  "role": "HR User",
+  "title": "Add a candidate: the email must look valid",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-88",
+  "page": "job",
+  "role": "HR User",
+  "title": "Add a candidate from the form: Desk and the job tiles",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-89",
+  "page": "job",
+  "role": "HR User",
+  "title": "Add a candidate: the same email twice on one job",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-90",
+  "page": "job",
+  "role": "HR User",
+  "title": "Add a candidate: the same email on another job",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-91",
+  "page": "job",
+  "role": "HR User",
+  "title": "Add a candidate: a phone with letters",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-92",
+  "page": "job",
+  "role": "HR User",
+  "title": "Save and add another keeps the Source; the record is complete in Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-93",
+  "page": "job",
+  "role": "HR User",
+  "title": "Edit stages: add a stage with a time limit",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-94",
+  "page": "job",
+  "role": "HR User",
+  "title": "Posting tab and the Careers page link",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-95",
+  "page": "job",
+  "role": "Interviewer",
+  "title": "Move a card on the Job page board to Declined and back (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-96",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Edit shows for HR Manager now that the role has write on Job Opening",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-97",
+  "page": "job",
+  "role": "HR User",
+  "title": "The four tiles equal Desk on all 131 jobs (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-98",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "The four tiles equal Desk on all 131 jobs (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-99",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Add candidate checkbox has no doubled word (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-100",
+  "page": "job",
+  "role": "HR User",
+  "title": "Add candidate checkbox has no doubled word (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-101",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Title edit: the page keeps working after the save (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-102",
+  "page": "job",
+  "role": "HR User",
+  "title": "Title edit: the page keeps working after the save (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-103",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Old job address after a rename opens the renamed job (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-104",
+  "page": "job",
+  "role": "HR User",
+  "title": "Old job address after a rename opens the renamed job (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-105",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Job page board has one column per status (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-106",
+  "page": "job",
+  "role": "HR User",
+  "title": "Job page board has one column per status (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-107",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Previous and Next candidate from the Job page board",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-108",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Edit on the Description card and the ?edit= links",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-109",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Hiring plan, Posting and the Edit dialog in dark mode",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-110",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Add candidate with Source Campaign",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-111",
+  "page": "job",
+  "role": "Interviewer",
+  "title": "Posting tab is read only for the Interviewer; ?edit= opens nothing",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-112",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Careers page button opens the careers site in a new tab (Chrome)",
+  "auto": "To do",
+  "st": "Blocked"
+ },
+ {
+  "id": "JP-113",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Reorder a stage with the keyboard (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-114",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Focus stays in the dialog after a keyboard move (Chrome)",
+  "auto": "To do",
+  "st": "Fail"
+ },
+ {
+  "id": "JP-115",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Stage details: add a team email and save (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-116",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Required skills: remove and add one (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-117",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Board Move menu: Declined and back (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-118",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Talent pool counts equal Desk and Add 1 works (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-119",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Upload a DOCX and a PDF resume (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-120",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Match score above 0% follows the skills and the AI assessment (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-121",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Import from spreadsheet: columns, review and row errors (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-122",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Import from spreadsheet: more than 500 rows is refused (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-123",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "The old job address opens the renamed job (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-124",
+  "page": "job",
+  "role": "HR User",
+  "title": "HR User: the Job page stage counts fail (same fault as BC-13)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-125",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Edit skills: \"Use QA Manager's skills\" puts the designation skills back (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-126",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Edit job: Assignment tab, link check and days (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-127",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Edit job: a duplicate title is refused and Escape asks to discard (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-128",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Edit job Details: job type, Closes On, hiring manager and staffing plan (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-129",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Edit job: special characters in the summary and description are kept safe (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-130",
+  "page": "job",
+  "role": "Interviewer",
+  "title": "Interviewer: the Job page stage counts fail (same fault as BC-13)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-131",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Edit stages: Move up, Duplicate, Remove with Undo and Cancel (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-132",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Hiring plan tab: dates, role and budget equal Desk (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-133",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Hiring team card, stages table and required skills equal Desk (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-134",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Closed job: badge, Add candidate off, tiles and days open (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-135",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "?edit=stages opens the Edit dialog on the Stages tab (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-136",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Job page board loads again: columns and counts equal Desk (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-137",
+  "page": "job",
+  "role": "HR User",
+  "title": "HR User cannot create an Employee, and the referral picker lists unreadable employees",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-138",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Description HTML is cleaned when saved",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-139",
+  "page": "job",
+  "role": "HR User",
+  "title": "Job page board: Move > Rejected opens the Reject dialog (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-140",
+  "page": "job",
+  "role": "HR User",
+  "title": "Import from spreadsheet: a file of exactly 500 rows is accepted and imported (HR User) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-141",
+  "page": "job",
+  "role": "HR User",
+  "title": "Import from spreadsheet: the template file, and importing it as it is (HR User) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-142",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Import from spreadsheet: 500 rows that are all duplicates (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-143",
+  "page": "job",
+  "role": "HR Manager",
+  "title": "Import from spreadsheet: the template file (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "JP-144",
+  "page": "job",
+  "role": "Interviewer",
+  "title": "Interviewer: no Add candidate button, so the import dialog and the template cannot be opened (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-01",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "List header counts match Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-02",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "First rows match Desk (name, job, stage, status, source, applied)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-03",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Sort menu and direction",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-04",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Search by email and by name",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-05",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Search treats % and _ as wildcards",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-06",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Job picker and job counts",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-07",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Filter menu: Status equals Rejected",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-08",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Overdue button matches the stage limits",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-09",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Board: columns and counts match Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-10",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Board: Move menu on a card",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-11",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Board: drag a card to another column",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-12",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "List: bulk Edit stage or status",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-13",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "List: bulk Reject dialog and a failed Reject and email",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-14",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Candidate page opens with the right data",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-15",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Header ... menu: Copy profile link, Download resume, Open in Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-16",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Move to stage with stage emails",
+  "auto": "To do",
+  "st": "Blocked"
+ },
+ {
+  "id": "C-17",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Move to stage both ways and the Activity log",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-18",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Change status and its history",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-19",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Activity tab categories",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-20",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Edit a field in place: phone saves, invalid email is refused",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-21",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Expected salary accepts a maximum below the minimum",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-22",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Owner picker assigns a user and makes a ToDo",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-23",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Notes: empty and spaces are refused, special characters stay as typed",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-24",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Documents tab matches Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-25",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Interview tab: schedule, rounds, feedback and status menu",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-26",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Send reminder sends at once, with no question first",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-27",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Evaluation tab numbers",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-28",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Evaluate modal for someone not on the panel, and Edit form",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-29",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Assignment tab: links and the unsafe link check",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-30",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Email tab and Send email dialog",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-31",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Previous and Next from a list",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-32",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Reject dialog on the Candidate page",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-33",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Skills and match dialog and Read resume again",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-34",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Resume card menu and the link check",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-35",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Candidate that does not exist",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-36",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Time in stage against the limit",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-37",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Keyboard order on the Candidate page",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-38",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "List header and rows match Desk as HR User",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-39",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "List endpoints work for HR User: job counts, stages, job menu, Overdue",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-40",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Bulk bar and Schedule interviews dialog",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-41",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Candidate page: every data call works for HR User",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-42",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Expected salary and Salary currency are hidden for HR User",
+  "auto": "Manual only",
+  "st": "Ignored"
+ },
+ {
+  "id": "C-43",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "In-place edits as HR User: phone saves, invalid email refused",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-44",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Change status as HR User",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-45",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Interview status badge is read only for HR User",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-46",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Send reminder also sends at once for HR User",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-47",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Move and send emails queues nothing and says nothing",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-48",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Evaluate preview and Edit form for HR User",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-49",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "All 8 sort keys, both directions",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-50",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Filter menu: date timespan, search row, Clear all filters",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-51",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Load More, page size 100 and the exact count",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-52",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Bulk Reject only",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-53",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Bulk Schedule interviews",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-54",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Bulk limits: more than 200 and nothing picked",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-55",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Board with all open jobs: counts and Show more",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-56",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Board: Move to Rejected opens the Reject dialog; a failed move goes back",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-57",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Overdue badge on a card equals the server",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-58",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Upload a resume file: it is attached, read and scored",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-59",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Replace a resume file",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-60",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Remove the resume file asks first and keeps the file",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-61",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Add and remove a resume link",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-62",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "All 8 sort keys, both directions (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-63",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Header, rows, board columns and Show more (HR Manager, later run)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-64",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Bulk Reject only (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-65",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Bulk Schedule interviews (HR Manager), with and without an interview stage",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-66",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Resume: upload, replace, remove file, add and remove link (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-67",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "HR Manager can see and edit more than HR User on the Candidate page",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-68",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Notes as HR Manager: empty, spaces and special characters",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-69",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Assignment tab as HR Manager: unsafe links, links and the Deadline picker",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-70",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Activity categories add up (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-71",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Keyboard on the Candidate page (HR Manager): Tab order, focus ring and tab strip",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-72",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Owner picker assigns a user and makes a ToDo; Not set cancels it (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-73",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Move to stage both ways without emails, and the Activity log (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-74",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Documents tab matches Desk (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-75",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Interview tab shows the scheduled interview (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-76",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Reject dialog on the Candidate page (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-77",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Time in stage against the limit (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-78",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Candidates list by keyboard and in dark mode (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-79",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Add candidate from the Candidates page picks the job",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-80",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Filter menu by hand on Candidates: fields and Current Company",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-81",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Country Equals gives the right count (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-82",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Country Not Equals shows a wrong total",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-83",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Candidate page: Current company saves and keeps an ampersand",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-84",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Interview tab filters (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-85",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Bulk Schedule interviews: date and time rules",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-86",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Bulk Schedule interviews: run it",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-87",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Bulk Edit: stage",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-88",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Candidates Not Equals total (BC-06)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-89",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Bulk actions menu, Schedule interviews rules and run",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-90",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Bulk Edit: stage",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-91",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Candidate page: email, phone and salary are hidden",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-92",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Move to stage as Interviewer",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-93",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Submit feedback from the Evaluation tab (Add evaluation)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-94",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Reject as Interviewer",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-95",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Candidates list and bulk bar for the Interviewer",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-96",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Evaluation tab for a candidate the Interviewer is not on the panel for",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-97",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "End to end 1: apply (Add candidate) and the numbers that follow",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-98",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "End to end 2: Move to stage with Move and send emails",
+  "auto": "To do",
+  "st": "Blocked"
+ },
+ {
+  "id": "C-99",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "End to end 3: moving to an interview stage makes the Interview",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-100",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "End to end 4: schedule the interview from the Interview tab",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-101",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "End to end 5: feedback from the panel and the decision",
+  "auto": "To do",
+  "st": "Blocked"
+ },
+ {
+  "id": "C-102",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "End to end 6: offer and the numbers that follow",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-103",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "End to end 7: reject with a reason (Reject only)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-104",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "End to end 8: hire (Joined)",
+  "auto": "To do",
+  "st": "Blocked"
+ },
+ {
+  "id": "C-105",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Dark mode on the Candidate page",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-106",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Candidates search and Overdue",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-107",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Bulk Reject as Interviewer",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-108",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Activity tab as Interviewer",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-109",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Assignment tab: add a link",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-110",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Edit a profile field (Current title)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-111",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Documents and Interview tabs",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-112",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Notes: Add note",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-113",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Reject with a reason (Reject only) as HR User",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-114",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Activity tab as HR User shows the whole trail",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-115",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Previous and Next across several candidate cards",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-116",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Filter menu on Candidates: fields and operators against Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-117",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Candidates sort: all 8 sorts and both directions equal Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-118",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Candidate page: edit Current company, Phone, Source and Owner (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-119",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Candidate page: a phone with letters is refused",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-120",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Candidate page: Change status and the Activity rows",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-121",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Candidate page: a note with & and a tag",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-122",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Candidate page: two field edits in quick succession",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-123",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Candidate page: the HR User edits are there; salary rows show for HR Manager",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-124",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Edit an evaluation: unrated ticked question is caught, the update cancels and amends (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-125",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Evaluate: server refusals when posted directly (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-126",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Candidate page of a new candidate: hidden contact and salary, actions offered (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-127",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Concurrency: another user changes a different field while the page is open (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-128",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Concurrency: another user changes the same field while the page is open (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-129",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Stage changes only through the app: direct write and a stage outside the job are refused (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-130",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Filter and Board view: counts equal Desk, rejected hidden by default (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-131",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Keyboard: Tab order and focus rings on Candidates (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-132",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Candidate page: Source list shows a raw permission error (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-133",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Candidate page: change Country and read the Designation list (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-134",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Candidates list at page size 2500 (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-135",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Regression 10 Nov: header, first 50 rows, 16 sorts, search wildcards and Not Equals equal Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-136",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Regression 10 Nov: board columns equal Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-137",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Regression 10 Nov: a candidate page and a candidate that does not exist",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-138",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Regression 10 Nov: header, first 50 rows, 16 sorts and Not Equals equal Desk (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-139",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Regression 10 Nov: header, first 50 rows, 16 sorts and Not Equals equal Desk (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-140",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Candidates header equals Desk (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-141",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Candidates header equals Desk (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-142",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Expected salary and Salary currency are hidden for HR User",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-143",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Current company edit is saved (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-144",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Salary currency edit is saved (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-145",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Assignment link with javascript: is refused (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-146",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Assignment link is saved (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-147",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Move to stage asks before sending the stage emails",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-148",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Move without emails changes the stage and shows progress",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-149",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Change status to Declined",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-150",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Filter Created On with a typed date equals Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-151",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Dark mode looks fine on the list (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-152",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Row checkboxes have a name for a screen reader (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-153",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Campaign section shows the campaign (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-154",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Country edit is saved (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-155",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Source Employee Referral shows Referred by (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-156",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Applied before links to the earlier application (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-157",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Assignment deadline is saved and can be cleared (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-158",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Resume link: an unsafe link cannot be saved (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-159",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Resume link: a Google Drive link is saved (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-160",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "A PDF resume shows its real text in the viewer (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-161",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Candidates list and a Candidate page open (private window, 16 Nov)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-162",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "HR User: Candidates list and Candidate page open",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-163",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Interviewer: Candidates list and Candidate page open",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-164",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Interviewer: Desk rights on the main doctypes",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-165",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Interviewer: the Candidate page hides contact details and salary",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-166",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Interviewer: the Candidate page offers Change status, Move to stage and Reject",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-167",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Interviewer: Candidates header counts equal Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-168",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Candidates list numbers equal Desk after the repair (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-169",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Candidates list: row checkboxes and links have names (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-170",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "HR User: Desk rights on the main doctypes",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-171",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "HR Manager: Desk rights on the main doctypes",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-172",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Candidates header numbers equal Desk after the repair (HR User) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-173",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Resume file that does not exist (404): the card says so (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-174",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Resume file that was deleted from a private folder: the card shows a Forbidden page (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-175",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Upload an ODT resume: the skills and the match are read (Chrome)",
+  "auto": "To do",
+  "st": "Fail"
+ },
+ {
+  "id": "C-176",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Remove resume file asks first and keeps the file in Documents (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-177",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Candidate page of a job with no stages",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-178",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Bulk Schedule interviews with a date in the past (Chrome)",
+  "auto": "Manual only",
+  "st": "Pass"
+ },
+ {
+  "id": "C-179",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Bulk Edit stage moves candidates back to Open (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-180",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Candidates list: row checkboxes and links have names (Interviewer) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-181",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Evaluation tab: a skill the panel disagrees on reads Disagree, with the scores (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-182",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Overall score on the Evaluation tab equals the submit dialog after an edit (BC-10 regression) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-183",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Candidate page, Evaluation tab by keyboard (Interviewer) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-184",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Candidate page: Change status > Rejected opens the Reject dialog (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-185",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Resume file that does not exist (404): the card says so (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-186",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Resume file deleted from a private folder: the card shows the server's Forbidden page (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-187",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Upload an ODT resume: the skills and the match are read (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Fail"
+ },
+ {
+  "id": "C-188",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Remove resume file asks first and keeps the file in Documents (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-189",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Bulk Schedule interviews with a date in the past, on a type with no panel (HR Manager) (Chrome)",
+  "auto": "Manual only",
+  "st": "Pass"
+ },
+ {
+  "id": "C-190",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Bulk Edit stage moves the two candidates back to Open (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-191",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "After a cancelled interview the Interview tab shows one Cancelled row and no undated row (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-192",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Reject: a failed request shows an error toast and rejects nothing (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-193",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Candidate page, Evaluation tab by keyboard (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-194",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Interview tab after a cancelled interview with a panelist: no feedback is owed (Chrome)",
+  "auto": "To do",
+  "st": "Fail"
+ },
+ {
+  "id": "C-195",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Reject: a failed request shows an error toast and rejects nothing (HR User) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-196",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Candidate page, Evaluation tab by keyboard (HR User) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-197",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Interview tab after a cancelled interview with a panelist: no feedback is owed (Interviewer) (Chrome)",
+  "auto": "To do",
+  "st": "Fail"
+ },
+ {
+  "id": "C-198",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Bulk bar on Candidates: what an Interviewer is offered (Chrome)",
+  "auto": "Manual only",
+  "st": "Pass"
+ },
+ {
+  "id": "C-199",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Reject: a failed request shows an error toast and rejects nothing (Interviewer) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-200",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Interview tab after a cancelled interview with a panelist: no feedback is owed (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Fail"
+ },
+ {
+  "id": "C-201",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Set up and save an evaluation form with a skill and two questions (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-202",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Download resume (a resume file): the link and the file name equal the record (HR User) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-203",
+  "page": "candidates",
+  "role": "HR User",
+  "title": "Download resume (a resume link): the link opens in a new tab and equals the record (HR User) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-204",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Download resume (a resume file): the link and the file name equal the record (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-205",
+  "page": "candidates",
+  "role": "HR Manager",
+  "title": "Download resume (a resume link): the link opens in a new tab and equals the record (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-206",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Download resume (a resume file): the link and the file name equal the record (Interviewer) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "C-207",
+  "page": "candidates",
+  "role": "Interviewer",
+  "title": "Download resume (a resume link): the link opens in a new tab and equals the record (Interviewer) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-01",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Calendar loads without errors",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-02",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Week view numbers equal Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-03",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Day, Week, Month and Agenda views",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-04",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Today, Previous, Next and Show weekends",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-05",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Who filter: All, My interviews and picked interviewers",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-06",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Round checkboxes and search",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-07",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Mini calendar",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-08",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Needs your action equals Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-09",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Side panel of an interview",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-10",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Submit feedback opens the candidate's Evaluation tab",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-11",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Schedule interview panel: candidate, stages and free times",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-12",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Schedule interview creates the interview",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-13",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Drag on the grid starts a new interview",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-14",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Reschedule, Undo and the failed notify",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-15",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Cancel interview and Undo",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-16",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Remind the panel asks first",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-17",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Email the candidate dialog",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-18",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "A failed request shows an error toast",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-19",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Whole Calendar by keyboard",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-20",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Layout at MacBook laptop size (1440 x 900)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-21",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Schedule interview default panel follows the job's stage team",
+  "auto": "Manual only",
+  "st": "Ignored"
+ },
+ {
+  "id": "CAL-22",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Month view: +N more and overlapping blocks",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-23",
+  "page": "calendar",
+  "role": "HR User",
+  "title": "Calendar loads and the week, rounds and Needs your action equal Desk (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-24",
+  "page": "calendar",
+  "role": "HR User",
+  "title": "Views, Today, Previous, Next, weekends, round filter, search and mini calendar (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-25",
+  "page": "calendar",
+  "role": "HR User",
+  "title": "Side panel and menu for HR User",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-26",
+  "page": "calendar",
+  "role": "HR User",
+  "title": "Schedule interview as HR User: needs an interviewer, then creates",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-27",
+  "page": "calendar",
+  "role": "HR User",
+  "title": "Reschedule, Undo and the failed notify as HR User",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-28",
+  "page": "calendar",
+  "role": "HR User",
+  "title": "Cancel and Undo, Remind and Email as HR User",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-29",
+  "page": "calendar",
+  "role": "HR User",
+  "title": "Failed request, Month, keyboard and layout as HR User",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-30",
+  "page": "calendar",
+  "role": "HR User",
+  "title": "Dark mode (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-31",
+  "page": "calendar",
+  "role": "Interviewer",
+  "title": "Calendar as Interviewer",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-32",
+  "page": "calendar",
+  "role": "Interviewer",
+  "title": "Calendar views equal Desk for the Interviewer",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-33",
+  "page": "calendar",
+  "role": "Interviewer",
+  "title": "Reschedule with Undo as Interviewer",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-34",
+  "page": "calendar",
+  "role": "Interviewer",
+  "title": "Cancel with Undo as Interviewer",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-35",
+  "page": "calendar",
+  "role": "Interviewer",
+  "title": "Candidate email address in the Calendar Email dialog",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-36",
+  "page": "calendar",
+  "role": "HR User",
+  "title": "Keyboard: Tab order and focus rings on Calendar",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-37",
+  "page": "calendar",
+  "role": "HR User",
+  "title": "Schedule interview: Schedule stays off until a time and an interviewer are chosen (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-38",
+  "page": "calendar",
+  "role": "HR User",
+  "title": "Schedule interview: the waiting interview is updated, not duplicated (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-39",
+  "page": "calendar",
+  "role": "HR User",
+  "title": "Reschedule: button needs a new time, then fails cleanly with no outgoing email account (HR User)",
+  "auto": "To do",
+  "st": "Blocked"
+ },
+ {
+  "id": "CAL-40",
+  "page": "calendar",
+  "role": "HR User",
+  "title": "Cancel interview: a reason is required, Desk is updated, toast has Undo (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-41",
+  "page": "calendar",
+  "role": "HR User",
+  "title": "Cancel interview: Undo (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-42",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Week count and rounds equal Desk with the new QA HRU interviews (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-43",
+  "page": "calendar",
+  "role": "Interviewer",
+  "title": "Interviewer not on the panel: sees, cancels and undoes an interview (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-44",
+  "page": "calendar",
+  "role": "Interviewer",
+  "title": "Keyboard: Tab order and focus rings on Calendar (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-45",
+  "page": "calendar",
+  "role": "Interviewer",
+  "title": "Schedule interview panel: the candidate picker shows the candidate email (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-46",
+  "page": "calendar",
+  "role": "Interviewer",
+  "title": "Remind the panel as Interviewer: confirm, then refused without a template",
+  "auto": "To do",
+  "st": "Blocked"
+ },
+ {
+  "id": "CAL-47",
+  "page": "calendar",
+  "role": "Interviewer",
+  "title": "Regression 10 Nov: the interviews of five date ranges equal Desk (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-48",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Regression 10 Nov: five date ranges and Needs your action equal Desk (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-49",
+  "page": "calendar",
+  "role": "Interviewer",
+  "title": "Candidate picker answers without the email (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-50",
+  "page": "calendar",
+  "role": "Interviewer",
+  "title": "Week of 16 Nov equals Desk (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-51",
+  "page": "calendar",
+  "role": "HR User",
+  "title": "Week of 16 Nov equals Desk (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-52",
+  "page": "calendar",
+  "role": "Interviewer",
+  "title": "Whole page by keyboard (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-53",
+  "page": "calendar",
+  "role": "Interviewer",
+  "title": "Dark mode looks fine (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-54",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "No red now line in a past week (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-55",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "A past interview with no feedback shows Overdue (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-56",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Submit feedback from the Calendar opens the Evaluation tab (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-57",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Calendar week count matches Desk (private window, 16 Nov)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-58",
+  "page": "calendar",
+  "role": "HR User",
+  "title": "HR User: Calendar loads clean",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-59",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Dark mode: contrast and light blocks on the Calendar (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-60",
+  "page": "calendar",
+  "role": "Interviewer",
+  "title": "Interviewer: Calendar shows every interview, not only their own (to confirm)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-61",
+  "page": "calendar",
+  "role": "Interviewer",
+  "title": "Interviewer not on the panel cancels an interview (QA data, restored)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-62",
+  "page": "calendar",
+  "role": "HR User",
+  "title": "Cancel two past-dated interviews as HR User (clean-up) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "CAL-63",
+  "page": "calendar",
+  "role": "HR Manager",
+  "title": "Cancel two past-dated QA interviews as HR Manager (clean-up) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-01",
+  "page": "staffing",
+  "role": "HR Manager",
+  "title": "Staffing plans loads without errors and the rows equal Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-02",
+  "page": "staffing",
+  "role": "HR Manager",
+  "title": "Search and the status menu",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-03",
+  "page": "staffing",
+  "role": "HR Manager",
+  "title": "Filter in the URL, page size and the failed request",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-04",
+  "page": "staffing",
+  "role": "HR Manager",
+  "title": "A plan opens from its link",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-05",
+  "page": "staffing",
+  "role": "HR Manager",
+  "title": "Create a plan: required fields and the HRMS check",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-06",
+  "page": "staffing",
+  "role": "HR Manager",
+  "title": "Submit and Cancel plan with a question first",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-07",
+  "page": "staffing",
+  "role": "HR Manager",
+  "title": "Bulk bar: Submit, Cancel and Delete follow the plan's state",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-08",
+  "page": "staffing",
+  "role": "HR Manager",
+  "title": "Whole page by keyboard",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-09",
+  "page": "staffing",
+  "role": "HR User",
+  "title": "Rows, search and status equal Desk (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-10",
+  "page": "staffing",
+  "role": "HR User",
+  "title": "Create and submit as HR User; negative vacancy refused",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-11",
+  "page": "staffing",
+  "role": "HR User",
+  "title": "What HR User cannot do on Staffing plans",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-12",
+  "page": "staffing",
+  "role": "HR User",
+  "title": "Whole page by keyboard and layout (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-13",
+  "page": "staffing",
+  "role": "Interviewer",
+  "title": "Staffing plans list for the Interviewer",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-14",
+  "page": "staffing",
+  "role": "Interviewer",
+  "title": "Search and opening a plan as Interviewer",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-15",
+  "page": "staffing",
+  "role": "HR User",
+  "title": "Filter menu by hand: Document Status",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-16",
+  "page": "staffing",
+  "role": "HR User",
+  "title": "Edit and save a draft plan (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-17",
+  "page": "staffing",
+  "role": "HR Manager",
+  "title": "Filter menu on Staffing plans: fields and operators against Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-18",
+  "page": "staffing",
+  "role": "HR User",
+  "title": "Create a plan with an empty row is refused (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-19",
+  "page": "staffing",
+  "role": "HR User",
+  "title": "Create a plan with a designation and vacancies (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-20",
+  "page": "staffing",
+  "role": "HR User",
+  "title": "Edit the dates of a draft: refuse a To Date before From Date, then save a valid one (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-21",
+  "page": "staffing",
+  "role": "HR Manager",
+  "title": "List equals Desk with the HR User plans (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-22",
+  "page": "staffing",
+  "role": "HR User",
+  "title": "Change the Department of a draft plan (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-23",
+  "page": "staffing",
+  "role": "Interviewer",
+  "title": "Regression 10 Nov: every plan equals Desk, with status filter, search and a failed request (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-24",
+  "page": "staffing",
+  "role": "HR Manager",
+  "title": "Regression 10 Nov: every plan, status count and Setup action equal Desk (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-25",
+  "page": "staffing",
+  "role": "HR User",
+  "title": "Plan list equals Desk (HR User, 16 Nov)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-26",
+  "page": "staffing",
+  "role": "HR Manager",
+  "title": "Timespan filter equals Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-27",
+  "page": "staffing",
+  "role": "Interviewer",
+  "title": "Whole page by keyboard (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-28",
+  "page": "staffing",
+  "role": "Interviewer",
+  "title": "Every row link has a name for a screen reader (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-29",
+  "page": "staffing",
+  "role": "HR User",
+  "title": "Every row link has a name for a screen reader (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-30",
+  "page": "staffing",
+  "role": "HR User",
+  "title": "Dark mode looks fine (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-31",
+  "page": "staffing",
+  "role": "HR Manager",
+  "title": "Every Staffing plan row link and checkbox has a name (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-32",
+  "page": "staffing",
+  "role": "HR Manager",
+  "title": "Change the company of a draft plan and save (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-33",
+  "page": "staffing",
+  "role": "HR Manager",
+  "title": "Staffing plans list matches Desk (private window, 16 Nov)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-34",
+  "page": "staffing",
+  "role": "HR User",
+  "title": "HR User: a submitted Staffing plan has no Cancel or Delete",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-35",
+  "page": "staffing",
+  "role": "HR Manager",
+  "title": "Dark mode: contrast and light blocks on Staffing plans (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-36",
+  "page": "staffing",
+  "role": "Interviewer",
+  "title": "Interviewer: Staffing plans list without New or checkboxes",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-37",
+  "page": "staffing",
+  "role": "Interviewer",
+  "title": "Interviewer sees the Budget column (no budgets exist yet)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-38",
+  "page": "staffing",
+  "role": "HR User",
+  "title": "Load More past 20 plans (HR User) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-39",
+  "page": "staffing",
+  "role": "HR User",
+  "title": "A draft plan has no Delete for HR User (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-40",
+  "page": "staffing",
+  "role": "HR Manager",
+  "title": "Load More past 20 plans (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-41",
+  "page": "staffing",
+  "role": "HR Manager",
+  "title": "A draft plan: what HR Manager may do (read only, nothing deleted) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-42",
+  "page": "staffing",
+  "role": "Interviewer",
+  "title": "Load More past 20 plans (Interviewer) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SP-43",
+  "page": "staffing",
+  "role": "Interviewer",
+  "title": "A draft plan: what the Interviewer may do (read only, nothing changed) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-01",
+  "page": "job-pipeline",
+  "role": "HR Manager",
+  "title": "Job pipeline loads (about 5 s) without errors",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-02",
+  "page": "job-pipeline",
+  "role": "HR Manager",
+  "title": "Tiles equal Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-03",
+  "page": "job-pipeline",
+  "role": "HR Manager",
+  "title": "Period buttons and the URL",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-04",
+  "page": "job-pipeline",
+  "role": "HR Manager",
+  "title": "Pipeline by stage: first and last steps",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-05",
+  "page": "job-pipeline",
+  "role": "HR Manager",
+  "title": "Pipeline by job: Applied per open job and totals",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-06",
+  "page": "job-pipeline",
+  "role": "HR Manager",
+  "title": "Department and hiring manager filters",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-07",
+  "page": "job-pipeline",
+  "role": "HR Manager",
+  "title": "Info tips, Share, row link and failed request",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-08",
+  "page": "job-pipeline",
+  "role": "HR Manager",
+  "title": "Offers out counts a draft offer",
+  "auto": "To do",
+  "st": "Fail"
+ },
+ {
+  "id": "PL-09",
+  "page": "job-pipeline",
+  "role": "HR Manager",
+  "title": "Export",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-10",
+  "page": "job-pipeline",
+  "role": "HR Manager",
+  "title": "Whole page by keyboard and layout",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-11",
+  "page": "job-pipeline",
+  "role": "HR User",
+  "title": "Job pipeline numbers equal Desk (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-12",
+  "page": "job-pipeline",
+  "role": "HR User",
+  "title": "Period, Share, filters, failed request and keyboard (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-13",
+  "page": "job-pipeline",
+  "role": "HR Manager",
+  "title": "Funnel by stage rebuilt from the Stage Log",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-14",
+  "page": "job-pipeline",
+  "role": "Interviewer",
+  "title": "Offers out tile when Job Offer cannot be read",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-15",
+  "page": "job-pipeline",
+  "role": "Interviewer",
+  "title": "Period filter is in the URL",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-16",
+  "page": "job-pipeline",
+  "role": "HR User",
+  "title": "Export (CSV) equals the page",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-17",
+  "page": "job-pipeline",
+  "role": "HR Manager",
+  "title": "Health rule for every open job",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-18",
+  "page": "job-pipeline",
+  "role": "HR User",
+  "title": "Tiles and the new QA HRU jobs equal Desk (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-19",
+  "page": "job-pipeline",
+  "role": "HR Manager",
+  "title": "Tiles equal Desk (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-20",
+  "page": "job-pipeline",
+  "role": "Interviewer",
+  "title": "Department filter and Export (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-21",
+  "page": "job-pipeline",
+  "role": "Interviewer",
+  "title": "Hiring manager filter (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-22",
+  "page": "job-pipeline",
+  "role": "Interviewer",
+  "title": "Regression 10 Nov: tiles, per-job Applied and Days open equal Desk, 90 days (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-23",
+  "page": "job-pipeline",
+  "role": "HR Manager",
+  "title": "Regression 10 Nov: tiles, rows and Offers out equal Desk, 90 days (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-24",
+  "page": "job-pipeline",
+  "role": "HR Manager",
+  "title": "Job pipeline tiles equal Desk (HR Manager, 16 Nov)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-25",
+  "page": "job-pipeline",
+  "role": "HR User",
+  "title": "Job pipeline numbers equal HR Manager (HR User, 16 Nov)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-26",
+  "page": "job-pipeline",
+  "role": "Interviewer",
+  "title": "Department filter equals Desk (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-27",
+  "page": "job-pipeline",
+  "role": "Interviewer",
+  "title": "Whole page by keyboard (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-28",
+  "page": "job-pipeline",
+  "role": "Interviewer",
+  "title": "Dark mode looks fine (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-29",
+  "page": "job-pipeline",
+  "role": "HR Manager",
+  "title": "Share keeps the 30 days filter in a new tab (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-30",
+  "page": "job-pipeline",
+  "role": "HR Manager",
+  "title": "Overdue candidates equals Desk (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-31",
+  "page": "job-pipeline",
+  "role": "HR Manager",
+  "title": "Days in stage against the time limit: limits and the over figure (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-32",
+  "page": "job-pipeline",
+  "role": "HR Manager",
+  "title": "Job pipeline tiles match Desk (private window, 16 Nov)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-33",
+  "page": "job-pipeline",
+  "role": "HR User",
+  "title": "HR User: Job pipeline loads clean",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-34",
+  "page": "job-pipeline",
+  "role": "HR Manager",
+  "title": "Dark mode: contrast and light blocks on Job pipeline (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-35",
+  "page": "job-pipeline",
+  "role": "Interviewer",
+  "title": "Interviewer: Job pipeline loads clean",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-36",
+  "page": "job-pipeline",
+  "role": "HR User",
+  "title": "Export (CSV): equals the table, and a title that starts with = is kept as text (HR User) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "PL-37",
+  "page": "job-pipeline",
+  "role": "Interviewer",
+  "title": "Export (CSV): equals the table and keeps a title that starts with = as text (Interviewer) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-01",
+  "page": "candidate-source",
+  "role": "HR Manager",
+  "title": "Candidate source loads without errors",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-02",
+  "page": "candidate-source",
+  "role": "HR Manager",
+  "title": "Applicants by source equal Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-03",
+  "page": "candidate-source",
+  "role": "HR Manager",
+  "title": "Period buttons and the URL",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-04",
+  "page": "candidate-source",
+  "role": "HR Manager",
+  "title": "Hires, Best hire rate and Fastest source with no hires",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-05",
+  "page": "candidate-source",
+  "role": "HR Manager",
+  "title": "Source quality: Offered column",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-06",
+  "page": "candidate-source",
+  "role": "HR Manager",
+  "title": "Info tips, Share and a failed request",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-07",
+  "page": "candidate-source",
+  "role": "HR Manager",
+  "title": "Whole page by keyboard",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-08",
+  "page": "candidate-source",
+  "role": "HR Manager",
+  "title": "Department filter",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-09",
+  "page": "candidate-source",
+  "role": "HR User",
+  "title": "Candidate source equals Desk (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-10",
+  "page": "candidate-source",
+  "role": "HR User",
+  "title": "Offered counts draft offers (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-11",
+  "page": "candidate-source",
+  "role": "HR User",
+  "title": "Dark mode (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-12",
+  "page": "candidate-source",
+  "role": "HR Manager",
+  "title": "Applicants per week and Source quality funnel equal Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-13",
+  "page": "candidate-source",
+  "role": "Interviewer",
+  "title": "Candidate source as Interviewer",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-14",
+  "page": "candidate-source",
+  "role": "HR Manager",
+  "title": "Hover tooltip on a tile label",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-15",
+  "page": "candidate-source",
+  "role": "HR User",
+  "title": "Export (CSV) equals the Source quality table",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-16",
+  "page": "candidate-source",
+  "role": "HR User",
+  "title": "Applicants, sources and growth equal Desk after the new QA data (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-17",
+  "page": "candidate-source",
+  "role": "Interviewer",
+  "title": "Department filter and Export (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-18",
+  "page": "candidate-source",
+  "role": "Interviewer",
+  "title": "Hiring manager filter (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-19",
+  "page": "candidate-source",
+  "role": "Interviewer",
+  "title": "Regression 10 Nov: applicants by source, interviewed and average match equal Desk, 90 days (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-20",
+  "page": "candidate-source",
+  "role": "HR Manager",
+  "title": "Regression 10 Nov: sources, Offered column and average match equal Desk, 90 days (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-21",
+  "page": "candidate-source",
+  "role": "HR Manager",
+  "title": "Candidate source numbers equal Desk (HR Manager, 16 Nov)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-22",
+  "page": "candidate-source",
+  "role": "HR User",
+  "title": "Candidate source numbers equal HR Manager (HR User, 16 Nov)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-23",
+  "page": "candidate-source",
+  "role": "HR Manager",
+  "title": "Share copies a link that opens the same view",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-24",
+  "page": "candidate-source",
+  "role": "HR Manager",
+  "title": "Whole page by keyboard (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-25",
+  "page": "candidate-source",
+  "role": "Interviewer",
+  "title": "Whole page by keyboard (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-26",
+  "page": "candidate-source",
+  "role": "HR User",
+  "title": "Dark mode looks fine (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-27",
+  "page": "candidate-source",
+  "role": "HR Manager",
+  "title": "Candidate source applicants match Desk (private window, 16 Nov)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-28",
+  "page": "candidate-source",
+  "role": "HR User",
+  "title": "HR User: Candidate source loads clean",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-29",
+  "page": "candidate-source",
+  "role": "HR Manager",
+  "title": "Dark mode: contrast and light blocks on Candidate source (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-30",
+  "page": "candidate-source",
+  "role": "Interviewer",
+  "title": "Interviewer: Candidate source loads clean",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-31",
+  "page": "candidate-source",
+  "role": "HR User",
+  "title": "Export (CSV): rows equal the table and the Desk totals, with 500 more applicants (HR User) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-32",
+  "page": "candidate-source",
+  "role": "HR Manager",
+  "title": "Export (CSV): rows equal the table and the Desk total (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SRC-33",
+  "page": "candidate-source",
+  "role": "Interviewer",
+  "title": "Export (CSV): rows equal the table; Offered is 0 for every source (Interviewer) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-01",
+  "page": "time-to-hire",
+  "role": "HR Manager",
+  "title": "Time to hire loads without errors",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-02",
+  "page": "time-to-hire",
+  "role": "HR Manager",
+  "title": "Offer acceptance equals Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-03",
+  "page": "time-to-hire",
+  "role": "HR Manager",
+  "title": "Slowest open roles equal Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-04",
+  "page": "time-to-hire",
+  "role": "HR Manager",
+  "title": "Empty states when nobody joined",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-05",
+  "page": "time-to-hire",
+  "role": "HR Manager",
+  "title": "Period buttons, info tips and the failed request",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-06",
+  "page": "time-to-hire",
+  "role": "HR Manager",
+  "title": "Department filter",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-07",
+  "page": "time-to-hire",
+  "role": "HR User",
+  "title": "Time to hire as HR User",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-08",
+  "page": "time-to-hire",
+  "role": "HR Manager",
+  "title": "Hiring manager filter on the three Analytics endpoints",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-09",
+  "page": "time-to-hire",
+  "role": "Interviewer",
+  "title": "Time to hire as Interviewer",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-10",
+  "page": "time-to-hire",
+  "role": "HR User",
+  "title": "Slowest open roles and offer acceptance equal Desk (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-11",
+  "page": "time-to-hire",
+  "role": "HR User",
+  "title": "Hire: no tested role can create the Employee that counts as a hire (HR User)",
+  "auto": "To do",
+  "st": "Blocked"
+ },
+ {
+  "id": "TTH-12",
+  "page": "time-to-hire",
+  "role": "HR User",
+  "title": "Emails: still no default outgoing Email Account (HR User)",
+  "auto": "To do",
+  "st": "Blocked"
+ },
+ {
+  "id": "TTH-13",
+  "page": "time-to-hire",
+  "role": "Interviewer",
+  "title": "Department filter, Export state and Share link (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-14",
+  "page": "time-to-hire",
+  "role": "Interviewer",
+  "title": "Hiring manager filter (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-15",
+  "page": "time-to-hire",
+  "role": "Interviewer",
+  "title": "Regression 10 Nov: Slowest open roles equal Desk and the empty states show (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-16",
+  "page": "time-to-hire",
+  "role": "HR Manager",
+  "title": "Regression 10 Nov: Offer acceptance and Slowest open roles equal Desk (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-17",
+  "page": "time-to-hire",
+  "role": "HR User",
+  "title": "Time to hire numbers equal Desk (HR User, 16 Nov)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-18",
+  "page": "time-to-hire",
+  "role": "HR Manager",
+  "title": "Whole page by keyboard (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-19",
+  "page": "time-to-hire",
+  "role": "Interviewer",
+  "title": "Whole page by keyboard (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-20",
+  "page": "time-to-hire",
+  "role": "HR Manager",
+  "title": "Time to hire offer acceptance matches Desk (private window, 16 Nov)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-21",
+  "page": "time-to-hire",
+  "role": "HR User",
+  "title": "HR User: Time to hire loads clean",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-22",
+  "page": "time-to-hire",
+  "role": "HR Manager",
+  "title": "Dark mode: contrast and light blocks on Time to hire (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-23",
+  "page": "time-to-hire",
+  "role": "Interviewer",
+  "title": "Interviewer: Time to hire loads clean",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-24",
+  "page": "time-to-hire",
+  "role": "HR User",
+  "title": "Export is off while there are no hires (HR User) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-25",
+  "page": "time-to-hire",
+  "role": "HR Manager",
+  "title": "Export is off while there are no hires (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "TTH-26",
+  "page": "time-to-hire",
+  "role": "Interviewer",
+  "title": "Export is off while there are no hires; Offer acceptance says no answered offers (Interviewer) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-01",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "The ten Setup pages load and their counts equal Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-02",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Ten pages are listed, not eight",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-03",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "What HR Manager may create or delete on each page",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-04",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Rejection Reason: create, save and search",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-05",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Rejection Reason: sort and the Delete confirm",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-06",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Interview Type dialog and the Evaluation form",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-07",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Interview Pipeline Template stages",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-08",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Email Template dialog shows duplicate fields",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-09",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Designation is read only for HR Manager",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-10",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Appointment pages",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-11",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Setup layout at 375 width",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-12",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Skill: create, edit, search, filter, page sizes and Load More",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-13",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Branch: create",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-14",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Interview Question: create",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-15",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Interview Type: create and the Evaluation form wizard",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-16",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Interview Pipeline Template: create",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-17",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Email Template: create",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-18",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Appointment Group and User Appointment Availability: create",
+  "auto": "Manual only",
+  "st": "Blocked"
+ },
+ {
+  "id": "SU-19",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Search on every list equals Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-21",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Edit and save on Email Template, Pipeline Template and Interview Type",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-22",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Edit and save on Interview Question and Branch",
+  "auto": "To do",
+  "st": "Blocked"
+ },
+ {
+  "id": "SU-20",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Delete of a saved record",
+  "auto": "To do",
+  "st": "Blocked"
+ },
+ {
+  "id": "SU-23",
+  "page": "setup",
+  "role": "HR User",
+  "title": "What HR User may create or delete on each Setup page",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-24",
+  "page": "setup",
+  "role": "HR User",
+  "title": "Create and edit as HR User on Branch, Designation, Interview Type and Rejection Reason",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-25",
+  "page": "setup",
+  "role": "HR User",
+  "title": "Read-only dialogs for HR User (Skill, Email Template, Pipeline Template)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-26",
+  "page": "setup",
+  "role": "HR User",
+  "title": "Appointment pages as HR User",
+  "auto": "Manual only",
+  "st": "Blocked"
+ },
+ {
+  "id": "SU-27",
+  "page": "setup",
+  "role": "HR User",
+  "title": "Setup layout at 375 (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-28",
+  "page": "setup",
+  "role": "HR User",
+  "title": "Filter menu by hand on Branch, and the filter link",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-29",
+  "page": "setup",
+  "role": "HR User",
+  "title": "Sort on Designation, Interview Type, Branch and User Appointment Availability",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-30",
+  "page": "setup",
+  "role": "Interviewer",
+  "title": "Setup pages the Interviewer can open",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-31",
+  "page": "setup",
+  "role": "Interviewer",
+  "title": "Setup pages the Interviewer cannot read",
+  "auto": "Manual only",
+  "st": "Ignored"
+ },
+ {
+  "id": "SU-32",
+  "page": "setup",
+  "role": "Interviewer",
+  "title": "Skill: search and create as Interviewer",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-33",
+  "page": "setup",
+  "role": "HR User",
+  "title": "Delete of a saved record with the confirm (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-34",
+  "page": "setup",
+  "role": "HR User",
+  "title": "Designation: edit and save a description",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-35",
+  "page": "setup",
+  "role": "HR User",
+  "title": "Keyboard: Tab order and focus rings on a Setup list",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-36",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Filter menu on the Setup lists: fields and operators against Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-37",
+  "page": "setup",
+  "role": "HR User",
+  "title": "Interview Type: required name, empty question row and Create (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-38",
+  "page": "setup",
+  "role": "HR User",
+  "title": "Interview Type: the Scheduler Link list and Escape on an open list (HR User)",
+  "auto": "Manual only",
+  "st": "Blocked"
+ },
+ {
+  "id": "SU-39",
+  "page": "setup",
+  "role": "HR User",
+  "title": "Interview Type: Delete asks first and Keep it keeps the record (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-40",
+  "page": "setup",
+  "role": "Interviewer",
+  "title": "Regression 10 Nov: counts, order, search and Not Equals equal Desk on the Setup pages the Interviewer can open",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-41",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Regression 10 Nov: the ten Setup counts equal Desk (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-42",
+  "page": "setup",
+  "role": "HR User",
+  "title": "Email Template dialog shows each field once (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-43",
+  "page": "setup",
+  "role": "Interviewer",
+  "title": "Setup pages the Interviewer cannot read show No access with Go to Home",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-44",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Sort by ID, both directions, equals Desk (Designation)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-45",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Email Template: Use HTML shows a code editor and discarding changes nothing",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-46",
+  "page": "setup",
+  "role": "Interviewer",
+  "title": "A Setup record the Interviewer may only read is read only",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-47",
+  "page": "setup",
+  "role": "Interviewer",
+  "title": "Dark mode looks fine on Setup (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-48",
+  "page": "setup",
+  "role": "HR User",
+  "title": "Delete confirm on Designation (HR User): cancel keeps the record",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-49",
+  "page": "setup",
+  "role": "HR User",
+  "title": "Delete confirm on Rejection Reason (HR User): cancel keeps the record",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-50",
+  "page": "setup",
+  "role": "HR User",
+  "title": "Delete confirm on Interview Type (HR User): cancel keeps the record",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-51",
+  "page": "setup",
+  "role": "HR User",
+  "title": "Whole page by keyboard: Rejection Reason (HR User)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-52",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Interview Question: type in Hints and save (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-53",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Interview Question: a saved hint can be cleared (Chrome)",
+  "auto": "To do",
+  "st": "Fail"
+ },
+ {
+  "id": "SU-54",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Setup list counts match Desk (private window, 16 Nov)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-55",
+  "page": "setup",
+  "role": "HR User",
+  "title": "HR User: which Setup pages offer New and delete",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-56",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Dark mode: contrast and light blocks on the Setup lists Skill and Email Template (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-57",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Sort menu on the Setup lists equals Desk in both directions (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-58",
+  "page": "setup",
+  "role": "Interviewer",
+  "title": "Interviewer: which Setup pages open and which offer New",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-59",
+  "page": "setup",
+  "role": "HR User",
+  "title": "HR User: a Skill record opens read only",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-60",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "HR Manager: which Setup pages offer New and delete",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-61",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Real delete of a QA Interview Type from the list",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-62",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "Real delete of a QA Rejection Reason from the list",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-63",
+  "page": "setup",
+  "role": "HR Manager",
+  "title": "The selection bar clears after a bulk delete",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-64",
+  "page": "setup",
+  "role": "HR User",
+  "title": "Real Delete of a Designation from its dialog (HR User) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-65",
+  "page": "setup",
+  "role": "HR User",
+  "title": "Delete of a Designation that a job uses is refused and keeps the record (HR User) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SU-66",
+  "page": "setup",
+  "role": "Interviewer",
+  "title": "Designation: read only for the Interviewer, so no Delete (Interviewer) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-01",
+  "page": "settings",
+  "role": "HR Manager",
+  "title": "Settings opens as a dialog and its values equal Desk",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-02",
+  "page": "settings",
+  "role": "HR Manager",
+  "title": "Hiring stages, Recruitment funnel, Integrations and Profile",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-03",
+  "page": "settings",
+  "role": "HR Manager",
+  "title": "Settings are editable for HR Manager",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-04",
+  "page": "settings",
+  "role": "HR Manager",
+  "title": "Notifications tab",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-05",
+  "page": "settings",
+  "role": "HR User",
+  "title": "Settings are read only for HR User",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-06",
+  "page": "settings",
+  "role": "HR Manager",
+  "title": "Settings: negative number and Cancel (nothing saved)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-07",
+  "page": "settings",
+  "role": "Interviewer",
+  "title": "Settings as Interviewer",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-08",
+  "page": "settings",
+  "role": "HR User",
+  "title": "Profile: change Phone, save, then restore",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-09",
+  "page": "settings",
+  "role": "HR Manager",
+  "title": "General: New for (working days) 0, 50 and back to 1",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-10",
+  "page": "settings",
+  "role": "HR Manager",
+  "title": "General: Offer expiry empty, 1 and back to 7",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-11",
+  "page": "settings",
+  "role": "HR Manager",
+  "title": "General: Day starts after Day ends",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-12",
+  "page": "settings",
+  "role": "HR Manager",
+  "title": "Recruitment funnel: remove a step, then add it back",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-13",
+  "page": "settings",
+  "role": "HR Manager",
+  "title": "All Settings values equal the originals after the tests",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-14",
+  "page": "settings",
+  "role": "HR Manager",
+  "title": "Hiring stages: add, duplicate refused, description saved, remove (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-15",
+  "page": "settings",
+  "role": "HR Manager",
+  "title": "Match scoring: AI switch needs an API key, job fields saved and restored (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-16",
+  "page": "settings",
+  "role": "HR Manager",
+  "title": "All Settings values equal the originals after the Phase 2 tests (HR Manager)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-17",
+  "page": "settings",
+  "role": "Interviewer",
+  "title": "Profile: save a phone and put it back (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-18",
+  "page": "settings",
+  "role": "Interviewer",
+  "title": "Regression 10 Nov: the Interviewer's Settings dialog equals Desk (Profile, Notifications, Integrations)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-19",
+  "page": "settings",
+  "role": "HR Manager",
+  "title": "Regression 10 Nov: the General, Hiring stages and Recruitment funnel tabs equal Desk (HR Manager), read only",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-20",
+  "page": "settings",
+  "role": "Interviewer",
+  "title": "Profile: save a phone number and close with Escape (Interviewer)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-21",
+  "page": "settings",
+  "role": "HR Manager",
+  "title": "Match scoring with the AI switch off: which fields turn off (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-22",
+  "page": "settings",
+  "role": "HR Manager",
+  "title": "Settings opens and Save is off until a change (private window, 16 Nov)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-23",
+  "page": "settings",
+  "role": "HR User",
+  "title": "HR User: Settings is read only",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-24",
+  "page": "settings",
+  "role": "HR Manager",
+  "title": "Dark mode: contrast and light blocks on the Settings dialog (General tab) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-25",
+  "page": "settings",
+  "role": "HR Manager",
+  "title": "Settings dialog by keyboard: Tab order, arrows and Escape (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-26",
+  "page": "settings",
+  "role": "Interviewer",
+  "title": "Interviewer: the Settings item shows",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-27",
+  "page": "settings",
+  "role": "Interviewer",
+  "title": "Interviewer: Settings dialog has only Profile, Notifications and Integrations",
+  "auto": "To do",
+  "st": "Pass"
+ },
+ {
+  "id": "SET-28",
+  "page": "settings",
+  "role": "HR Manager",
+  "title": "Hiring stages: a stage that a job uses cannot be deleted, then it can (HR Manager) (Chrome)",
+  "auto": "To do",
+  "st": "Pass"
+ }
+]

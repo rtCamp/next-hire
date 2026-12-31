@@ -1,0 +1,30 @@
+# The whole E2E suite on a new site. Manual for now: the schedule is turned on once the suite is up to date.
+name: E2E (full suite)
+
+on:
+  workflow_dispatch:
+    inputs:
+      grep:
+        description: Playwright --grep, to run part of the suite. Empty runs all of it.
+        type: string
+        default: ""
+  # Once a day at 02:00 IST. Turn on when the suite is green on develop.
+  # schedule:
+  #   - cron: "30 20 * * *"
+
+# A newer run on the same branch cancels the older one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    uses: ./.github/workflows/_e2e.yml
+    with:
+      grep: ${{ inputs.grep || '' }}
+      timeout-minutes: 150
+      report-name: e2e-report-full
+      retention-days: 7
