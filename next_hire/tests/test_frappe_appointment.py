@@ -5,7 +5,7 @@ from unittest.mock import MagicMock, call, patch
 import frappe
 from cryptography.fernet import Fernet
 from frappe.tests import IntegrationTestCase, set_user
-from frappe.utils import add_days, today
+from frappe.utils import add_days, escape_html, today
 from frappe.utils.password import encrypt, get_encryption_key
 
 from next_hire.api import filters, records
@@ -18,6 +18,7 @@ from next_hire.utils.constants import (
 	INTERVIEW_CANCELLED,
 	INTERVIEW_TYPE,
 )
+from next_hire.utils.feedback import candidate_url
 from next_hire.utils.integrations import frappe_appointment
 
 
@@ -153,6 +154,23 @@ class TestFrappeAppointment(IntegrationTestCase):
 			frappe_appointment.refuse_closed_booking(booked_event(cancelled, token="not-a-token"))
 			frappe_appointment.refuse_closed_booking(booked_event(token=encrypt(f"nh-interview:{open_}x")))
 		self.assertEqual([c.args[1] for c in delete_zoom.call_args_list], [7, 7] if has_app else [])
+
+	def test_a_booking_links_its_candidate_and_interview(self):
+		interview = make_interview()
+		applicant = frappe.db.get_value(INTERVIEW, interview, "job_applicant")
+		with booking_steps():
+			event = booked_event(token=interview_token(interview), description="Meet Link: https://x")
+			frappe_appointment.add_event_links(event)
+			links = event.description
+			self.assertIn(escape_html(candidate_url(applicant, tab="interview", interview=interview)), links)
+			self.assertIn(f'href="{candidate_url(applicant)}"', links)
+			self.assertTrue(links.endswith("\nMeet Link: https://x"))
+			# Once, and not for a booking without a valid token.
+			frappe_appointment.add_event_links(event)
+			self.assertEqual(event.description, links)
+			other = booked_event(token="not-a-token")
+			frappe_appointment.add_event_links(other)
+			self.assertIsNone(other.description)
 
 	def test_a_linked_booking_moves_without_a_token(self):
 		interview = make_interview()

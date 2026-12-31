@@ -14,6 +14,7 @@ from frappe.utils import get_datetime, get_system_timezone, get_time, get_url, g
 from frappe.utils.password import encrypt, get_encryption_key
 
 from next_hire.utils.constants import (
+	APP_ROUTE,
 	APPOINTMENT_GROUP,
 	APPOINTMENT_GROUP_MEMBER,
 	APPOINTMENT_SETTINGS,
@@ -201,6 +202,16 @@ def booking_link(link: str, interview: str) -> str:
 	token = encrypt(f"{BOOKING_TOKEN_PREFIX}{interview}")
 	query = "&".join(filter(None, [parts.query, urlencode({BOOKING_TOKEN: token})]))
 	return urlunsplit(parts._replace(query=query))
+
+
+def add_event_links(doc) -> None:
+	"""Event `before_insert`: runs after frappe_appointment's, before its Google push in `before_save`."""
+	from next_hire.utils.feedback import event_links
+
+	if not is_booked(doc) or f"{APP_ROUTE}/candidates/" in (doc.description or ""):
+		return
+	if (interview := _token_interview(doc)) and (links := event_links(interview)):
+		doc.description = "\n".join(filter(None, (links, doc.description)))
 
 
 def _linked_before(doc) -> str | None:
